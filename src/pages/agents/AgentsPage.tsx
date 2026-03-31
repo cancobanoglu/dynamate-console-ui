@@ -1,0 +1,448 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { toast } from 'sonner'
+import { Plus, Edit2, Bot } from 'lucide-react'
+import { agentsApi } from '../../lib/api'
+import { AgentAvatar } from '../../components/ui/AgentAvatar'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { Drawer } from '../../components/ui/Drawer'
+import { RichSelect } from '../../components/ui/RichSelect'
+import { slugify, cn, relativeTime } from '../../lib/utils'
+import type { Agent, AgentCreateRequest, AgentUpdateRequest, ClaudeModel, McpTool } from '../../types'
+
+const MCP_TOOLS: { value: McpTool; label: string; description: string }[] = [
+  { value: 'gitlab',     label: 'GitLab',      description: 'MRs, issues, pipelines, repos' },
+  { value: 'github',     label: 'GitHub',      description: 'PRs, issues, repos' },
+  { value: 'filesystem', label: 'Filesystem',  description: 'Read/write workspace files' },
+  { value: 'slack',      label: 'Slack',       description: 'Send messages, read channels' },
+]
+
+const CLAUDE_MODELS: { value: ClaudeModel; label: string; description: string }[] = [
+  { value: 'claude-opus-4-5',           label: 'Opus 4.5',          description: 'Most capable — best for complex architecture and reasoning tasks' },
+  { value: 'claude-sonnet-4-6',         label: 'Sonnet 4.6',        description: 'Balanced performance and speed (CLI default — current)' },
+  { value: 'claude-sonnet-4-5',         label: 'Sonnet 4.5',        description: 'Previous Sonnet 4 release' },
+  { value: 'claude-haiku-4-5',          label: 'Haiku 4.5',         description: 'Fastest and cheapest — good for simple or high-volume tasks' },
+  { value: 'claude-opus-4',             label: 'Opus 4',            description: 'Previous generation Opus' },
+  { value: 'claude-sonnet-4',           label: 'Sonnet 4',          description: 'Previous generation Sonnet' },
+  { value: 'claude-3-5-sonnet-20241022',label: 'Claude 3.5 Sonnet', description: 'Claude 3.5 Sonnet (stable snapshot)' },
+  { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku',  description: 'Claude 3.5 Haiku (stable snapshot)' },
+  { value: 'claude-3-opus-20240229',    label: 'Claude 3 Opus',     description: 'Claude 3 Opus (stable snapshot)' },
+]
+
+const MODEL_SHORT: Record<ClaudeModel, string> = {
+  'claude-opus-4-5':            'Opus 4.5',
+  'claude-sonnet-4-6':          'Sonnet 4.6',
+  'claude-sonnet-4-5':          'Sonnet 4.5',
+  'claude-haiku-4-5':           'Haiku 4.5',
+  'claude-opus-4':              'Opus 4',
+  'claude-sonnet-4':            'Sonnet 4',
+  'claude-3-5-sonnet-20241022': '3.5 Sonnet',
+  'claude-3-5-haiku-20241022':  '3.5 Haiku',
+  'claude-3-opus-20240229':     '3 Opus',
+}
+
+const schema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  slug: z.string().min(1, 'Slug is required'),
+  description: z.string().optional(),
+  persona_md: z.string().min(1, 'Persona is required'),
+  is_active: z.boolean(),
+})
+
+type FormValues = z.infer<typeof schema>
+
+export function AgentsPage() {
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [editing, setEditing] = useState<Agent | null>(null)
+  const [selectedTools, setSelectedTools] = useState<McpTool[]>([])
+  const [selectedModel, setSelectedModel] = useState<ClaudeModel | null>(null)
+  const [maxTurns, setMaxTurns] = useState('')
+  const [timeoutSeconds, setTimeoutSeconds] = useState('')
+  const queryClient = useQueryClient()
+
+  const { data: agentsData, isLoading } = useQuery({
+    queryKey: ['agents'],
+    queryFn: () => agentsApi.list(),
+  })
+  const agentList = agentsData?.items ?? []
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { is_active: true, persona_md: '' },
+  })
+
+  const openCreate = () => {
+    setEditing(null)
+    setSelectedTools([])
+    setSelectedModel(null)
+    setMaxTurns('')
+    setTimeoutSeconds('')
+    reset({ is_active: true, persona_md: '' })
+    setDrawerOpen(true)
+  }
+
+  const openEdit = (agent: Agent) => {
+    setEditing(agent)
+    setSelectedTools(agent.mcp_tools)
+    setSelectedModel(agent.model)
+    setMaxTurns(agent.max_turns != null ? String(agent.max_turns) : '')
+    setTimeoutSeconds(agent.timeout_seconds != null ? String(agent.timeout_seconds) : '')
+    reset({
+      name: agent.name,
+      slug: agent.slug,
+      description: agent.description ?? '',
+      persona_md: agent.persona_md,
+      is_active: agent.is_active,
+    })
+    setDrawerOpen(true)
+  }
+
+  const mutation = useMutation({
+    mutationFn: (data: FormValues) => {
+      const model = selectedModel
+      const max_turns = maxTurns ? parseInt(maxTurns, 10) : null
+      const timeout_s = timeoutSeconds ? parseInt(timeoutSeconds, 10) : null
+
+      if (editing) {
+        const payload: AgentUpdateRequest = {
+          name: data.name,
+          description: data.description || undefined,
+          persona_md: data.persona_md,
+          mcp_tools: selectedTools,
+          model,
+          max_turns,
+          timeout_seconds: timeout_s,
+          is_active: data.is_active,
+        }
+        return agentsApi.update(editing.id, payload)
+      }
+      const payload: AgentCreateRequest = {
+        name: data.name,
+        slug: data.slug,
+        description: data.description || undefined,
+        persona_md: data.persona_md,
+        mcp_tools: selectedTools,
+        model,
+        max_turns,
+        timeout_seconds: timeout_s,
+        is_active: data.is_active,
+      }
+      return agentsApi.create(payload)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['agents'] })
+      toast.success(editing ? 'Agent updated' : 'Agent created')
+      setDrawerOpen(false)
+    },
+    onError: () => toast.error('Failed to save agent'),
+  })
+
+  const toggleTool = (tool: McpTool) => {
+    setSelectedTools((prev) =>
+      prev.includes(tool) ? prev.filter((t) => t !== tool) : [...prev, tool]
+    )
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Agents"
+        subtitle="Configure AI coding agents and their capabilities"
+        actions={
+          <button className="btn btn-primary" onClick={openCreate}>
+            <Plus size={15} />
+            New Agent
+          </button>
+        }
+      />
+
+      {isLoading ? (
+        <div className="py-16 text-center text-text-muted text-[13px]">
+          Loading agents...
+        </div>
+      ) : agentList.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            icon={Bot}
+            title="No agents configured"
+            description="Create an agent to start running tasks"
+            action={{ label: '+ New Agent', onClick: openCreate }}
+          />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {agentList.map((agent) => (
+            <div
+              key={agent.id}
+              className="card flex items-start gap-4"
+            >
+              <AgentAvatar slug={agent.slug} name={agent.name} size="md" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                  <p className="text-[14px] font-medium text-text-primary">
+                    {agent.name}
+                  </p>
+                  <span
+                    className={cn(
+                      'text-[11px] px-1.5 py-0.5 rounded-full',
+                      agent.is_active
+                        ? 'bg-green-50 text-green-700'
+                        : 'bg-gray-100 text-gray-500'
+                    )}
+                  >
+                    {agent.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#F8F7F4] border border-[#E8E6E0] text-text-muted font-mono">
+                    {agent.model ? MODEL_SHORT[agent.model] : 'default'}
+                  </span>
+                  {agent.max_turns != null && (
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#F8F7F4] border border-[#E8E6E0] text-text-muted">
+                      {agent.max_turns} turns
+                    </span>
+                  )}
+                  {agent.timeout_seconds != null && (
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#F8F7F4] border border-[#E8E6E0] text-text-muted">
+                      {agent.timeout_seconds}s
+                    </span>
+                  )}
+                </div>
+                <p className="text-[12px] font-mono text-text-muted mb-1">
+                  {agent.slug}
+                </p>
+                {agent.description && (
+                  <p className="text-[13px] text-text-secondary mb-2 line-clamp-1">
+                    {agent.description}
+                  </p>
+                )}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {agent.mcp_tools.map((tool) => (
+                    <span
+                      key={tool}
+                      className="text-[11px] px-2 py-0.5 bg-[#F8F7F4] border border-[#E8E6E0] rounded-full text-text-secondary"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+                {agent.created_at && (
+                  <p className="text-[11px] text-text-muted mt-2">
+                    Created {relativeTime(agent.created_at)}
+                  </p>
+                )}
+              </div>
+              <button
+                className="btn btn-secondary btn-sm flex-shrink-0"
+                onClick={() => openEdit(agent)}
+              >
+                <Edit2 size={13} />
+                Edit
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={editing ? 'Edit Agent' : 'New Agent'}
+        subtitle={editing ? editing.slug : undefined}
+        footer={
+          <>
+            <button
+              className="btn btn-secondary"
+              onClick={() => setDrawerOpen(false)}
+              type="button"
+            >
+              Cancel
+            </button>
+            <button
+              className="btn btn-primary"
+              onClick={handleSubmit((d) => mutation.mutate(d as FormValues))}
+              disabled={mutation.isPending}
+            >
+              {mutation.isPending
+                ? 'Saving...'
+                : editing
+                ? 'Save Changes'
+                : 'Create Agent'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {/* Name */}
+          <div className="form-group">
+            <label className="form-label">Name *</label>
+            <input
+              className={`input ${errors.name ? 'input-error' : ''}`}
+              placeholder="e.g. Python Developer"
+              {...register('name', {
+                onChange: (e) => {
+                  if (!editing) {
+                    setValue('slug', slugify(e.target.value))
+                  }
+                },
+              })}
+            />
+            {errors.name && (
+              <p className="form-error">{errors.name.message}</p>
+            )}
+          </div>
+
+          {/* Slug */}
+          <div className="form-group">
+            <label className="form-label">Slug *</label>
+            <input
+              className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''} ${editing ? 'bg-[#F8F7F4] text-text-muted cursor-not-allowed' : ''}`}
+              readOnly={!!editing}
+              {...register('slug')}
+            />
+            {errors.slug && (
+              <p className="form-error">{errors.slug.message}</p>
+            )}
+            {editing && (
+              <p className="text-[11px] text-text-muted">
+                Slug cannot be changed after creation
+              </p>
+            )}
+          </div>
+
+          {/* Description */}
+          <div className="form-group">
+            <label className="form-label">Description</label>
+            <textarea
+              className="textarea"
+              rows={2}
+              placeholder="Brief description of this agent's purpose..."
+              {...register('description')}
+            />
+          </div>
+
+          {/* Persona */}
+          <div className="form-group">
+            <label className="form-label">Persona (CLAUDE.md) *</label>
+            <p className="text-[11px] text-text-muted mb-1">
+              System prompt that defines agent behavior and expertise
+            </p>
+            <textarea
+              className={`textarea textarea-mono ${errors.persona_md ? 'input-error' : ''}`}
+              rows={12}
+              placeholder="You are an expert Python developer..."
+              {...register('persona_md')}
+            />
+            {errors.persona_md && (
+              <p className="form-error">{errors.persona_md.message}</p>
+            )}
+          </div>
+
+          {/* Model */}
+          <div className="form-group">
+            <label className="form-label">Model</label>
+            <RichSelect<ClaudeModel>
+              options={CLAUDE_MODELS}
+              value={selectedModel}
+              onChange={setSelectedModel}
+              nullable
+              nullLabel="CLI default (claude-sonnet-4-6)"
+              placeholder="Use CLI default"
+            />
+            <p className="text-[11px] text-text-muted">
+              Leave as default unless this agent needs a specific model
+            </p>
+          </div>
+
+          {/* Max Turns & Timeout */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="form-group">
+              <label className="form-label">Max Turns</label>
+              <input
+                type="number"
+                min={1}
+                className="input"
+                placeholder="Default (40)"
+                value={maxTurns}
+                onChange={(e) => setMaxTurns(e.target.value)}
+              />
+              <p className="text-[11px] text-text-muted">
+                Empty = global AGENT_MAX_TURNS
+              </p>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Timeout (s)</label>
+              <input
+                type="number"
+                min={1}
+                className="input"
+                placeholder="Default (1800)"
+                value={timeoutSeconds}
+                onChange={(e) => setTimeoutSeconds(e.target.value)}
+              />
+              <p className="text-[11px] text-text-muted">
+                Empty = global AGENT_TIMEOUT_SECONDS
+              </p>
+            </div>
+          </div>
+
+          {/* MCP Tools */}
+          <div className="form-group">
+            <label className="form-label">MCP Tools</label>
+            <div className="grid grid-cols-2 gap-2 mt-1">
+              {MCP_TOOLS.map((tool) => (
+                <label
+                  key={tool.value}
+                  className={cn(
+                    'flex items-start gap-2.5 px-3 py-2.5 rounded-[6px] border cursor-pointer transition-colors',
+                    selectedTools.includes(tool.value)
+                      ? 'border-[#0F0F0E] bg-[#F8F7F4]'
+                      : 'border-[#E8E6E0] hover:border-[#A8A7A1]'
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    className="w-3.5 h-3.5 accent-[#0F0F0E] mt-0.5 flex-shrink-0"
+                    checked={selectedTools.includes(tool.value)}
+                    onChange={() => toggleTool(tool.value)}
+                  />
+                  <span className="flex flex-col min-w-0">
+                    <span className={cn(
+                      'text-[13px] font-medium leading-tight',
+                      selectedTools.includes(tool.value) ? 'text-text-primary' : 'text-text-secondary'
+                    )}>
+                      {tool.label}
+                    </span>
+                    <span className="text-[11px] text-text-muted mt-0.5 leading-tight">
+                      {tool.description}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Active */}
+          <div className="form-group">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-[#0F0F0E]"
+                {...register('is_active')}
+              />
+              <span className="text-[13px] text-text-primary">Active</span>
+            </label>
+          </div>
+        </div>
+      </Drawer>
+    </div>
+  )
+}
