@@ -32,6 +32,9 @@ import type {
   CurrentSystem,
   SystemScan,
   SystemEntity,
+  SystemGraph,
+  SystemGraphStats,
+  GraphPathResult,
   ChangeSet,
   ReleaseRecord,
   ReadinessResult,
@@ -359,6 +362,49 @@ export const systemApi = {
     api.post(`/v1/projects/${projectId}/system/query`, data).then((r) => r.data),
   getEntity: (projectId: string, entityId: string) =>
     api.get<SystemEntity>(`/v1/projects/${projectId}/system/entities/${entityId}`).then((r) => r.data),
+}
+
+/** The system graph — nodes *and* edges, straight from SQL traversal. */
+export const graphApi = {
+  get: (
+    projectId: string,
+    params?: {
+      entity_kinds?: string
+      edge_kinds?: string
+      repository_id?: string
+      include_external?: boolean
+      limit?: number
+      snapshot_id?: string
+    }
+  ) =>
+    api
+      .get<SystemGraph>(`/v1/projects/${projectId}/system/graph`, { params })
+      .then((r) => r.data),
+
+  stats: (projectId: string, params?: { snapshot_id?: string }) =>
+    api
+      .get<SystemGraphStats>(`/v1/projects/${projectId}/system/graph/stats`, { params })
+      .then((r) => r.data),
+
+  /** Expand around a node. direction=in answers "who uses this". */
+  neighbors: (
+    projectId: string,
+    params: {
+      seeds: string
+      depth?: number
+      direction?: 'in' | 'out' | 'both'
+      edge_kinds?: string
+      limit?: number
+    }
+  ) =>
+    api
+      .get<SystemGraph>(`/v1/projects/${projectId}/system/graph/neighbors`, { params })
+      .then((r) => r.data),
+
+  path: (projectId: string, params: { from: string; to: string; max_hops?: number }) =>
+    api
+      .get<GraphPathResult>(`/v1/projects/${projectId}/system/graph/path`, { params })
+      .then((r) => r.data),
 }
 
 export const dependenciesApi = {

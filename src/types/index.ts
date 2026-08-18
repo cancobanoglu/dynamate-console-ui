@@ -785,3 +785,79 @@ export interface RepositoryImportResponse {
   imported_count: number
   skipped_count: number
 }
+
+
+// ── System graph ─────────────────────────────────────────────────────────────
+
+export interface GraphNode {
+  id: string
+  stable_key: string
+  kind: string
+  name: string
+  qualified_name: string | null
+  path: string | null
+  repository_id: string | null
+  version: string | null
+  /** Lives outside this system — referenced, never scanned. */
+  external: boolean
+  origin: string
+  confidence: number
+  /** Hops from the seed; 0 for a seed or for a full-graph fetch. */
+  depth: number
+  class: EvidenceClass | string
+  evidence?: Array<{
+    class: string
+    path: string | null
+    citation: string | null
+    excerpt: string | null
+    commit_sha?: string | null
+  }>
+}
+
+export interface GraphEdge {
+  id: string
+  kind: string
+  source: string
+  target: string
+  version: string | null
+  /** declared | managed | resolved | unresolved */
+  version_state: string | null
+  managed_from: string | null
+  scope: string | null
+  declaration_count: number
+  attributes: Record<string, unknown>
+  class: EvidenceClass | string
+}
+
+export interface SystemGraph {
+  class: string
+  snapshot_id: string
+  seeds: string[]
+  truncated: boolean
+  node_count: number
+  edge_count: number
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+  markdown?: string
+}
+
+export interface SystemGraphStats {
+  class: string
+  snapshot_id: string
+  entities_by_kind: Record<string, number>
+  edges_by_kind: Record<string, number>
+  /** declared | managed | resolved | unresolved — how each dependency version was determined. */
+  version_states: Record<string, number>
+  external_entities: number
+}
+
+export interface GraphPathResult {
+  class: string
+  found: boolean
+  from: string
+  to: string
+  hops: number
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+  detail?: string
+}

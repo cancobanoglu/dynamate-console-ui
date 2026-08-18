@@ -7,6 +7,7 @@ import { dependenciesApi, systemApi } from '../../../lib/api'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
+import { SystemMap } from '../../../components/system-map/SystemMap'
 import { StaleScanBanner } from '../../../components/evidence/StaleScanBanner'
 import { cn } from '../../../lib/utils'
 import type { SystemEntity } from '../../../types'
@@ -57,6 +58,13 @@ export function SystemTab({ projectId }: { projectId: string }) {
         </p>
       </div>
       <StaleScanBanner status={current?.status} error={snapshot?.error} />
+
+      <TabSection
+        title="System map"
+        description="Entities and their relationships, drawn from the published snapshot"
+      >
+        <SystemMap projectId={projectId} />
+      </TabSection>
       <TabSection
         title="System snapshot"
         description="Immutable Maven/BOM graph for this software system"
