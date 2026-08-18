@@ -37,6 +37,7 @@ import {
   History,
   Settings as SettingsIcon,
   Radar,
+  Download,
 } from 'lucide-react'
 import {
   BarChart,
@@ -48,6 +49,7 @@ import {
 } from 'recharts'
 import { format, subDays } from 'date-fns'
 import { projectsApi, agentsApi, connectionsApi, repositoriesApi, tasksApi, slackChannelsApi, systemApi } from '../../lib/api'
+import { ImportRepositoriesModal } from '../../components/repositories/ImportRepositoriesModal'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Modal } from '../../components/ui/Modal'
@@ -1020,6 +1022,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editing, setEditing] = useState<Repository | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: ['repositories', projectId],
@@ -1132,10 +1135,16 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
         title="Repositories"
         description="Repositories that belong to this project"
         actions={
-          <button className="btn btn-secondary btn-sm" onClick={openCreate}>
-            <Plus size={13} />
-            New Repository
-          </button>
+          <div className="flex items-center gap-2">
+            <button className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}>
+              <Download size={13} />
+              Import
+            </button>
+            <button className="btn btn-secondary btn-sm" onClick={openCreate}>
+              <Plus size={13} />
+              New Repository
+            </button>
+          </div>
         }
       >
         {isLoading ? (
@@ -1146,8 +1155,8 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
           <EmptyState
             icon={GitBranch}
             title="No repositories yet"
-            description="Add a repository to start running tasks in this project"
-            action={{ label: '+ New Repository', onClick: openCreate }}
+            description="Import them from this project's git connection, or add one by hand"
+            action={{ label: 'Import from provider', onClick: () => setImportOpen(true) }}
           />
         ) : (
           <div className="space-y-3">
@@ -1341,6 +1350,12 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
           This will deactivate the repository — existing tasks won't be affected.
         </p>
       </Modal>
+
+      <ImportRepositoriesModal
+        projectId={projectId}
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+      />
     </>
   )
 }

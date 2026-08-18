@@ -12,6 +12,8 @@ import type {
   Repository,
   RepositoryCreateRequest,
   RepositoryUpdateRequest,
+  AvailableRepositoryListResponse,
+  RepositoryImportResponse,
   Connection,
   ConnectionCreateRequest,
   ConnectionUpdateRequest,
@@ -218,6 +220,26 @@ export const repositoriesApi = {
 
   delete: (id: string) =>
     api.delete<void>(`/v1/repositories/${id}`).then((r) => r.data),
+
+  /** Repositories the project's git connection can reach, for the import picker. */
+  listAvailable: (
+    projectId: string,
+    params?: { search?: string; include_imported?: boolean; limit?: number; offset?: number }
+  ) =>
+    api
+      .get<AvailableRepositoryListResponse>(
+        `/v1/projects/${projectId}/repositories/available`,
+        { params }
+      )
+      .then((r) => r.data),
+
+  /** Bulk import. Idempotent — re-importing an existing repo is a no-op. */
+  import: (projectId: string, cloneUrls: string[]) =>
+    api
+      .post<RepositoryImportResponse>(`/v1/projects/${projectId}/repositories/import`, {
+        clone_urls: cloneUrls,
+      })
+      .then((r) => r.data),
 }
 
 // Connections

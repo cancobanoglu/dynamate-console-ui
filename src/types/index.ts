@@ -744,3 +744,44 @@ export interface PaginatedList<T> {
   items: T[]
   total: number
 }
+
+
+// ── Repository discovery & import ────────────────────────────────────────────
+
+/** A repository on the provider, offered for import into a project. */
+export interface AvailableRepository {
+  name: string
+  namespace: string
+  full_name: string
+  clone_url: string
+  default_branch: string
+  web_url: string
+  description: string
+  size_bytes: number | null
+  is_disabled: boolean
+  /** Server-derived, already unique within the project. */
+  suggested_slug: string
+  already_imported: boolean
+  imported_repository_id: string | null
+}
+
+export interface AvailableRepositoryListResponse {
+  items: AvailableRepository[]
+  total: number
+  provider: string
+  connection_label: string
+}
+
+export interface ImportedRepository {
+  repo_url: string
+  status: 'imported' | 'already_present' | 'not_accessible' | string
+  repository_id: string | null
+  slug: string | null
+  detail: string | null
+}
+
+export interface RepositoryImportResponse {
+  results: ImportedRepository[]
+  imported_count: number
+  skipped_count: number
+}
