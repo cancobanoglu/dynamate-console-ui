@@ -14,6 +14,8 @@ const PAGE_TITLES = [
   { match: '/tasks', label: 'Tasks' },
   { match: '/agents', label: 'Agents' },
   { match: '/projects', label: 'Projects' },
+  { match: '/change-sets', label: 'Change Sets' },
+  { match: '/releases', label: 'Release Workspace' },
   { match: '/connections', label: 'Connections' },
   { match: '/rules', label: 'Automation Rules' },
   { match: '/setup', label: 'Setup & Diagnostics' },
@@ -59,6 +61,19 @@ export function AppShell() {
     return match?.label ?? 'Dynamate Console'
   }, [location.pathname])
 
+  // Task detail and the release workspace are full-bleed; the project workspace
+  // needs extra room for its section rail, everything else stays readable at 1200.
+  const contentWidthClass = useMemo(() => {
+    const padding = 'px-4 py-4 sm:px-6 lg:px-8 lg:py-5'
+    if (/^\/tasks\/[^/]+/.test(location.pathname)) {
+      return padding
+    }
+    if (/^\/projects\/[^/]+\/.+/.test(location.pathname) || /\/workspace$/.test(location.pathname)) {
+      return 'min-h-screen p-0'
+    }
+    return `mx-auto max-w-[1200px] ${padding}`
+  }, [location.pathname])
+
   const sidebarWidth = isDesktop
     ? collapsed
       ? SIDEBAR_COLLAPSED_WIDTH
@@ -102,12 +117,7 @@ export function AppShell() {
           </div>
         </div>
 
-        <div className={
-          // Task detail pages get full-width treatment; all other pages stay capped
-          /^\/tasks\/[^/]+/.test(location.pathname)
-            ? 'px-4 py-4 sm:px-6 lg:px-8 lg:py-5'
-            : 'mx-auto max-w-[1200px] px-4 py-4 sm:px-6 lg:px-8 lg:py-5'
-        }>
+        <div className={contentWidthClass}>
           <Outlet />
         </div>
       </main>

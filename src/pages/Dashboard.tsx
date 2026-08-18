@@ -15,8 +15,9 @@ import {
   MessageCircle,
   Calendar,
   MoreHorizontal,
+  Network,
 } from 'lucide-react'
-import { tasksApi, agentsApi, setupApi } from '../lib/api'
+import { tasksApi, agentsApi, setupApi, projectsApi } from '../lib/api'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { AgentAvatar } from '../components/ui/AgentAvatar'
 import { RelativeTime } from '../components/ui/RelativeTime'
@@ -72,6 +73,12 @@ export function Dashboard() {
     retry: false,
   })
 
+  const { data: projectsData } = useQuery({
+    queryKey: ['projects'],
+    queryFn: () => projectsApi.list(),
+  })
+  const firstProject = projectsData?.items?.[0]
+
   const activeTasks = [...runningTasks, ...waitingTasks]
 
   const chartData = Array.from({ length: 14 }, (_, i) => {
@@ -92,11 +99,11 @@ export function Dashboard() {
 
   const setupIssues = setupStatus
     ? [
-        !setupStatus.database?.connected,
-        !setupStatus.redis?.connected,
-        !setupStatus.gitlab?.configured,
+        !setupStatus.database?.configured,
+        !setupStatus.redis?.configured,
+        !setupStatus.git?.configured,
         !setupStatus.slack?.configured,
-        !setupStatus.claude_code?.configured,
+        !setupStatus.claude_code?.path,
       ].filter(Boolean).length
     : 0
 
@@ -118,6 +125,38 @@ export function Dashboard() {
 
   return (
     <div>
+      <div className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/25 bg-accent-light/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-accent text-white">
+            <Network size={16} />
+          </span>
+          <div>
+            <p className="text-[14px] font-semibold text-text-primary">
+              System-aware engineering
+            </p>
+            <p className="mt-0.5 text-[13px] text-text-secondary">
+              Open a project to scan the system map, review PR impact, plan change sets, and ask Dynamate before a release.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-2">
+          {firstProject ? (
+            <Link
+              to={`/projects/${firstProject.id}/system`}
+              className="btn btn-primary"
+            >
+              Open System
+              <ArrowRight size={14} />
+            </Link>
+          ) : (
+            <Link to="/projects" className="btn btn-primary">
+              Create a project
+              <ArrowRight size={14} />
+            </Link>
+          )}
+        </div>
+      </div>
+
       {setupIssues > 0 && (
         <div className="mb-5 flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-md px-4 py-2.5">
           <AlertTriangle size={16} className="text-amber-600 flex-shrink-0" />

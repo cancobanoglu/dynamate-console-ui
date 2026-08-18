@@ -350,14 +350,14 @@ export function Sidebar({
             <>
               <div className="mb-0.5 mt-4 px-2">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-                  Projects
+                  Software systems
                 </p>
               </div>
               <div className="space-y-px">
                 {projects.slice(0, 5).map((project) => (
                   <NavLink
                     key={project.id}
-                    to={`/projects/${project.id}`}
+                    to={`/projects/${project.id}/overview`}
                     className={({ isActive: active }) =>
                       cn(
                         'flex items-center gap-2.5 rounded-[8px] px-3 py-1.5 text-[13px] transition-colors',

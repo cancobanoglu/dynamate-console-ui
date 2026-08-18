@@ -31,6 +31,7 @@ import { cn } from '../../lib/utils'
 import type { Task, ReviewInlineComment } from '../../types'
 import { isReviewResult } from '../../types'
 import type { TaskExternalRefSlack, Checkpoint } from '../../types'
+import { PrImpactPanel } from '../../components/reviews/PrImpactPanel'
 
 export function TaskDetail() {
   const { id } = useParams<{ id: string }>()
@@ -547,6 +548,15 @@ function OutputPanel({ task, className }: { task: Task; className?: string }) {
             <ReactMarkdown>{result.summary}</ReactMarkdown>
           </div>
           <InlineCommentList comments={result.inline_comments} />
+          {'impact' in result && (
+            <div className="mt-4">
+              <PrImpactPanel
+                impact={(result as Record<string, unknown>).impact as Record<string, unknown>}
+                policy={(result as Record<string, unknown>).policy as Record<string, unknown>}
+                aiAssessment={(result as Record<string, unknown>).ai_assessment as Record<string, unknown> | undefined}
+              />
+            </div>
+          )}
         </>
       )
     } else if (task.kind === 'investigation') {

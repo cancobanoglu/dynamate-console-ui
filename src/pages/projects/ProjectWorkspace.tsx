@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { useParams, Link, useSearchParams } from 'react-router-dom'
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom'
 import {
   useQuery,
   useMutation,
@@ -20,6 +27,16 @@ import {
   AlertCircle,
   Calendar,
   Info,
+  LayoutDashboard,
+  Network,
+  GitPullRequest,
+  Layers,
+  Rocket,
+  Sparkles,
+  Bot,
+  History,
+  Settings as SettingsIcon,
+  Radar,
 } from 'lucide-react'
 import {
   BarChart,
@@ -30,7 +47,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import { format, subDays } from 'date-fns'
-import { projectsApi, agentsApi, connectionsApi, repositoriesApi, tasksApi, slackChannelsApi } from '../../lib/api'
+import { projectsApi, agentsApi, connectionsApi, repositoriesApi, tasksApi, slackChannelsApi, systemApi } from '../../lib/api'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Modal } from '../../components/ui/Modal'
@@ -42,6 +59,12 @@ import { RelativeTime } from '../../components/ui/RelativeTime'
 import { cn } from '../../lib/utils'
 import { slugify } from '../../lib/utils'
 import { NewTaskModal } from '../tasks/NewTaskModal'
+import { useProjectWorkspace, type ProjectWorkspaceContext } from './projectWorkspaceContext'
+import { AskDynamateChip, AskDynamatePanel } from '../../components/copilot/AskDynamatePanel'
+import { SystemTab } from './tabs/SystemTab'
+import { PullRequestsTab } from './tabs/PullRequestsTab'
+import { ChangeSetsTab } from './tabs/ChangeSetsTab'
+import { ReleasesTab } from './tabs/ReleasesTab'
 import type {
   Project,
   ProjectUpdateRequest,
@@ -60,46 +83,427 @@ import type {
 const SLUG_REGEX = /^[a-z0-9-]+$/
 
 const PURPOSE_PROVIDERS: Record<ConnectionPurpose, ConnectionProvider[]> = {
-  git: ['gitlab', 'github', 'bitbucket'],
+  git: ['gitlab', 'github', 'bitbucket', 'azure_devops'],
   notification: ['slack', 'discord'],
   issue_tracker: ['jira', 'linear'],
 }
 
-type Tab = 'overview' | 'repositories' | 'agents' | 'connections' | 'slack_channels' | 'tasks' | 'settings'
+type SectionKey =
+  | 'overview'
+  | 'system'
+  | 'repositories'
+  | 'pull-requests'
+  | 'change-sets'
+  | 'releases'
+  | 'agents'
+  | 'tasks'
+  | 'settings'
 
-const VALID_TABS: Tab[] = ['overview', 'repositories', 'agents', 'connections', 'slack_channels', 'tasks', 'settings']
+interface NavGroup {
+  label: string
+  items: {
+    key: SectionKey
+    label: string
+    icon: typeof LayoutDashboard
+    hint: string
+  }[]
+}
 
-export function ProjectDetail() {
-  const { id } = useParams<{ id: string }>()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const tabParam = searchParams.get('tab') as Tab | null
-  const [activeTab, setActiveTab] = useState<Tab>(
-    tabParam && VALID_TABS.includes(tabParam) ? tabParam : 'overview'
-  )
-  const [newTaskOpen, setNewTaskOpen] = useState(false)
-  const queryClient = useQueryClient()
+/**
+ * Grouped by the question the engineer is asking, not by data model.
+ * Understand -> what is this system; Deliver -> what is changing;
+ * Automate -> who does the work; Configure -> how it is wired.
+ */
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Understand',
+    items: [
+      { key: 'overview', label: 'Overview', icon: LayoutDashboard, hint: 'Health and activity at a glance' },
+      { key: 'system', label: 'System Map', icon: Network, hint: 'Modules, libraries, and who uses what' },
+      { key: 'repositories', label: 'Repositories', icon: GitBranch, hint: 'Repos that make up this system' },
+    ],
+  },
+  {
+    label: 'Deliver',
+    items: [
+      { key: 'pull-requests', label: 'PRs / Impact', icon: GitPullRequest, hint: 'Evidence-backed review of proposed changes' },
+      { key: 'change-sets', label: 'Change Sets', icon: Layers, hint: 'Dependency-ordered multi-repo plans' },
+      { key: 'releases', label: 'Releases', icon: Rocket, hint: 'Release lineage and readiness' },
+    ],
+  },
+  {
+    label: 'Automate',
+    items: [
+      { key: 'agents', label: 'Agents', icon: Bot, hint: 'Agents allowed to work here' },
+      { key: 'tasks', label: 'Task History', icon: History, hint: 'Everything agents have run' },
+    ],
+  },
+  {
+    label: 'Configure',
+    items: [
+      { key: 'settings', label: 'Settings', icon: SettingsIcon, hint: 'Conventions, connections, and Slack' },
+    ],
+  },
+]
 
-  function handleTabChange(tab: Tab) {
-    setActiveTab(tab)
-    setSearchParams({ tab }, { replace: true })
-  }
+const ALL_SECTIONS = NAV_GROUPS.flatMap((group) => group.items)
 
-  const { data: project, isLoading } = useQuery({
+/** Old ?tab= links (and bookmarks) still resolve to the new section routes. */
+const LEGACY_TAB_ROUTES: Record<string, SectionKey> = {
+  overview: 'overview',
+  system: 'system',
+  repositories: 'repositories',
+  pull_requests: 'pull-requests',
+  change_sets: 'change-sets',
+  releases: 'releases',
+  copilot: 'overview',
+  ask: 'overview',
+  agents: 'agents',
+  connections: 'settings',
+  slack_channels: 'settings',
+  tasks: 'tasks',
+  settings: 'settings',
+}
+
+export function ProjectWorkspace() {
+  const { projectId: id } = useParams<{ projectId: string }>()
+  const [searchParams] = useSearchParams()
+
+  const { data: project, isLoading, isError } = useQuery({
     queryKey: ['projects', id],
     queryFn: () => projectsApi.get(id!),
     enabled: !!id,
   })
 
+  const { data: system } = useQuery({
+    queryKey: ['system', id, 'current'],
+    queryFn: () => systemApi.current(id!),
+    enabled: !!id,
+    retry: false,
+  })
+
+  const legacyTab = searchParams.get('tab')
+  if (legacyTab) {
+    const target = LEGACY_TAB_ROUTES[legacyTab] ?? 'overview'
+    const suffix = legacyTab === 'copilot' || legacyTab === 'ask' ? '?ask=1' : ''
+    return <Navigate to={`/projects/${id}/${target}${suffix}`} replace />
+  }
+
+  if (isLoading) {
+    return (
+      <div className="py-20 text-center text-text-muted text-[13px]">
+        Loading project...
+      </div>
+    )
+  }
+
+  if (isError || !project) {
+    return (
+      <div className="py-20 text-center">
+        <p className="text-[14px] font-semibold text-text-primary">Project not found</p>
+        <p className="mt-1 text-[13px] text-text-muted">
+          It may have been removed, or it belongs to another workspace.
+        </p>
+        <Link to="/projects" className="btn btn-secondary mt-4">
+          Back to Projects
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <ProjectWorkspaceView
+      key={project.id}
+      project={project}
+      snapshotStatus={system?.status ?? 'never_scanned'}
+    />
+  )
+}
+
+function ProjectWorkspaceView({
+  project,
+  snapshotStatus,
+}: {
+  project: Project
+  snapshotStatus: string
+}) {
+  const [searchParams] = useSearchParams()
+  const [newTaskOpen, setNewTaskOpen] = useState(false)
+  const askFromUrl = searchParams.get('ask') === '1'
+  const [askOpen, setAskOpen] = useState(
+    () =>
+      askFromUrl ||
+      window.sessionStorage.getItem(`dynamate.ask.open.${project.id}`) === 'true'
+  )
+
+  if (askFromUrl) {
+    window.sessionStorage.setItem(`dynamate.ask.open.${project.id}`, 'true')
+    const next = new URLSearchParams(searchParams)
+    next.delete('ask')
+    const search = next.toString()
+    return <Navigate to={{ search: search ? `?${search}` : '' }} replace />
+  }
+
+  function persistAsk(open: boolean) {
+    setAskOpen(open)
+    window.sessionStorage.setItem(`dynamate.ask.open.${project.id}`, String(open))
+  }
+
+  const counts: Partial<Record<SectionKey, number>> = {
+    repositories: project.repositories?.length ?? 0,
+    agents: project.agents?.length ?? 0,
+  }
+
+  return (
+    <div className={cn('min-h-screen', askOpen && 'lg:pr-[400px]')}>
+      <div className="px-4 py-5 sm:px-6 lg:pl-8 lg:pr-6">
+        <Link
+          to="/projects"
+          className="mb-4 inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft size={13} /> Back to Projects
+        </Link>
+
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate">{project.name}</h1>
+              <span className="rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] font-semibold text-accent">
+                Software system
+              </span>
+              <span
+                className={cn(
+                  'text-[12px] px-2 py-0.5 rounded-full',
+                  project.is_active
+                    ? 'bg-green-50 text-green-700'
+                    : 'bg-gray-100 text-gray-500'
+                )}
+              >
+                {project.is_active ? 'Active' : 'Inactive'}
+              </span>
+              <SnapshotPill status={snapshotStatus} />
+            </div>
+            <p className="text-[13px] text-text-muted font-mono">{project.slug}</p>
+            {project.description && (
+              <p className="mt-1 max-w-2xl text-[13px] text-text-secondary">{project.description}</p>
+            )}
+          </div>
+          <div className="flex flex-shrink-0 items-center gap-2">
+            <button
+              type="button"
+              className={cn('btn', askOpen ? 'btn-primary' : 'btn-secondary')}
+              onClick={() => persistAsk(!askOpen)}
+            >
+              <Sparkles size={14} />
+              Ask Dynamate
+            </button>
+            <button className="btn btn-primary" onClick={() => setNewTaskOpen(true)}>
+              <Plus size={15} />
+              New Task
+            </button>
+          </div>
+        </div>
+
+        <div className="lg:grid lg:grid-cols-[212px_minmax(0,1fr)] lg:gap-6">
+          <ProjectSectionNav projectId={project.id} counts={counts} />
+
+          <div className="min-w-0">
+            <Outlet
+              context={
+                {
+                  project,
+                  openNewTask: () => setNewTaskOpen(true),
+                } satisfies ProjectWorkspaceContext
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      {askOpen && (
+        <AskDynamatePanel
+          key={project.id}
+          projectId={project.id}
+          projectName={project.name}
+          snapshotStatus={snapshotStatus}
+          open={askOpen}
+          onClose={() => persistAsk(false)}
+        />
+      )}
+
+      {!askOpen && <AskDynamateChip onClick={() => persistAsk(true)} />}
+
+      <NewTaskModal
+        open={newTaskOpen}
+        onClose={() => setNewTaskOpen(false)}
+        initialProjectSlug={project.slug}
+      />
+    </div>
+  )
+}
+
+// ─── Workspace chrome ─────────────────────────────────────────────────────────
+
+const SNAPSHOT_LABELS: Record<string, { label: string; className: string }> = {
+  completed: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
+  fresh: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
+  running: { label: 'Scanning…', className: 'border-accent/30 bg-accent-light text-accent' },
+  queued: { label: 'Scan queued', className: 'border-accent/30 bg-accent-light text-accent' },
+  stale: { label: 'Snapshot stale', className: 'border-amber-200 bg-amber-50 text-amber-700' },
+  failed: { label: 'Scan failed', className: 'border-red-200 bg-red-50 text-red-700' },
+  never_scanned: { label: 'Never scanned', className: 'border-border bg-surface-muted text-text-muted' },
+}
+
+function SnapshotPill({ status }: { status: string }) {
+  const meta = SNAPSHOT_LABELS[status] ?? SNAPSHOT_LABELS.never_scanned
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
+        meta.className
+      )}
+    >
+      <Radar size={10} />
+      {meta.label}
+    </span>
+  )
+}
+
+function ProjectSectionNav({
+  projectId,
+  counts,
+}: {
+  projectId: string
+  counts: Partial<Record<SectionKey, number>>
+}) {
+  return (
+    <nav
+      aria-label="Project sections"
+      className="mb-5 lg:mb-0 lg:sticky lg:top-5 lg:self-start"
+    >
+      {/* Mobile: single horizontal strip so the rail never eats vertical space */}
+      <div className="-mx-4 overflow-x-auto px-4 pb-1 lg:hidden">
+        <div className="flex w-max items-center gap-1 border-b border-border">
+          {ALL_SECTIONS.map((item) => (
+            <NavLink
+              key={item.key}
+              to={`/projects/${projectId}/${item.key}`}
+              className={({ isActive }) =>
+                cn(
+                  '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px] transition-colors',
+                  isActive
+                    ? 'border-accent font-medium text-text-primary'
+                    : 'border-transparent text-text-secondary hover:text-text-primary'
+                )
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      </div>
+
+      {/* Desktop: grouped rail */}
+      <div className="hidden lg:block">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} className="mb-4 last:mb-0">
+            <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+              {group.label}
+            </p>
+            <div className="space-y-px">
+              {group.items.map((item) => {
+                const count = counts[item.key]
+                return (
+                  <NavLink
+                    key={item.key}
+                    to={`/projects/${projectId}/${item.key}`}
+                    title={item.hint}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-[13px] transition-colors',
+                        isActive
+                          ? 'bg-accent-light font-semibold text-accent ring-1 ring-accent/20'
+                          : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
+                      )
+                    }
+                  >
+                    <item.icon size={14} className="flex-shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {count != null && count > 0 && (
+                      <span className="rounded-full border border-border bg-bg px-1.5 text-[10px] text-text-muted">
+                        {count}
+                      </span>
+                    )}
+                  </NavLink>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
+// ─── Section routes ───────────────────────────────────────────────────────────
+
+export function ProjectOverviewSection() {
+  const { project } = useProjectWorkspace()
+  return <ProjectOverviewTab project={project} />
+}
+
+export function ProjectSystemSection() {
+  const { project } = useProjectWorkspace()
+  return <SystemTab projectId={project.id} />
+}
+
+export function ProjectRepositoriesSection() {
+  const { project } = useProjectWorkspace()
+  return <ProjectRepositoriesTab projectId={project.id} />
+}
+
+export function ProjectPullRequestsSection() {
+  const { project } = useProjectWorkspace()
+  return <PullRequestsTab projectId={project.id} />
+}
+
+export function ProjectChangeSetsSection() {
+  const { project } = useProjectWorkspace()
+  return <ChangeSetsTab projectId={project.id} />
+}
+
+export function ProjectReleasesSection() {
+  const { project } = useProjectWorkspace()
+  return <ReleasesTab projectId={project.id} />
+}
+
+export function ProjectAskRedirect() {
+  const { projectId } = useParams<{ projectId: string }>()
+  return <Navigate to={`/projects/${projectId}/overview?ask=1`} replace />
+}
+
+export function ProjectAgentsSection() {
+  const { project } = useProjectWorkspace()
+  return <ProjectAgentsTab projectId={project.id} assigned={project.agents ?? []} />
+}
+
+export function ProjectTasksSection() {
+  const { project, openNewTask } = useProjectWorkspace()
+  return <ProjectTasksTab projectId={project.id} onCreateTask={openNewTask} />
+}
+
+export function ProjectSettingsSection() {
+  const { project } = useProjectWorkspace()
+  const queryClient = useQueryClient()
+
   const { register, handleSubmit } = useForm({
-    values: project
-      ? {
-          name: project.name,
-          slug: project.slug,
-          description: project.description ?? '',
-          conventions_md: project.conventions_md ?? '',
-          is_active: project.is_active,
-        }
-      : undefined,
+    values: {
+      name: project.name,
+      slug: project.slug,
+      description: project.description ?? '',
+      conventions_md: project.conventions_md ?? '',
+      is_active: project.is_active,
+    },
   })
 
   const updateMutation = useMutation({
@@ -110,205 +514,91 @@ export function ProjectDetail() {
         conventions_md: (data.conventions_md as string) || undefined,
         is_active: data.is_active as boolean,
       }
-      return projectsApi.update(id!, payload)
+      return projectsApi.update(project.id, payload)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['projects', id] })
+      queryClient.invalidateQueries({ queryKey: ['projects', project.id] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       toast.success('Project saved')
     },
     onError: () => toast.error('Failed to save'),
   })
 
-  if (isLoading) {
-    return (
-      <div className="py-20 text-center text-text-muted text-[13px]">
-        Loading...
-      </div>
-    )
-  }
-
-  if (!project) return null
-
-  const TABS: { key: Tab; label: string }[] = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'repositories', label: 'Repositories' },
-    { key: 'agents', label: 'Agents' },
-    { key: 'connections', label: 'Connections' },
-    { key: 'slack_channels', label: 'Slack Channels' },
-    { key: 'tasks', label: 'Task History' },
-    { key: 'settings', label: 'Settings' },
-  ]
-
   return (
-    <div>
-      <Link
-        to="/projects"
-        className="inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary mb-4"
+    <div className="space-y-4">
+      <TabSection
+        title="General"
+        description="Name, description, and the conventions injected into every task"
       >
-        <ArrowLeft size={13} /> Back to Projects
-      </Link>
-
-      <div className="flex items-start justify-between mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1>{project.name}</h1>
-            <span
-              className={cn(
-                'text-[12px] px-2 py-0.5 rounded-full',
-                project.is_active
-                  ? 'bg-green-50 text-green-700'
-                  : 'bg-gray-100 text-gray-500'
-              )}
-            >
-              {project.is_active ? 'Active' : 'Inactive'}
-            </span>
-          </div>
-          <p className="text-[13px] text-text-muted font-mono">{project.slug}</p>
-          {project.description && (
-            <p className="text-[13px] text-text-secondary mt-1">{project.description}</p>
-          )}
-        </div>
-        <button
-          className="btn btn-primary"
-          onClick={() => setNewTaskOpen(true)}
+        <form
+          onSubmit={handleSubmit((d) => updateMutation.mutate(d as Record<string, unknown>))}
         >
-          <Plus size={15} />
-          New Task
-        </button>
-      </div>
-
-      <div className="flex items-center gap-1 border-b border-border mb-6">
-        {TABS.map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => handleTabChange(key)}
-            className={cn(
-              'px-4 py-2.5 text-[13px] border-b-2 -mb-px transition-colors',
-              activeTab === key
-                ? 'border-accent text-text-primary font-medium'
-                : 'border-transparent text-text-secondary hover:text-text-primary'
-            )}
-          >
-            {label}
-            {key === 'repositories' && (
-              <span className="ml-1.5 rounded-full bg-bg border border-border px-1.5 py-0.5 text-[10px] text-text-muted">
-                {project.repositories?.length ?? 0}
-              </span>
-            )}
-            {key === 'agents' && (
-              <span className="ml-1.5 rounded-full bg-bg border border-border px-1.5 py-0.5 text-[10px] text-text-muted">
-                {project.agents?.length ?? 0}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === 'overview' && (
-        <ProjectOverviewTab project={project} />
-      )}
-
-      {activeTab === 'repositories' && (
-        <ProjectRepositoriesTab projectId={id!} />
-      )}
-
-      {activeTab === 'agents' && (
-        <ProjectAgentsTab
-          projectId={id!}
-          assigned={project.agents ?? []}
-        />
-      )}
-
-      {activeTab === 'connections' && (
-        <ProjectConnectionsTab projectId={id!} />
-      )}
-
-      {activeTab === 'slack_channels' && (
-        <ProjectSlackChannelsTab projectId={id!} />
-      )}
-
-      {activeTab === 'tasks' && (
-        <ProjectTasksTab projectId={id!} onCreateTask={() => setNewTaskOpen(true)} />
-      )}
-
-      {activeTab === 'settings' && (
-        <TabSection
-          title="General Settings"
-          description="Update project name, description, and coding conventions"
-        >
-          <form
-            onSubmit={handleSubmit((d) => updateMutation.mutate(d as Record<string, unknown>))}
-          >
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="form-group">
-                  <label className="form-label">Name *</label>
-                  <input className="input" {...register('name')} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Slug</label>
-                  <input
-                    className="input font-mono text-[13px] bg-bg text-text-muted"
-                    readOnly
-                    {...register('slug')}
-                  />
-                </div>
-              </div>
-
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="form-group">
-                <label className="form-label">Description</label>
-                <textarea
-                  className="input resize-none"
-                  rows={2}
-                  placeholder="Brief description of this project's scope"
-                  {...register('description')}
+                <label className="form-label">Name *</label>
+                <input className="input" {...register('name')} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Slug</label>
+                <input
+                  className="input font-mono text-[13px] bg-bg text-text-muted"
+                  readOnly
+                  {...register('slug')}
                 />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Conventions (Markdown)</label>
-                <p className="text-[11px] text-text-muted mb-1">
-                  Project-wide coding conventions injected into each task context
-                </p>
-                <textarea
-                  className="textarea textarea-mono"
-                  rows={10}
-                  placeholder="# Coding Conventions&#10;&#10;- Use type hints&#10;- Follow PEP 8..."
-                  {...register('conventions_md')}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 accent-accent"
-                    {...register('is_active')}
-                  />
-                  <span className="text-[13px] text-text-primary">Active</span>
-                </label>
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={updateMutation.isPending}
-                >
-                  {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
-                </button>
               </div>
             </div>
-          </form>
-        </TabSection>
-      )}
 
-      <NewTaskModal
-        open={newTaskOpen}
-        onClose={() => setNewTaskOpen(false)}
-        initialProjectSlug={project.slug}
-      />
+            <div className="form-group">
+              <label className="form-label">Description</label>
+              <textarea
+                className="input resize-none"
+                rows={2}
+                placeholder="Brief description of this project's scope"
+                {...register('description')}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Conventions (Markdown)</label>
+              <p className="text-[11px] text-text-muted mb-1">
+                Project-wide coding conventions injected into each task context
+              </p>
+              <textarea
+                className="textarea textarea-mono"
+                rows={10}
+                placeholder="# Coding Conventions&#10;&#10;- Use type hints&#10;- Follow PEP 8..."
+                {...register('conventions_md')}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 accent-accent"
+                  {...register('is_active')}
+                />
+                <span className="text-[13px] text-text-primary">Active</span>
+              </label>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={updateMutation.isPending}
+              >
+                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </TabSection>
+
+      <ProjectConnectionsTab projectId={project.id} />
+
+      <ProjectSlackChannelsTab projectId={project.id} />
     </div>
   )
 }
@@ -324,6 +614,88 @@ function InfoTooltip({ text }: { text: string }) {
         <span className="absolute -bottom-[5px] right-2.5 block h-2.5 w-2.5 rotate-45 border-b border-r border-border bg-surface" />
       </div>
     </div>
+  )
+}
+
+// ─── System summary ───────────────────────────────────────────────────────────
+
+/**
+ * The first thing shown on a project: what we deterministically know about the
+ * system, and the one action (scan) that unlocks every other section.
+ */
+function SystemSummaryStrip({ project }: { project: Project }) {
+  const queryClient = useQueryClient()
+
+  const { data: system } = useQuery({
+    queryKey: ['system', project.id, 'current'],
+    queryFn: () => systemApi.current(project.id),
+    retry: false,
+  })
+
+  const scanMutation = useMutation({
+    mutationFn: () => systemApi.createScan(project.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['system', project.id] })
+      toast.success('System scan queued')
+    },
+    onError: () => toast.error('Failed to start scan'),
+  })
+
+  const status = system?.status ?? 'never_scanned'
+  const scanned = status === 'completed' || status === 'fresh' || status === 'stale'
+  const repoCount = project.repositories?.length ?? 0
+
+  return (
+    <div className="card">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[15px] font-semibold">System snapshot</h2>
+          <p className="mt-0.5 text-[13px] text-text-secondary">
+            {scanned
+              ? 'Dependency intelligence below is derived from this snapshot.'
+              : 'Run a scan to unlock the system map, PR impact, and release readiness.'}
+          </p>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <SnapshotPill status={status} />
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => scanMutation.mutate()}
+            disabled={scanMutation.isPending || repoCount === 0}
+            title={repoCount === 0 ? 'Add a repository first' : 'Scan this system'}
+          >
+            <Radar size={13} />
+            {scanMutation.isPending ? 'Queuing…' : 'Scan now'}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <SummaryStat label="Repositories" value={repoCount} to={`/projects/${project.id}/repositories`} />
+        <SummaryStat label="Entities" value={system?.entity_count ?? 0} to={`/projects/${project.id}/system`} />
+        <SummaryStat label="Relationships" value={system?.relationship_count ?? 0} to={`/projects/${project.id}/system`} />
+        <SummaryStat label="Agents" value={project.agents?.length ?? 0} to={`/projects/${project.id}/agents`} />
+      </div>
+
+      {repoCount === 0 && (
+        <p className="mt-3 flex items-center gap-1.5 text-[12px] text-text-muted">
+          <Info size={12} />
+          Add at least one repository before scanning.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function SummaryStat({ label, value, to }: { label: string; value: number; to: string }) {
+  return (
+    <Link
+      to={to}
+      className="rounded-lg border border-border bg-bg/50 px-3 py-2 transition-colors hover:border-accent/40 hover:bg-accent-light/40"
+    >
+      <p className="text-[11px] uppercase tracking-wide text-text-muted">{label}</p>
+      <p className="text-[18px] font-semibold text-text-primary">{value}</p>
+    </Link>
   )
 }
 
@@ -376,6 +748,8 @@ function ProjectOverviewTab({ project }: { project: Project }) {
 
   return (
     <div className="space-y-5">
+      <SystemSummaryStrip project={project} />
+
       {metricsError && (
         <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800">
           <AlertCircle size={14} className="flex-shrink-0" />
@@ -651,6 +1025,10 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
     queryKey: ['repositories', projectId],
     queryFn: () => repositoriesApi.listByProject(projectId),
   })
+  const { data: current } = useQuery({
+    queryKey: ['system', projectId, 'current'],
+    queryFn: () => systemApi.current(projectId),
+  })
   const repositories = data?.items ?? []
 
   const {
@@ -780,9 +1158,12 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="text-[14px] font-semibold text-text-primary">
+                    <Link
+                      to={`/projects/${projectId}/repositories/${repo.id}`}
+                      className="text-[14px] font-semibold text-text-primary hover:text-accent"
+                    >
                       {repo.name}
-                    </span>
+                    </Link>
                     <code className="rounded bg-bg border border-border px-1.5 py-0.5 text-[11px] font-mono text-text-secondary">
                       {repo.slug}
                     </code>
@@ -790,6 +1171,11 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                       <GitBranch size={10} />
                       {repo.default_branch}
                     </span>
+                    {current?.repositories?.find((item) => item.repository_id === repo.id)?.commit_sha && (
+                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+                        {current.repositories.find((item) => item.repository_id === repo.id)!.commit_sha.slice(0, 10)}
+                      </span>
+                    )}
                     {repo.tech_stack && (
                       <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
                         {repo.tech_stack}

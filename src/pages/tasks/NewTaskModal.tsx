@@ -72,7 +72,8 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
     setValue,
     reset,
     formState: { errors },
-  } = useForm<FormValues>({
+    // `kind` has a schema default, so the form input and parsed output differ.
+  } = useForm<z.input<typeof schema>, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { branch_from: 'main', kind: 'coding', project_slug: initialProjectSlug ?? '' },
   })
@@ -200,7 +201,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
             </button>
             <button
               className="btn btn-primary"
-              onClick={handleSubmit((d) => mutation.mutate(d as FormValues))}
+              onClick={handleSubmit((d) => mutation.mutate(d))}
               disabled={mutation.isPending || hasNoRepos || hasNoProjectAgents}
             >
               {mutation.isPending ? 'Creating...' : 'Create Task'}
@@ -244,7 +245,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
                   description: 'Agent investigates and reports findings — no commits created',
                 },
               ]}
-              value={watch('kind')}
+              value={watch('kind') ?? 'coding'}
               onChange={(v) => setValue('kind', v ?? 'coding', { shouldValidate: true })}
             />
           </div>
