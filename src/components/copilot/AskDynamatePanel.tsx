@@ -1,0 +1,386 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
+import { useMutation } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Radar, Sparkles, Trash2, X } from 'lucide-react'
+import { copilotApi } from '../../lib/api'
+import { EvidenceBadge } from '../evidence/EvidenceBadge'
+import { cn } from '../../lib/utils'
+import type { CopilotAnswer, CopilotCitation, CopilotThreadMessage } from '../../types'
+
+/** Keep in sync with `lg:pr-[400px]` on project/release workspaces. */
+export const ASK_PANEL_WIDTH_PX = 400
+
+type CopilotMessage = CopilotThreadMessage
+
+const SNAPSHOT_LABELS: Record<string, { label: string; className: string }> = {
+  completed: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
+  fresh: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
+  running: { label: 'Scanning…', className: 'border-accent/30 bg-accent-light text-accent' },
+  queued: { label: 'Scan queued', className: 'border-accent/30 bg-accent-light text-accent' },
+  stale: { label: 'Snapshot stale', className: 'border-amber-200 bg-amber-50 text-amber-700' },
+  failed: { label: 'Scan failed', className: 'border-red-200 bg-red-50 text-red-700' },
+  never_scanned: { label: 'Never scanned', className: 'border-border bg-surface-muted text-text-muted' },
+}
+
+export interface AskDynamatePanelProps {
+  projectId: string
+  projectName: string
+  snapshotStatus?: string
+  scopeType?: 'project' | 'release'
+  scopeId?: string
+  open: boolean
+  onClose: () => void
+}
+
+export function AskDynamatePanel({
+  projectId,
+  projectName,
+  snapshotStatus = 'never_scanned',
+  scopeType = 'project',
+  scopeId,
+  open,
+  onClose,
+}: AskDynamatePanelProps) {
+  const [question, setQuestion] = useState('')
+  const [conversationId, setConversationId] = useState<string>()
+  const [messages, setMessages] = useState<CopilotMessage[]>([])
+  const [latest, setLatest] = useState<CopilotAnswer>()
+  const threadEnd = useRef<HTMLDivElement>(null)
+
+  const citations = latest?.citations ?? []
+  const unanswered = latest?.unanswered ?? []
+  const followups = latest?.followups ?? []
+
+  useEffect(() => {
+    threadEnd.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, open])
+
+  const ask = useMutation({
+    mutationFn: (text: string) =>
+      copilotApi.ask(projectId, {
+        question: text,
+        conversation_id: conversationId,
+        scope_type: scopeType,
+        scope_id: scopeId,
+      }),
+    onSuccess: (data) => {
+      setConversationId(data.conversation_id)
+      setMessages(data.messages ?? [])
+      setLatest(data)
+      setQuestion('')
+    },
+    onError: () => toast.error('Copilot could not answer'),
+  })
+
+  const scanned = snapshotStatus === 'completed' || snapshotStatus === 'fresh' || snapshotStatus === 'stale'
+  const prompts = useMemo(
+    () =>
+      scopeType === 'release'
+        ? ['Is this candidate ready?', 'What is the risk?', 'Show the release diff']
+        : ['Who uses common-lib?', 'What depends on com.rapidfin:common-lib?', 'Is this system scanned?'],
+    [scopeType]
+  )
+
+  function submit(text = question) {
+    const trimmed = text.trim()
+    if (!trimmed || ask.isPending) return
+    ask.mutate(trimmed)
+  }
+
+  function clearThread() {
+    setConversationId(undefined)
+    setMessages([])
+    setLatest(undefined)
+    setQuestion('')
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (!open) return null
+
+  const snapshotMeta = SNAPSHOT_LABELS[snapshotStatus] ?? SNAPSHOT_LABELS.never_scanned
+
+  return createPortal(
+    <>
+      <button
+        type="button"
+        aria-label="Close Ask Dynamate"
+        onClick={onClose}
+        className="fixed inset-0 z-30 bg-[#0F0F0E]/40 backdrop-blur-[1px] lg:hidden"
+      />
+      <aside
+        className="fixed top-0 right-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden border-l border-border bg-surface lg:z-30"
+        style={{ maxWidth: ASK_PANEL_WIDTH_PX }}
+        aria-label="Ask Dynamate"
+      >
+        <header className="flex-shrink-0 border-b border-border px-4 py-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-accent">
+              <Sparkles size={14} />
+              <p className="text-[13px] font-semibold text-text-primary">Ask Dynamate</p>
+            </div>
+            <p className="mt-0.5 truncate text-[12px] text-text-secondary">{projectName}</p>
+          </div>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={clearThread}
+                title="Start a new thread"
+              >
+                <Trash2 size={12} />
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} aria-label="Close Ask Dynamate">
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium',
+              snapshotMeta.className
+            )}
+          >
+            <Radar size={10} />
+            {snapshotMeta.label}
+          </span>
+          <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[10px] font-medium text-text-muted">
+            mutate blocked
+          </span>
+          {scopeType === 'release' && (
+            <span className="rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[10px] font-medium text-accent">
+              release scope
+            </span>
+          )}
+        </div>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {!scanned && scopeType === 'project' && (
+          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+            Answers come from the published system snapshot. Scan this project first, or questions will
+            return “no inferred production state”.
+            <Link to={`/projects/${projectId}/system`} className="mt-1 block font-medium underline">
+              Open System Map
+            </Link>
+          </div>
+        )}
+
+        {messages.length === 0 ? (
+          <div className="space-y-2">
+            <p className="text-[12px] text-text-muted">
+              Evidence-grounded answers only. Try a question the snapshot can answer:
+            </p>
+            <div className="flex flex-col gap-1.5">
+              {prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  className="rounded-lg border border-border bg-bg/60 px-3 py-2 text-left text-[12px] text-text-secondary hover:border-accent/40 hover:text-text-primary"
+                  onClick={() => submit(prompt)}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {messages.map((message, index) => (
+              <ThreadMessage key={`${message.role}-${index}`} message={message} />
+            ))}
+            {unanswered.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                <p className="mb-1 font-semibold">Not covered by this snapshot</p>
+                <ul className="list-disc space-y-1 pl-4">
+                  {unanswered.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {citations.length > 0 && <CitationList citations={citations} />}
+
+            {followups.length > 0 && !ask.isPending && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-text-muted">Ask next</p>
+                {followups.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className="block w-full rounded-lg border border-border bg-bg/60 px-3 py-2 text-left text-[12px] text-text-secondary hover:border-accent/40 hover:text-text-primary"
+                    onClick={() => submit(item)}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div ref={threadEnd} />
+          </div>
+        )}
+        </div>
+
+        <form
+          className="flex-shrink-0 border-t border-border p-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit()
+          }}
+        >
+          <div className="flex gap-2">
+            <input
+              className="input"
+              placeholder={
+                scopeType === 'release' ? 'Is this candidate ready?' : 'Who uses common-lib?'
+              }
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              disabled={ask.isPending}
+            />
+            <button className="btn btn-primary" type="submit" disabled={!question.trim() || ask.isPending}>
+              {ask.isPending ? '…' : 'Ask'}
+            </button>
+          </div>
+        </form>
+      </aside>
+    </>,
+    document.body
+  )
+}
+
+function ThreadMessage({ message }: { message: CopilotMessage }) {
+  const facts = Array.isArray(message.facts) ? message.facts : []
+  const assessments = Array.isArray(message.assessments) ? message.assessments : []
+  const isUser = message.role === 'user'
+  const degraded = message.meta?.degraded === true
+
+  return (
+    <div className={cn('rounded-lg px-3 py-2 text-[13px]', isUser ? 'bg-accent-light/60 text-text-primary' : 'border border-border bg-bg/50')}>
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+        {isUser ? 'You' : 'Dynamate'}
+      </p>
+      <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed">{message.content}</pre>
+
+      {!isUser && (facts.length > 0 || assessments.length > 0 || degraded) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {facts.some((item) => evidenceClass(item) === 'FACT') && <EvidenceBadge value="FACT" />}
+          {facts.some((item) => evidenceClass(item) === 'POLICY') && <EvidenceBadge value="POLICY" />}
+          {assessments.length > 0 && <EvidenceBadge value="AI_ASSESSMENT" />}
+          {degraded && (
+            <span
+              className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[10px] font-medium text-text-muted"
+              title="The reasoning engine was unavailable; this is a deterministic keyword match."
+            >
+              limited mode
+            </span>
+          )}
+        </div>
+      )}
+
+      {!isUser && facts.length > 0 && (
+        <ul className="mt-2 space-y-1 border-t border-border pt-2 text-[11px] text-text-secondary">
+          {facts.map((fact, index) => (
+            <li key={`${fact.statement}-${index}`} className="flex gap-1.5">
+              <span className="mt-px text-emerald-600">•</span>
+              <span>
+                {fact.statement}
+                {fact.source_tool && (
+                  <code className="ml-1 rounded bg-surface-muted px-1 text-[10px] text-text-muted">
+                    {fact.source_tool}
+                  </code>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!isUser && assessments.length > 0 && (
+        <ul className="mt-2 space-y-1 border-t border-border pt-2 text-[11px] text-text-secondary">
+          {assessments.map((item, index) => (
+            <li key={`${item.statement}-${index}`} className="flex gap-1.5">
+              <span className="mt-px text-violet-600">•</span>
+              <span>
+                {item.statement}
+                {typeof item.confidence === 'number' && (
+                  <span className="ml-1 text-[10px] text-text-muted">
+                    ({Math.round(item.confidence * 100)}% confidence)
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Each citation is a SystemEvidence row: a file, a line range, and a commit SHA. */
+function CitationList({ citations }: { citations: CopilotCitation[] }) {
+  return (
+    <details className="rounded-lg border border-border bg-bg/40 px-3 py-2">
+      <summary className="cursor-pointer text-[11px] font-semibold text-text-muted">
+        Evidence ({citations.length})
+      </summary>
+      <ul className="mt-2 space-y-2">
+        {citations.map((item) => {
+          const sha = item.metadata?.commit_sha
+          return (
+            <li key={item.id} className="text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <EvidenceBadge value={item.class} />
+                <code className="text-text-secondary">{item.citation ?? item.path ?? '—'}</code>
+                {typeof sha === 'string' && (
+                  <span className="text-text-muted">@ {sha.slice(0, 7)}</span>
+                )}
+              </div>
+              {item.excerpt && (
+                <p className="mt-0.5 truncate font-mono text-[10px] text-text-muted" title={item.excerpt}>
+                  {item.excerpt}
+                </p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
+function evidenceClass(item: unknown): string {
+  if (item && typeof item === 'object' && 'class' in item) {
+    return String((item as { class?: string }).class || '').toUpperCase()
+  }
+  return ''
+}
+
+export function AskDynamateChip({ onClick }: { onClick: () => void }) {
+  return createPortal(
+    <button
+      type="button"
+      onClick={onClick}
+      className="fixed bottom-6 right-6 z-20 flex items-center gap-2 rounded-full border border-accent/30 bg-surface px-3 py-2 text-[13px] font-semibold text-accent shadow-sm hover:bg-accent-light"
+      aria-label="Open Ask Dynamate"
+    >
+      <Sparkles size={14} />
+      Ask Dynamate
+    </button>,
+    document.body
+  )
+}

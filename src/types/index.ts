@@ -232,6 +232,7 @@ export type ConnectionProvider =
   | 'gitlab'
   | 'github'
   | 'bitbucket'
+  | 'azure_devops'
   | 'slack'
   | 'discord'
   | 'jira'
@@ -500,4 +501,246 @@ export interface SlackChannelOption {
   name: string
   is_private: boolean
   is_member: boolean
+}
+
+export type EvidenceClass = 'FACT' | 'POLICY' | 'AI_ASSESSMENT'
+
+export interface EvidenceItem {
+  id?: string
+  class?: EvidenceClass | string
+  class_?: EvidenceClass | string
+  path?: string | null
+  excerpt?: string | null
+  citation?: string | null
+  extractor?: string | null
+  metadata?: Record<string, unknown>
+}
+
+export interface SystemScan {
+  id: string
+  status: string
+  trigger?: string
+  scanner_version?: string
+  input_fingerprint?: string | null
+  stats?: Record<string, unknown>
+  error?: string | null
+  created_at?: string
+  completed_at?: string | null
+  freshness?: string
+}
+
+export interface SystemEntity {
+  id: string
+  stable_key: string
+  kind: string
+  name: string
+  qualified_name?: string | null
+  path?: string | null
+  repository_id?: string | null
+  attributes?: Record<string, unknown>
+  class?: EvidenceClass | string
+  depth?: number
+  evidence?: EvidenceItem[]
+}
+
+export interface CurrentSystem {
+  status: string
+  snapshot: SystemScan | null
+  entity_count?: number
+  relationship_count?: number
+  repositories?: Array<{
+    repository_id: string
+    commit_sha: string
+    requested_ref?: string
+  }>
+  entities?: SystemEntity[]
+}
+
+export interface DependencyModule {
+  id: string
+  stable_key: string
+  kind: string
+  name: string
+  qualified_name?: string | null
+  path?: string | null
+  attributes?: Record<string, unknown>
+}
+
+export interface PullRequestSummary {
+  id: string
+  provider: string
+  number: string
+  url?: string | null
+  title?: string | null
+  state?: string
+  base_sha?: string
+  head_sha?: string
+  source_branch?: string
+  target_branch?: string
+}
+
+export interface PullRequestAnalysis {
+  id: string
+  status: string
+  changed_entities?: SystemEntity[]
+  deterministic_findings?: Record<string, unknown>
+  policy_result?: {
+    risk?: string
+    signals?: string[]
+    blockers?: Array<Record<string, unknown>>
+    tests?: Record<string, Array<Record<string, unknown>>>
+    ai_may_approve?: boolean
+    class?: string
+  }
+  ai_assessment?: Record<string, unknown> | null
+  created_at?: string
+}
+
+export interface ChangeSet {
+  id: string
+  title: string
+  objective?: string | null
+  status: string
+  stale?: boolean
+  work_item_ref?: string | null
+  items: Array<{
+    id: string
+    repository_id: string
+    status: string
+    pinned_sha?: string | null
+    task_id?: string | null
+    pull_request_id?: string | null
+  }>
+  steps: Array<{
+    step_index: number
+    title: string
+    reason?: string
+    blockers?: unknown[]
+    evidence?: EvidenceItem[]
+  }>
+}
+
+export interface ReleaseRecord {
+  id: string
+  project_id?: string
+  name: string
+  candidate?: string | null
+  environment?: string | null
+  status: string
+  artifacts: Array<{
+    service_key: string
+    source_sha?: string | null
+    image?: string | null
+    digest?: string | null
+    bom?: string | null
+  }>
+  customers: Array<{
+    customer_name: string
+    delivered_version?: string | null
+    running_version?: string | null
+    environment?: string | null
+  }>
+  manifests: Array<{ path: string; content_hash: string }>
+}
+
+export interface ReadinessResult {
+  status: 'PASS' | 'BLOCK' | 'UNKNOWN' | string
+  risk?: string
+  blockers?: Array<Record<string, unknown>>
+  reasons?: string[]
+  class?: string
+  note?: string
+}
+
+/** One SystemEvidence row the engine actually read while answering. */
+export interface CopilotCitation {
+  id: string
+  class: EvidenceClass | string
+  path?: string | null
+  excerpt?: string | null
+  /** "path:start-end", ready to display. */
+  citation?: string | null
+  extractor?: string
+  metadata?: Record<string, unknown>
+}
+
+export interface CopilotFact {
+  statement: string
+  class: 'FACT' | 'POLICY' | string
+  /** Which tool produced this claim. Absent on deterministic-fallback answers. */
+  source_tool?: string
+  payload?: unknown
+}
+
+export interface CopilotAssessment {
+  statement: string
+  class: 'AI_ASSESSMENT' | string
+  confidence?: number
+}
+
+/** Engine output with no dedicated CopilotMessage column, persisted on `meta`. */
+export interface CopilotMessageMeta {
+  unanswered?: string[]
+  followups?: string[]
+  tool_calls?: Array<{ tool: string; input?: unknown; ok?: boolean; error?: string }>
+  model?: string | null
+  prompt_version?: string | null
+  usage?: Record<string, number>
+  degraded?: boolean
+}
+
+export interface CopilotThreadMessage {
+  role: string
+  content: string
+  facts?: CopilotFact[]
+  assessments?: CopilotAssessment[]
+  citations?: CopilotCitation[]
+  meta?: CopilotMessageMeta
+  created_at?: string
+}
+
+export interface CopilotAnswer {
+  conversation_id: string
+  snapshot_id?: string | null
+  can_mutate: boolean
+  answer: string
+  facts: CopilotFact[]
+  assessments: CopilotAssessment[]
+  citations?: CopilotCitation[]
+  /** Parts of the question the snapshot could not answer, and what would close the gap. */
+  unanswered?: string[]
+  followups?: string[]
+  tool_calls?: Array<{ tool: string; input?: unknown; ok?: boolean; error?: string }>
+  model?: string | null
+  prompt_version?: string | null
+  usage?: Record<string, number>
+  /** True when the LLM engine was unavailable and a keyword router answered instead. */
+  degraded?: boolean
+  messages?: CopilotThreadMessage[]
+}
+
+export interface CopilotConversationSummary {
+  id: string
+  scope_type: string
+  scope_id?: string | null
+  snapshot_id?: string | null
+  created_at: string
+  message_count: number
+  title?: string | null
+}
+
+export interface HotfixPlan {
+  id: string
+  title?: string
+  status?: string
+  production_sha?: string | null
+  recommendation?: string
+  requires_approval: boolean
+  customers?: unknown[]
+  matrix?: Array<Record<string, unknown>>
+}
+
+export interface PaginatedList<T> {
+  items: T[]
+  total: number
 }

@@ -27,6 +27,18 @@ import type {
   ProjectSlackChannel,
   ProjectSlackChannelCreateRequest,
   SlackChannelOption,
+  CurrentSystem,
+  SystemScan,
+  SystemEntity,
+  ChangeSet,
+  ReleaseRecord,
+  ReadinessResult,
+  CopilotAnswer,
+  CopilotConversationSummary,
+  CopilotThreadMessage,
+  PullRequestSummary,
+  HotfixPlan,
+  PaginatedList,
 } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -310,4 +322,95 @@ export const slackChannelsApi = {
         `/v1/projects/${projectId}/slack-channels/${channelDbId}`
       )
       .then((r) => r.data),
+}
+
+export const systemApi = {
+  current: (projectId: string) =>
+    api.get<CurrentSystem>(`/v1/projects/${projectId}/system/current`).then((r) => r.data),
+  listScans: (projectId: string) =>
+    api.get<PaginatedList<SystemScan>>(`/v1/projects/${projectId}/system/scans`).then((r) => r.data),
+  getScan: (projectId: string, scanId: string) =>
+    api.get<SystemScan>(`/v1/projects/${projectId}/system/scans/${scanId}`).then((r) => r.data),
+  createScan: (projectId: string, data?: { trigger?: string; repository_ids?: string[] }) =>
+    api.post<SystemScan>(`/v1/projects/${projectId}/system/scans`, data ?? { trigger: 'manual' }).then((r) => r.data),
+  query: (projectId: string, data: { seeds?: string[]; query?: string; max_depth?: number }) =>
+    api.post(`/v1/projects/${projectId}/system/query`, data).then((r) => r.data),
+  getEntity: (projectId: string, entityId: string) =>
+    api.get<SystemEntity>(`/v1/projects/${projectId}/system/entities/${entityId}`).then((r) => r.data),
+}
+
+export const dependenciesApi = {
+  repository: (repositoryId: string) =>
+    api.get(`/v1/repositories/${repositoryId}/dependencies`).then((r) => r.data),
+  graph: (repositoryId: string) =>
+    api.get(`/v1/repositories/${repositoryId}/dependency-graph`).then((r) => r.data),
+  consumers: (projectId: string, params: { group: string; artifact: string; transitive?: boolean }) =>
+    api.get(`/v1/projects/${projectId}/dependencies/consumers`, { params }).then((r) => r.data),
+  path: (projectId: string, params: { from: string; to: string }) =>
+    api.get(`/v1/projects/${projectId}/dependencies/path`, { params }).then((r) => r.data),
+  impact: (projectId: string, params: { entity_id: string; depth?: number }) =>
+    api.get(`/v1/projects/${projectId}/dependencies/impact`, { params }).then((r) => r.data),
+  bomDiff: (projectId: string, bomId: string, params: { from: string; to: string }) =>
+    api.get(`/v1/projects/${projectId}/boms/${bomId}/diff`, { params }).then((r) => r.data),
+}
+
+export const pullRequestsApi = {
+  list: (projectId: string) =>
+    api.get<PaginatedList<PullRequestSummary>>(`/v1/projects/${projectId}/pull-requests`).then((r) => r.data),
+  analyze: (projectId: string, data: { number: string; repository_id: string }) =>
+    api.post(`/v1/projects/${projectId}/pull-requests/analyze`, data).then((r) => r.data),
+  get: (id: string) => api.get(`/v1/pull-requests/${id}`).then((r) => r.data),
+}
+
+export const changeSetsApi = {
+  list: (projectId: string) =>
+    api.get<PaginatedList<ChangeSet>>(`/v1/projects/${projectId}/change-sets`).then((r) => r.data),
+  create: (projectId: string, data: { title: string; objective?: string; repository_ids?: string[]; entity_keys?: string[] }) =>
+    api.post<ChangeSet>(`/v1/projects/${projectId}/change-sets`, data).then((r) => r.data),
+  get: (id: string) => api.get<ChangeSet>(`/v1/change-sets/${id}`).then((r) => r.data),
+  approve: (id: string) => api.post<ChangeSet>(`/v1/change-sets/${id}/approve`).then((r) => r.data),
+}
+
+export const releasesApi = {
+  list: (projectId: string) =>
+    api.get<PaginatedList<ReleaseRecord>>(`/v1/projects/${projectId}/releases`).then((r) => r.data),
+  create: (projectId: string, data: { name: string; candidate?: string; environment?: string; manifest?: unknown; path?: string }) =>
+    api.post<ReleaseRecord>(`/v1/projects/${projectId}/releases`, data).then((r) => r.data),
+  get: (id: string) => api.get<ReleaseRecord>(`/v1/releases/${id}`).then((r) => r.data),
+  readiness: (id: string) => api.get<ReadinessResult>(`/v1/releases/${id}/readiness`).then((r) => r.data),
+  diff: (leftId: string, rightId: string) => api.get(`/v1/releases/${leftId}/diff/${rightId}`).then((r) => r.data),
+  workspace: (id: string) =>
+    api.get<{ release: ReleaseRecord; readiness: ReadinessResult; can_mutate: boolean }>(`/v1/releases/${id}/workspace`).then((r) => r.data),
+}
+
+export const copilotApi = {
+  ask: (projectId: string, data: { question: string; conversation_id?: string; scope_type?: string; scope_id?: string }) =>
+    api.post<CopilotAnswer>(`/v1/projects/${projectId}/copilot/ask`, data).then((r) => r.data),
+
+  listConversations: (projectId: string, params?: { limit?: number; offset?: number }) =>
+    api
+      .get<PaginatedList<CopilotConversationSummary>>(
+        `/v1/projects/${projectId}/copilot/conversations`,
+        { params }
+      )
+      .then((r) => r.data),
+
+  getConversation: (conversationId: string) =>
+    api
+      .get<{
+        id: string
+        project_id: string
+        scope_type: string
+        scope_id?: string | null
+        snapshot_id?: string | null
+        can_mutate: boolean
+        messages: CopilotThreadMessage[]
+      }>(`/v1/copilot/conversations/${conversationId}`)
+      .then((r) => r.data),
+}
+
+export const hotfixesApi = {
+  analyze: (projectId: string, data: { release_id: string; service_key: string; main_sha?: string; title?: string }) =>
+    api.post<HotfixPlan>(`/v1/projects/${projectId}/hotfixes/analyze`, data).then((r) => r.data),
+  get: (id: string) => api.get<HotfixPlan>(`/v1/hotfixes/${id}`).then((r) => r.data),
 }
