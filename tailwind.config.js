@@ -1,28 +1,39 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
-        bg: '#F8F7F4',
-        surface: '#FFFFFF',
-        border: '#E8E6E0',
-        'text-primary': '#1A1A18',
-        'text-secondary': '#6B6A64',
-        'text-muted': '#A8A7A1',
+        canvas: 'var(--color-canvas)',
+        bg: 'var(--color-bg)',
+        surface: 'var(--color-surface)',
+        'surface-muted': 'var(--color-surface-muted)',
+        border: 'var(--color-border)',
+        'border-strong': 'var(--color-border-strong)',
+        'text-primary': 'var(--color-text-primary)',
+        'text-secondary': 'var(--color-text-secondary)',
+        'text-muted': 'var(--color-text-muted)',
+        accent: {
+          DEFAULT: 'rgb(var(--color-accent-rgb) / <alpha-value>)',
+          light: 'var(--color-accent-light)',
+          dark: 'var(--color-accent-dark)',
+          contrast: 'var(--color-accent-contrast)',
+        },
         'accent-black': '#0F0F0E',
         status: {
-          pending: '#A8A7A1',
-          running: '#2563EB',
-          done: '#16A34A',
-          failed: '#DC2626',
-          waiting: '#D97706',
-          cancelled: '#6B7280',
+          pending: 'var(--color-status-pending)',
+          running: 'var(--color-status-running)',
+          done: 'var(--color-status-done)',
+          failed: 'var(--color-status-failed)',
+          waiting: 'var(--color-status-waiting)',
+          cancelled: 'var(--color-status-cancelled)',
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['Geist Mono', 'ui-monospace', 'monospace'],
+        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         sm: '6px',
@@ -31,7 +42,7 @@ export default {
         lg: '14px',
       },
       fontSize: {
-        'label': ['12px', { fontWeight: '500', letterSpacing: '0.06em', lineHeight: '1.4' }],
+        label: ['12px', { fontWeight: '600', letterSpacing: '0.06em', lineHeight: '1.4' }],
       },
       keyframes: {
         pulse_dot: {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -14,6 +15,9 @@ import {
 import { cn } from '../../lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { projectsApi, tasksApi } from '../../lib/api'
+import logoLightUrl from '../../assets/light_mode_logo_1.png'
+import logoDarkUrl from '../../assets/dark_mode_logo_1.png'
+import { ProfileCard } from './ProfileCard'
 
 const NAV_ITEMS = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard', exact: true },
@@ -34,6 +38,7 @@ interface SidebarProps {
   open: boolean
   onClose: () => void
   onToggleCollapse: () => void
+  onOpenSettings: () => void
 }
 
 interface SidebarNavItemProps {
@@ -45,6 +50,9 @@ interface SidebarNavItemProps {
   badge?: number
   phase2?: boolean
   isActivePath: (to: string, exact?: boolean) => boolean
+  onExpand: () => void
+  onTooltipShow: (label: string, top: number, active: boolean) => void
+  onTooltipHide: () => void
 }
 
 function SidebarNavItem({
@@ -56,21 +64,51 @@ function SidebarNavItem({
   badge,
   phase2,
   isActivePath,
+  onExpand,
+  onTooltipShow,
+  onTooltipHide,
 }: SidebarNavItemProps) {
   return (
     <NavLink
       to={to}
       end={exact}
-      title={collapsed ? label : undefined}
+      aria-label={label}
+      onMouseEnter={(event) => {
+        if (!collapsed) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        const active = isActivePath(to, exact)
+        onTooltipShow(label, rect.top + rect.height / 2, active)
+      }}
+      onMouseLeave={() => {
+        if (!collapsed) return
+        onTooltipHide()
+      }}
+      onFocus={(event) => {
+        if (!collapsed) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        const active = isActivePath(to, exact)
+        onTooltipShow(label, rect.top + rect.height / 2, active)
+      }}
+      onBlur={() => {
+        if (!collapsed) return
+        onTooltipHide()
+      }}
+      onClick={(event) => {
+        if (collapsed) {
+          event.preventDefault()
+          onTooltipHide()
+          onExpand()
+        }
+      }}
       className={({ isActive: active }) =>
         cn(
-          'group relative flex items-center text-[13px] transition-all duration-200',
+          'group relative flex items-center overflow-hidden text-[13px] transition-all duration-200',
           collapsed
-            ? 'justify-center rounded-[10px] px-0 py-2'
-            : 'gap-2.5 rounded-[8px] px-3 py-2',
+            ? 'justify-center rounded-[10px] px-0 py-1.5'
+            : 'gap-2.5 rounded-[8px] px-3 py-1.5',
           active || isActivePath(to, exact)
-            ? 'bg-[#111111] text-white shadow-sm'
-            : 'text-text-secondary hover:bg-[#F4F1EA] hover:text-text-primary'
+            ? 'bg-accent-light text-accent font-semibold shadow-sm ring-1 ring-accent/20'
+            : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
         )
       }
     >
@@ -78,29 +116,31 @@ function SidebarNavItem({
         const current = active || isActivePath(to, exact)
         return (
           <>
+            {current && (
+              <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent" />
+            )}
+
             <div
               className={cn(
                 'relative flex items-center justify-center transition-colors',
                 collapsed ? 'h-8 w-8' : 'h-7 w-7 rounded-[6px]',
-                current
-                  ? 'text-white'
-                  : 'text-text-primary'
+                current ? 'text-accent-dark' : 'text-text-primary'
               )}
             >
               <Icon size={collapsed ? 17 : 16} strokeWidth={current ? 2.2 : 2} />
               {collapsed && badge != null && badge > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-white bg-amber-500" />
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-white bg-accent" />
               )}
             </div>
 
             {!collapsed && (
               <>
-                <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
+                <span className="min-w-0 flex-1 truncate">{label}</span>
                 {badge != null && badge > 0 && (
                   <span
                     className={cn(
                       'min-w-[20px] rounded-full px-1.5 py-px text-center text-[10px] font-semibold leading-[16px]',
-                      current ? 'bg-amber-400 text-amber-950' : 'bg-amber-100 text-amber-700'
+                      current ? 'bg-accent text-white' : 'bg-accent-light text-accent'
                     )}
                   >
                     {badge}
@@ -111,7 +151,7 @@ function SidebarNavItem({
                     className={cn(
                       'rounded-full border px-1.5 py-px text-[9px] font-medium leading-[14px]',
                       current
-                        ? 'border-white/15 bg-white/10 text-white/80'
+                        ? 'border-accent/20 bg-accent/10 text-accent'
                         : 'border-amber-200 bg-amber-50 text-amber-700'
                     )}
                   >
@@ -133,8 +173,10 @@ export function Sidebar({
   open,
   onClose,
   onToggleCollapse,
+  onOpenSettings,
 }: SidebarProps) {
   const location = useLocation()
+  const [tooltip, setTooltip] = useState<{ label: string; top: number; active: boolean } | null>(null)
   const { data: projectsData } = useQuery({
     queryKey: ['projects'],
     queryFn: () => projectsApi.list(),
@@ -156,6 +198,15 @@ export function Sidebar({
   }
 
   const isCollapsed = collapsed && isDesktop
+  const showTooltip = (label: string, top: number, active: boolean) =>
+    setTooltip({ label, top, active })
+  const hideTooltip = () => setTooltip(null)
+
+  useEffect(() => {
+    if (!isCollapsed) {
+      setTooltip(null)
+    }
+  }, [isCollapsed])
 
   return (
     <>
@@ -170,7 +221,7 @@ export function Sidebar({
 
       <aside
         className={cn(
-          'fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-[#E8E6E0] bg-white transition-all duration-300',
+          'fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-border bg-surface transition-all duration-300',
           isDesktop ? 'translate-x-0' : open ? 'translate-x-0' : '-translate-x-full',
           isDesktop
             ? isCollapsed ? 'w-[68px]' : 'w-[260px]'
@@ -178,7 +229,7 @@ export function Sidebar({
         )}
       >
         {/* Header */}
-        <div className={cn('border-b border-[#E8E6E0]', isCollapsed ? 'px-0 py-3' : 'px-4 py-3')}>
+        <div className={cn('border-b border-border', isCollapsed ? 'px-0 py-3' : 'px-4 py-3')}>
           {isCollapsed ? (
             <button
               type="button"
@@ -186,21 +237,27 @@ export function Sidebar({
               aria-label="Expand sidebar"
               className="group mx-auto flex flex-col items-center gap-1.5"
             >
-              <div className="relative flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#111111] shadow-sm transition-transform group-hover:scale-105">
-                <Bot size={16} className="text-white" />
-                <div className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-[1.5px] border-white bg-emerald-400" />
+              <div className="relative flex h-9 w-9 items-center justify-center transition-transform group-hover:scale-105">
+                <img src={logoLightUrl} alt="Dynamate" className="h-full w-full object-contain dark:hidden" />
+                <img src={logoDarkUrl} alt="Dynamate" className="h-full w-full object-contain hidden dark:block" />
               </div>
               <ChevronsRight size={12} className="text-text-muted transition-colors group-hover:text-text-primary" />
             </button>
           ) : (
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="relative flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#111111] shadow-sm">
-                  <Bot size={16} className="text-white" />
-                  <div className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-[1.5px] border-white bg-emerald-400" />
-                </div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <img
+                  src={logoLightUrl}
+                  alt="Dynamate"
+                  className="h-8 w-auto shrink-0 dark:hidden"
+                />
+                <img
+                  src={logoDarkUrl}
+                  alt="Dynamate"
+                  className="h-8 w-auto shrink-0 hidden dark:block"
+                />
                 <div className="min-w-0">
-                  <p className="text-[14px] font-semibold tracking-[-0.01em] text-text-primary leading-tight">
+                  <p style={{ fontFamily: "'Space Grotesk', sans-serif" }} className="text-[17px] font-bold tracking-[-0.01em] text-text-primary leading-tight">
                     Dynamate
                   </p>
                   <p className="text-[11px] text-text-muted leading-tight">Console</p>
@@ -212,7 +269,7 @@ export function Sidebar({
                   type="button"
                   onClick={onToggleCollapse}
                   aria-label="Collapse sidebar"
-                  className="flex h-7 w-7 items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-[#F4F1EA] hover:text-text-primary"
+                  className="flex h-7 w-7 items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary"
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -221,7 +278,7 @@ export function Sidebar({
                   type="button"
                   onClick={onClose}
                   aria-label="Close sidebar"
-                  className="flex h-7 w-7 items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-[#F4F1EA] hover:text-text-primary lg:hidden"
+                  className="flex h-7 w-7 items-center justify-center rounded-[6px] text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary lg:hidden"
                 >
                   <X size={16} />
                 </button>
@@ -233,19 +290,19 @@ export function Sidebar({
         {/* Navigation */}
         <nav
           className={cn(
-            'flex-1 overflow-y-auto py-3',
+            'flex-1 overflow-y-auto overflow-x-hidden py-2',
             isCollapsed ? 'px-2' : 'px-3'
           )}
         >
           {!isCollapsed && (
-            <div className="mb-1 px-2">
+            <div className="mb-0.5 px-2 pt-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
                 Menu
               </p>
             </div>
           )}
 
-          <div className={cn('space-y-0.5', isCollapsed && 'flex flex-col items-center')}>
+          <div className={cn('space-y-px', isCollapsed && 'flex flex-col items-center')}>
             {NAV_ITEMS.map(({ to, icon, label, exact }) => (
               <SidebarNavItem
                 key={to}
@@ -256,21 +313,23 @@ export function Sidebar({
                 collapsed={isCollapsed}
                 badge={label === 'Tasks' ? waitingCount : undefined}
                 isActivePath={isActive}
+                onExpand={onToggleCollapse}
+                onTooltipShow={showTooltip}
+                onTooltipHide={hideTooltip}
               />
             ))}
           </div>
 
-          <div className={cn('my-3', isCollapsed ? 'mx-2 border-t border-[#E8E6E0]' : 'border-t border-[#E8E6E0]')} />
-
           {!isCollapsed && (
-            <div className="mb-1 px-2">
+            <div className="mb-0.5 mt-4 px-2">
               <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
                 Operations
               </p>
             </div>
           )}
+          {isCollapsed && <div className="my-2" />}
 
-          <div className={cn('space-y-0.5', isCollapsed && 'flex flex-col items-center')}>
+          <div className={cn('space-y-px', isCollapsed && 'flex flex-col items-center')}>
             {SECONDARY_ITEMS.map(({ to, icon, label, phase2 }) => (
               <SidebarNavItem
                 key={to}
@@ -280,33 +339,35 @@ export function Sidebar({
                 phase2={phase2}
                 collapsed={isCollapsed}
                 isActivePath={isActive}
+                onExpand={onToggleCollapse}
+                onTooltipShow={showTooltip}
+                onTooltipHide={hideTooltip}
               />
             ))}
           </div>
 
           {projects.length > 0 && !isCollapsed && (
             <>
-              <div className="my-3 border-t border-[#E8E6E0]" />
-              <div className="mb-1 px-2">
+              <div className="mb-0.5 mt-4 px-2">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
                   Projects
                 </p>
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-px">
                 {projects.slice(0, 5).map((project) => (
                   <NavLink
                     key={project.id}
                     to={`/projects/${project.id}`}
                     className={({ isActive: active }) =>
                       cn(
-                        'flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] transition-colors',
+                        'flex items-center gap-2.5 rounded-[8px] px-3 py-1.5 text-[13px] transition-colors',
                         active
-                          ? 'bg-[#F4F1EA] text-text-primary font-medium'
-                          : 'text-text-secondary hover:bg-[#F8F7F4] hover:text-text-primary'
+                          ? 'bg-accent-light text-accent font-semibold shadow-sm ring-1 ring-accent/20'
+                          : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
                       )
                     }
                   >
-                    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-[5px] bg-[#F4F1EA] text-[10px] font-bold text-text-secondary">
+                    <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-[4px] bg-surface-muted text-[10px] font-bold text-text-secondary">
                       {project.name.slice(0, 2).toUpperCase()}
                     </span>
                     <span className="min-w-0 truncate">{project.name}</span>
@@ -317,26 +378,35 @@ export function Sidebar({
           )}
         </nav>
 
-        {/* Footer */}
-        <div className={cn('border-t border-[#E8E6E0]', isCollapsed ? 'px-2 py-3' : 'px-3 py-3')}>
-          {isCollapsed ? (
-            <div className="flex flex-col items-center gap-1">
-              <div className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            </div>
-          ) : (
-            <div className="flex items-center justify-between rounded-[8px] bg-[#FAFAF8] px-3 py-2">
-              <div className="min-w-0">
-                <p className="text-[12px] font-medium text-text-primary">Default</p>
-                <p className="text-[11px] text-text-muted">Workspace</p>
-              </div>
-              <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Live
-              </span>
-            </div>
-          )}
+        {/* Footer — Profile Card */}
+        <div className={cn('border-t border-border', isCollapsed ? 'px-2 py-3' : 'px-3 py-3')}>
+          <ProfileCard collapsed={isCollapsed} onOpenSettings={onOpenSettings} />
         </div>
       </aside>
+
+      {isCollapsed && tooltip && (
+        <div
+          className="pointer-events-none fixed left-[84px] z-[70] -translate-y-1/2"
+          style={{ top: tooltip.top }}
+        >
+          <div
+            className={cn(
+              'absolute left-[-5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-b border-l',
+              tooltip.active ? 'border-accent/30 bg-accent-light' : 'border-border bg-surface'
+            )}
+          />
+          <div
+            className={cn(
+              'rounded-[8px] border px-2.5 py-1.5 text-[12px] font-medium shadow-lg animate-sidebar-tooltip-in',
+              tooltip.active
+                ? 'border-accent/30 bg-accent-light text-accent'
+                : 'border-border bg-surface text-text-primary'
+            )}
+          >
+            {tooltip.label}
+          </div>
+        </div>
+      )}
     </>
   )
 }

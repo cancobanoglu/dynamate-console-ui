@@ -6,7 +6,41 @@ export type TaskStatus =
   | 'waiting_human'
   | 'cancelled'
 
+export type TaskKind = 'coding' | 'review' | 'investigation'
+
 export type TaskSource = 'api' | 'slack' | 'rule' | 'console'
+
+export type ReviewSeverity = 'blocking' | 'high' | 'low' | 'positive'
+
+export interface ReviewInlineComment {
+  path: string
+  line: number
+  body: string
+  severity: ReviewSeverity
+  posted: boolean
+  discussion_id?: string | null
+  error?: string | null
+}
+
+export interface ReviewResult {
+  mr_url: string
+  summary: string
+  inline_comments: ReviewInlineComment[]
+  summary_note_id?: string | null
+  posted_at?: string | null
+  inline_posted: number
+  inline_failed: number
+}
+
+export function isReviewResult(r: unknown): r is ReviewResult {
+  return (
+    typeof r === 'object' &&
+    r !== null &&
+    'mr_url' in r &&
+    'inline_comments' in r &&
+    Array.isArray((r as ReviewResult).inline_comments)
+  )
+}
 
 export interface TaskAgentBrief {
   name: string
@@ -18,25 +52,37 @@ export interface TaskProjectBrief {
   name: string
 }
 
+export interface RepositoryBrief {
+  id: string
+  slug: string
+  name: string
+  repo_url: string
+  default_branch: string
+}
+
 export interface TaskContext {
   related_files?: string[]
   acceptance_criteria?: string[]
 }
+
+export type TaskResult = ReviewResult | Record<string, unknown>
 
 export interface Task {
   id: string
   title: string
   description?: string | null
   status: TaskStatus
+  kind: TaskKind
   source: TaskSource
   repo_url?: string | null
   branch_from: string
   agent?: TaskAgentBrief
   project?: TaskProjectBrief
-  external_ref?: Record<string, unknown> | null
+  repository?: RepositoryBrief | null
+  external_ref?: { slack?: TaskExternalRefSlack } & Record<string, unknown> | null
   parent_task_id?: string | null
   retry_count?: number
-  result?: Record<string, unknown> | null
+  result?: TaskResult | null
   error?: string | null
   context?: TaskContext
   created_at: string
@@ -48,7 +94,9 @@ export interface Task {
 export interface TaskCreateRequest {
   title: string
   description?: string | null
+  kind?: TaskKind
   project_slug?: string | null
+  repository_slug?: string | null
   agent_slug?: string | null
   repo_url?: string | null
   branch_from?: string | null
@@ -120,8 +168,9 @@ export interface ProjectConnectionBrief {
   provider: string
 }
 
-export interface Project {
+export interface Repository {
   id: string
+  project_id: string
   slug: string
   name: string
   repo_url: string
@@ -130,25 +179,51 @@ export interface Project {
   conventions_md?: string | null
   is_active: boolean
   created_at: string
+}
+
+export interface RepositoryCreateRequest {
+  slug: string
+  name: string
+  repo_url: string
+  default_branch?: string
+  tech_stack?: string | null
+  conventions_md?: string | null
+}
+
+export interface RepositoryUpdateRequest {
+  name?: string
+  repo_url?: string
+  default_branch?: string
+  tech_stack?: string | null
+  conventions_md?: string | null
+  is_active?: boolean
+}
+
+export interface Project {
+  id: string
+  slug: string
+  name: string
+  description?: string | null
+  conventions_md?: string | null
+  is_active: boolean
+  created_at: string
   agents: ProjectAgentBrief[]
   connections: ProjectConnectionBrief[]
+  repositories: RepositoryBrief[]
 }
 
 export interface ProjectCreateRequest {
   name: string
   slug: string
-  repo_url: string
-  default_branch?: string
-  tech_stack?: string | null
+  description?: string | null
   conventions_md?: string | null
   git_connection_id?: string | null
+  repositories?: RepositoryCreateRequest[]
 }
 
 export interface ProjectUpdateRequest {
   name?: string
-  repo_url?: string
-  default_branch?: string
-  tech_stack?: string | null
+  description?: string | null
   conventions_md?: string | null
   is_active?: boolean
 }
@@ -192,9 +267,17 @@ export interface ConnectionUpdateRequest {
   is_active?: boolean
 }
 
+export interface ConnectionIdentity {
+  username: string
+  name: string
+  avatar_url?: string | null
+  web_url?: string | null
+}
+
 export interface ConnectionTestResult {
   ok: boolean
   detail?: string | null
+  identity?: ConnectionIdentity | null
 }
 
 export interface ProjectConnectionItem {
@@ -216,6 +299,9 @@ export interface Checkpoint {
   context?: string | null
   answer?: string | null
   status: 'pending' | 'answered' | 'timeout'
+  answered_via?: 'slack' | 'ui' | 'api' | null
+  answered_by?: string | null
+  slack_ts?: string | null
   created_at: string
   answered_at?: string | null
   timeout_at?: string | null
@@ -232,6 +318,20 @@ export interface AutomationRule {
   priority: number
   is_active: boolean
   created_at: string
+}
+
+export interface SlackMentionTriggerFilter {
+  channel_ids?: string[]
+  keywords_any?: string[]
+  keywords_all?: string[]
+  regex?: string
+  project_slug?: string
+  repository_slug?: string
+  agent_slug?: string
+  default_kind?: 'coding' | 'review' | 'investigation'
+  branch_from?: string
+  task_title_template?: string
+  task_description_template?: string
 }
 
 export interface RuleCreateRequest {
@@ -278,6 +378,26 @@ export interface SetupStatus {
   redis: { configured: boolean }
 }
 
+export interface DailyActivityPoint {
+  /** ISO 8601 date string (YYYY-MM-DD), UTC */
+  date: string
+  done: number
+  failed: number
+}
+
+export interface ProjectMetrics {
+  total_tasks: number
+  completed_tasks: number
+  failed_tasks: number
+  active_tasks: number
+  avg_duration_seconds: number | null
+  estimated_time_saved_hours: number | null
+  estimated_cost_saved_usd: number | null
+  /** Actual LLM token cost in USD. Null until backend implements it. */
+  token_cost_usd?: number | null
+  daily_activity: DailyActivityPoint[]
+}
+
 export interface PaginatedResponse<T> {
   items: T[]
   total: number
@@ -302,6 +422,10 @@ export type LogAction =
   | 'task_completed'
   | 'task_failed'
   | 'task_error'
+  | 'intake_rule_matched'
+  | 'intake_llm_classified'
+  | 'intake_clarification_requested'
+  | 'intake_clarification_answered'
 
 export interface SSELogEvent {
   type: 'log'
@@ -330,3 +454,50 @@ export interface SSEErrorEvent {
 }
 
 export type SSEEvent = SSELogEvent | SSEStatusEvent | SSEDoneEvent | SSEErrorEvent
+
+// ---------------------------------------------------------------------------
+// Slack-specific types
+// ---------------------------------------------------------------------------
+
+export interface SlackIntakeDecision {
+  method: 'legacy_slug_parser' | 'automation_rule' | 'llm_classifier' | 'clarification'
+  rule_id?: string | null
+  rule_name?: string | null
+  confidence?: number | null
+  reasoning?: string | null
+}
+
+export interface TaskExternalRefSlack {
+  channel_id: string
+  channel_name?: string | null
+  thread_ts: string
+  user_id?: string | null
+  user_name?: string | null
+  permalink?: string | null
+  raw_text?: string | null
+  intake_decision?: SlackIntakeDecision | null
+}
+
+export interface ProjectSlackChannel {
+  id: string
+  project_id: string
+  connection_id: string
+  channel_id: string
+  channel_name?: string | null
+  is_default_outbound: boolean
+  created_at: string
+}
+
+export interface ProjectSlackChannelCreateRequest {
+  connection_id: string
+  channel_id: string
+  channel_name?: string | null
+  is_default_outbound?: boolean
+}
+
+export interface SlackChannelOption {
+  id: string
+  name: string
+  is_private: boolean
+  is_member: boolean
+}

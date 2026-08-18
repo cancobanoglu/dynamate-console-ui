@@ -2,6 +2,10 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
 import { AppShell } from './components/layout/AppShell'
+import { initTheme } from './lib/theme'
+
+// Runs synchronously before React renders to prevent FOUC
+initTheme()
 import { Dashboard } from './pages/Dashboard'
 import { TasksList } from './pages/tasks/TasksList'
 import { TaskDetail } from './pages/tasks/TaskDetail'
@@ -45,11 +49,11 @@ export default function App() {
         position="bottom-right"
         toastOptions={{
           style: {
-            background: '#fff',
-            border: '1px solid #E8E6E0',
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
             borderRadius: '8px',
             fontSize: '13px',
-            color: '#1A1A18',
+            color: 'var(--color-text-primary)',
           },
         }}
       />

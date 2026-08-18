@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { Sidebar } from './Sidebar'
+import { SettingsModal } from '../settings/SettingsModal'
 
 const DESKTOP_BREAKPOINT = '(min-width: 1024px)'
 const SIDEBAR_COLLAPSED_KEY = 'dynamate.sidebar.collapsed'
@@ -21,6 +22,7 @@ const PAGE_TITLES = [
 export function AppShell() {
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_BREAKPOINT).matches)
   const [collapsed, setCollapsed] = useState(() => {
     const stored = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)
@@ -64,20 +66,23 @@ export function AppShell() {
     : 0
 
   return (
-    <div className="flex min-h-screen bg-[#F8F7F4]">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar
         collapsed={collapsed}
         isDesktop={isDesktop}
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
         onToggleCollapse={() => setCollapsed((value) => !value)}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
+
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <main
         className="min-h-screen flex-1 overflow-y-auto transition-[margin] duration-300"
         style={{ marginLeft: sidebarWidth }}
       >
-        <div className="sticky top-0 z-20 border-b border-[#E8E6E0] bg-[#F8F7F4]/90 backdrop-blur lg:hidden">
+        <div className="sticky top-0 z-20 border-b border-border bg-canvas/90 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-muted">
@@ -90,14 +95,19 @@ export function AppShell() {
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open sidebar"
-              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-[#E8E6E0] bg-white text-text-primary shadow-sm transition-colors hover:bg-[#F8F7F4]"
+              className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-border bg-surface text-text-primary shadow-sm transition-colors hover:bg-surface-muted"
             >
               <Menu size={18} />
             </button>
           </div>
         </div>
 
-        <div className="mx-auto max-w-[1200px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        <div className={
+          // Task detail pages get full-width treatment; all other pages stay capped
+          /^\/tasks\/[^/]+/.test(location.pathname)
+            ? 'px-4 py-4 sm:px-6 lg:px-8 lg:py-5'
+            : 'mx-auto max-w-[1200px] px-4 py-4 sm:px-6 lg:px-8 lg:py-5'
+        }>
           <Outlet />
         </div>
       </main>

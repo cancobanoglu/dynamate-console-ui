@@ -33,6 +33,14 @@ function getActionColor(action: string): string {
     case 'task_failed':
     case 'task_error':
       return '#F87171'
+    case 'intake_rule_matched':
+      return '#34D399'
+    case 'intake_llm_classified':
+      return '#60A5FA'
+    case 'intake_clarification_requested':
+      return '#FCD34D'
+    case 'intake_clarification_answered':
+      return '#4ADE80'
     default:
       return '#9CA3AF'
   }
@@ -51,6 +59,21 @@ function formatDetail(action: string, detail: Record<string, unknown> | null): s
   }
   if ((action === 'task_failed' || action === 'task_error') && detail.error) {
     return detail.error as string
+  }
+  if (action === 'intake_rule_matched' && detail.rule_name) {
+    return `🎯 Rule matched: ${detail.rule_name}`
+  }
+  if (action === 'intake_llm_classified') {
+    const confidence = detail.confidence != null
+      ? ` (${Math.round((detail.confidence as number) * 100)}%)`
+      : ''
+    return `🤖 LLM classified${confidence}`
+  }
+  if (action === 'intake_clarification_requested') {
+    return '💬 Clarification requested via Slack'
+  }
+  if (action === 'intake_clarification_answered') {
+    return '✅ User responded via Slack'
   }
   return null
 }
@@ -151,7 +174,7 @@ export function LogStream({ taskId, onStatusChange, onResult }: LogStreamProps) 
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E8E6E0] flex-shrink-0">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-border flex-shrink-0">
         <div className="flex items-center gap-2.5">
           <span className="text-label text-text-secondary">Live Logs</span>
           {!streamEnded && connected && (
@@ -176,7 +199,7 @@ export function LogStream({ taskId, onStatusChange, onResult }: LogStreamProps) 
             className={cn(
               'flex items-center gap-1 text-[12px] px-2 py-1 rounded transition-colors',
               autoScroll
-                ? 'bg-[#F8F7F4] text-text-primary'
+                ? 'bg-bg text-text-primary'
                 : 'text-text-muted hover:text-text-secondary'
             )}
           >
@@ -195,7 +218,7 @@ export function LogStream({ taskId, onStatusChange, onResult }: LogStreamProps) 
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto bg-[#0F0F0E] p-4"
+        className="flex-1 overflow-y-auto bg-accent-black p-4"
       >
         {logs.length === 0 ? (
           <div className="flex items-center gap-2 text-[13px] font-mono text-gray-500">

@@ -180,73 +180,95 @@ export function AgentsPage() {
           />
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {agentList.map((agent) => (
             <div
               key={agent.id}
-              className="card flex items-start gap-4"
+              className="card group overflow-hidden p-0 transition-shadow hover:shadow-md"
             >
-              <AgentAvatar slug={agent.slug} name={agent.name} size="md" />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                  <p className="text-[14px] font-medium text-text-primary">
-                    {agent.name}
-                  </p>
-                  <span
-                    className={cn(
-                      'text-[11px] px-1.5 py-0.5 rounded-full',
-                      agent.is_active
-                        ? 'bg-green-50 text-green-700'
-                        : 'bg-gray-100 text-gray-500'
-                    )}
-                  >
-                    {agent.is_active ? 'Active' : 'Inactive'}
-                  </span>
-                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#F8F7F4] border border-[#E8E6E0] text-text-muted font-mono">
-                    {agent.model ? MODEL_SHORT[agent.model] : 'default'}
-                  </span>
-                  {agent.max_turns != null && (
-                    <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#F8F7F4] border border-[#E8E6E0] text-text-muted">
-                      {agent.max_turns} turns
-                    </span>
-                  )}
-                  {agent.timeout_seconds != null && (
-                    <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#F8F7F4] border border-[#E8E6E0] text-text-muted">
-                      {agent.timeout_seconds}s
-                    </span>
-                  )}
+              <div className="flex items-start gap-4 px-5 py-4">
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[12px] border border-border bg-bg">
+                  <AgentAvatar slug={agent.slug} name={agent.name} size="md" />
                 </div>
-                <p className="text-[12px] font-mono text-text-muted mb-1">
-                  {agent.slug}
-                </p>
-                {agent.description && (
-                  <p className="text-[13px] text-text-secondary mb-2 line-clamp-1">
-                    {agent.description}
-                  </p>
-                )}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {agent.mcp_tools.map((tool) => (
+
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex items-center gap-2 flex-wrap">
+                    <p className="text-[15px] font-semibold text-text-primary">
+                      {agent.name}
+                    </p>
                     <span
-                      key={tool}
-                      className="text-[11px] px-2 py-0.5 bg-[#F8F7F4] border border-[#E8E6E0] rounded-full text-text-secondary"
+                      className={cn(
+                        'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                        agent.is_active
+                          ? 'border border-green-200 bg-green-50 text-green-700'
+                          : 'border border-gray-200 bg-gray-100 text-gray-500'
+                      )}
                     >
-                      {tool}
+                      {agent.is_active ? 'Active' : 'Inactive'}
                     </span>
-                  ))}
-                </div>
-                {agent.created_at && (
-                  <p className="text-[11px] text-text-muted mt-2">
-                    Created {relativeTime(agent.created_at)}
+                  </div>
+
+                  <p className="mb-2 text-[12px] font-mono text-text-muted">
+                    {agent.slug}
                   </p>
-                )}
+
+                  {agent.description ? (
+                    <p className="mb-3 line-clamp-2 text-[13px] text-text-secondary">
+                      {agent.description}
+                    </p>
+                  ) : (
+                    <p className="mb-3 text-[13px] italic text-text-muted">
+                      No description provided.
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-mono text-text-muted">
+                      {agent.model ? MODEL_SHORT[agent.model] : 'default'}
+                    </span>
+                    {agent.max_turns != null && (
+                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+                        {agent.max_turns} turns
+                      </span>
+                    )}
+                    {agent.timeout_seconds != null && (
+                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+                        {agent.timeout_seconds}s timeout
+                      </span>
+                    )}
+                    {agent.mcp_tools.length === 0 && (
+                      <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] text-text-muted">
+                        No tools
+                      </span>
+                    )}
+                    {agent.mcp_tools.map((tool) => (
+                      <span
+                        key={tool}
+                        className="rounded-full border border-accent/15 bg-accent-light px-2 py-0.5 text-[11px] text-accent"
+                      >
+                        {tool}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  className="btn btn-secondary btn-sm flex-shrink-0 self-start"
+                  onClick={() => openEdit(agent)}
+                >
+                  <Edit2 size={13} />
+                  Edit
+                </button>
               </div>
-              <button
-                className="btn btn-secondary btn-sm flex-shrink-0"
-                onClick={() => openEdit(agent)}
-              >
-                <Edit2 size={13} />
-                Edit
-              </button>
+
+              <div className="flex items-center justify-between border-t border-border bg-bg/60 px-5 py-2.5">
+                <p className="text-[11px] text-text-muted">
+                  {agent.created_at ? `Created ${relativeTime(agent.created_at)}` : 'Recently added'}
+                </p>
+                <p className="text-[11px] text-text-secondary">
+                  {agent.mcp_tools.length} tool{agent.mcp_tools.length === 1 ? '' : 's'}
+                </p>
+              </div>
             </div>
           ))}
         </div>
@@ -304,7 +326,7 @@ export function AgentsPage() {
           <div className="form-group">
             <label className="form-label">Slug *</label>
             <input
-              className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''} ${editing ? 'bg-[#F8F7F4] text-text-muted cursor-not-allowed' : ''}`}
+              className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''} ${editing ? 'bg-bg text-text-muted cursor-not-allowed' : ''}`}
               readOnly={!!editing}
               {...register('slug')}
             />
@@ -404,13 +426,13 @@ export function AgentsPage() {
                   className={cn(
                     'flex items-start gap-2.5 px-3 py-2.5 rounded-[6px] border cursor-pointer transition-colors',
                     selectedTools.includes(tool.value)
-                      ? 'border-[#0F0F0E] bg-[#F8F7F4]'
-                      : 'border-[#E8E6E0] hover:border-[#A8A7A1]'
+                      ? 'border-accent bg-accent-light'
+                      : 'border-border hover:border-text-muted'
                   )}
                 >
                   <input
                     type="checkbox"
-                    className="w-3.5 h-3.5 accent-[#0F0F0E] mt-0.5 flex-shrink-0"
+                    className="w-3.5 h-3.5 accent-accent mt-0.5 flex-shrink-0"
                     checked={selectedTools.includes(tool.value)}
                     onChange={() => toggleTool(tool.value)}
                   />
@@ -435,7 +457,7 @@ export function AgentsPage() {
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                className="w-4 h-4 accent-[#0F0F0E]"
+                className="w-4 h-4 accent-accent"
                 {...register('is_active')}
               />
               <span className="text-[13px] text-text-primary">Active</span>

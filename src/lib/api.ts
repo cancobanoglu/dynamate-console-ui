@@ -8,6 +8,10 @@ import type {
   Project,
   ProjectCreateRequest,
   ProjectUpdateRequest,
+  ProjectMetrics,
+  Repository,
+  RepositoryCreateRequest,
+  RepositoryUpdateRequest,
   Connection,
   ConnectionCreateRequest,
   ConnectionUpdateRequest,
@@ -20,6 +24,9 @@ import type {
   Checkpoint,
   SetupStatus,
   PaginatedResponse,
+  ProjectSlackChannel,
+  ProjectSlackChannelCreateRequest,
+  SlackChannelOption,
 } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -43,6 +50,14 @@ export const tasksApi = {
   list: (params?: { status?: string; limit?: number; offset?: number }) =>
     api
       .get<PaginatedResponse<Task>>('/v1/tasks', { params })
+      .then((r) => r.data),
+
+  listByProject: (
+    projectId: string,
+    params?: { status?: string; limit?: number; offset?: number }
+  ) =>
+    api
+      .get<PaginatedResponse<Task>>(`/v1/projects/${projectId}/tasks`, { params })
       .then((r) => r.data),
 
   get: (id: string) => api.get<Task>(`/v1/tasks/${id}`).then((r) => r.data),
@@ -152,6 +167,45 @@ export const projectsApi = {
     api
       .delete(`/v1/projects/${projectId}/connections/${purpose}`)
       .then((r) => r.data),
+
+  /**
+   * GET /v1/projects/{id}/metrics
+   * Rolling-window analytics for a project.
+   * @param days - Window size in days (1–90, default 14).
+   * All date bucketing is UTC. Response is cached for 60 s (Cache-Control: private, max-age=60).
+   */
+  getMetrics: (id: string, params?: { days?: number }) =>
+    api
+      .get<ProjectMetrics>(`/v1/projects/${id}/metrics`, { params })
+      .then((r) => r.data),
+}
+
+// Repositories
+export const repositoriesApi = {
+  listByProject: (
+    projectId: string,
+    params?: { active_only?: boolean; limit?: number; offset?: number }
+  ) =>
+    api
+      .get<PaginatedResponse<Repository>>(
+        `/v1/projects/${projectId}/repositories`,
+        { params }
+      )
+      .then((r) => r.data),
+
+  createInProject: (projectId: string, data: RepositoryCreateRequest) =>
+    api
+      .post<Repository>(`/v1/projects/${projectId}/repositories`, data)
+      .then((r) => r.data),
+
+  get: (id: string) =>
+    api.get<Repository>(`/v1/repositories/${id}`).then((r) => r.data),
+
+  update: (id: string, data: RepositoryUpdateRequest) =>
+    api.put<Repository>(`/v1/repositories/${id}`, data).then((r) => r.data),
+
+  delete: (id: string) =>
+    api.delete<void>(`/v1/repositories/${id}`).then((r) => r.data),
 }
 
 // Connections
@@ -181,6 +235,13 @@ export const connectionsApi = {
   setDefault: (id: string) =>
     api
       .post<Connection>(`/v1/connections/${id}/set-default`)
+      .then((r) => r.data),
+
+  listSlackChannels: (connectionId: string) =>
+    api
+      .post<{ channels: SlackChannelOption[] }>(
+        `/v1/connections/${connectionId}/slack/list-channels`
+      )
       .then((r) => r.data),
 }
 
@@ -224,6 +285,29 @@ export const setupApi = {
     api
       .post<{ ok: boolean; user?: string; error?: string }>(
         '/v1/setup/gitlab/test'
+      )
+      .then((r) => r.data),
+}
+
+// Project Slack Channels
+export const slackChannelsApi = {
+  listByProject: (projectId: string) =>
+    api
+      .get<ProjectSlackChannel[]>(`/v1/projects/${projectId}/slack-channels`)
+      .then((r) => r.data),
+
+  create: (projectId: string, data: ProjectSlackChannelCreateRequest) =>
+    api
+      .post<ProjectSlackChannel>(
+        `/v1/projects/${projectId}/slack-channels`,
+        data
+      )
+      .then((r) => r.data),
+
+  delete: (projectId: string, channelDbId: string) =>
+    api
+      .delete<void>(
+        `/v1/projects/${projectId}/slack-channels/${channelDbId}`
       )
       .then((r) => r.data),
 }

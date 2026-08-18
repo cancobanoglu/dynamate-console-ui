@@ -168,7 +168,7 @@ export function SetupPage() {
               return (
                 <div
                   key={svc.label}
-                  className="flex items-start gap-4 py-3.5 border-b border-[#E8E6E0] last:border-0"
+                  className="flex items-start gap-4 py-3.5 border-b border-border last:border-0"
                 >
                   <div
                     className={cn(
@@ -202,7 +202,7 @@ export function SetupPage() {
               )
             })}
 
-            <div className="flex items-start gap-4 py-3.5 border-b border-[#E8E6E0]">
+            <div className="flex items-start gap-4 py-3.5 border-b border-border">
               <div
                 className={cn(
                   'w-8 h-8 rounded-[8px] flex items-center justify-center flex-shrink-0',
@@ -286,7 +286,7 @@ export function SetupPage() {
       <div className="card">
         <h2 className="mb-4">Test Actions</h2>
         <div className="space-y-4">
-          <div className="flex items-start justify-between py-3 border-b border-[#E8E6E0]">
+          <div className="flex items-start justify-between py-3 border-b border-border">
             <div>
               <p className="text-[14px] font-medium text-text-primary mb-0.5">
                 Send Test Slack Message

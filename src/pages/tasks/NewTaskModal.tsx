@@ -5,17 +5,21 @@ import { z } from 'zod'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { X, Plus, ChevronDown, ChevronUp } from 'lucide-react'
+import { X, Plus, ChevronDown, ChevronUp, AlertTriangle, GitBranch, User } from 'lucide-react'
 import { tasksApi, agentsApi, projectsApi } from '../../lib/api'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
+import { Drawer } from '../../components/ui/Drawer'
+import { RichSelect } from '../../components/ui/RichSelect'
 import { cn } from '../../lib/utils'
-import type { Agent } from '../../types'
+import type { Agent, TaskKind } from '../../types'
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().optional(),
+  kind: z.enum(['coding', 'review', 'investigation']).default('coding'),
   agent_slug: z.string().min(1, 'Agent is required'),
   project_slug: z.string().optional(),
+  repository_slug: z.string().optional(),
   repo_url: z.string().optional(),
   branch_from: z.string().optional(),
 })
@@ -25,9 +29,10 @@ type FormValues = z.infer<typeof schema>
 interface NewTaskModalProps {
   open: boolean
   onClose: () => void
+  initialProjectSlug?: string
 }
 
-export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
+export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModalProps) {
   const [relatedFiles, setRelatedFiles] = useState<string[]>([])
   const [acceptanceCriteria, setAcceptanceCriteria] = useState<string[]>([])
   const [fileInput, setFileInput] = useState('')
@@ -36,14 +41,15 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [open, onClose])
+  const handleClose = () => {
+    reset({ branch_from: 'main', kind: 'coding', project_slug: initialProjectSlug ?? '' })
+    setRelatedFiles([])
+    setAcceptanceCriteria([])
+    setShowAdvanced(false)
+    setFileInput('')
+    setCriterionInput('')
+    onClose()
+  }
 
   const { data: agentsData } = useQuery({
     queryKey: ['agents'],
@@ -68,23 +74,71 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { branch_from: 'main' },
+    defaultValues: { branch_from: 'main', kind: 'coding', project_slug: initialProjectSlug ?? '' },
   })
+
+  // When the drawer opens with an initial project slug, seed the form field
+  useEffect(() => {
+    if (open && initialProjectSlug) {
+      setValue('project_slug', initialProjectSlug, { shouldValidate: false })
+    }
+  }, [open, initialProjectSlug])
 
   const selectedProjectSlug = watch('project_slug')
   const selectedAgentSlug = watch('agent_slug')
   const selectedProject = projects.find((p) => p.slug === selectedProjectSlug)
-  if (selectedProject?.repo_url && !watch('repo_url')) {
-    setValue('repo_url', selectedProject.repo_url)
-  }
+  const projectRepos = selectedProject?.repositories ?? []
+
+  // Agents available in the current context:
+  // - If a project is selected → only the agents assigned to that project (matched from full list)
+  // - Otherwise → all agents
+  const projectAgentSlugs = selectedProject?.agents.map((a) => a.slug) ?? []
+  const availableAgents: Agent[] = selectedProject
+    ? agents.filter((a) => projectAgentSlugs.includes(a.slug))
+    : agents
+
+  const hasNoProjectAgents = !!selectedProjectSlug && availableAgents.length === 0
+  const hasOneProjectAgent = !!selectedProjectSlug && availableAgents.length === 1
+
+  // When project changes: auto-set repo and agent
+  useEffect(() => {
+    if (!selectedProjectSlug) {
+      setValue('repository_slug', '')
+      return
+    }
+    if (projectRepos.length === 1) {
+      setValue('repository_slug', projectRepos[0].slug)
+    } else {
+      setValue('repository_slug', '')
+    }
+  }, [selectedProjectSlug, projectRepos.length])
+
+  useEffect(() => {
+    if (!selectedProjectSlug) return
+    if (availableAgents.length === 1) {
+      setValue('agent_slug', availableAgents[0].slug, { shouldValidate: true })
+    } else if (availableAgents.length > 1) {
+      // Clear agent selection so user consciously picks one from the filtered list
+      const currentSlug = watch('agent_slug')
+      if (!availableAgents.find((a) => a.slug === currentSlug)) {
+        setValue('agent_slug', '', { shouldValidate: false })
+      }
+    }
+  }, [selectedProjectSlug, availableAgents.length])
+
+  const hasNoRepos = !!selectedProjectSlug && projectRepos.length === 0
+  const hasOneRepo = !!selectedProjectSlug && projectRepos.length === 1
+  const hasManyRepos = !!selectedProjectSlug && projectRepos.length > 1
 
   const mutation = useMutation({
     mutationFn: (data: FormValues) =>
       tasksApi.create({
         title: data.title,
         description: data.description || undefined,
+        kind: data.kind,
         agent_slug: data.agent_slug || undefined,
         project_slug: data.project_slug || undefined,
+        repository_slug: data.repository_slug || undefined,
         repo_url: data.repo_url || undefined,
         branch_from: data.branch_from || undefined,
         context: {
@@ -96,11 +150,7 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
     onSuccess: (task) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
       toast.success('Task created successfully')
-      reset()
-      setRelatedFiles([])
-      setAcceptanceCriteria([])
-      setShowAdvanced(false)
-      onClose()
+      handleClose()
       navigate(`/tasks/${task.id}`)
     },
     onError: () => {
@@ -133,42 +183,33 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
   }
 
   return (
-    <div
-      className={cn(
-        'fixed inset-0 z-50',
-        open ? 'pointer-events-auto' : 'pointer-events-none'
-      )}
-    >
-      <div
-        className={cn(
-          'absolute inset-0 bg-black/25 transition-opacity duration-200',
-          open ? 'opacity-100' : 'opacity-0'
-        )}
-        onClick={onClose}
-      />
-      <div
-        className={cn(
-          'absolute right-0 top-0 h-full w-[520px] bg-white border-l border-[#E8E6E0] flex flex-col shadow-2xl',
-          'transform transition-transform duration-300 ease-out',
-          open ? 'translate-x-0' : 'translate-x-full'
-        )}
-      >
-        <div className="flex items-start justify-between px-6 py-4 border-b border-[#E8E6E0] flex-shrink-0">
-          <div>
-            <h2 className="text-[16px] font-medium text-text-primary">New Task</h2>
-            <p className="text-[12px] text-text-muted mt-0.5">
-              Describe the task for the agent to execute
-            </p>
+    <Drawer
+      open={open}
+      onClose={handleClose}
+      title="New Task"
+      subtitle="Describe the task for the agent to execute"
+      width={620}
+      footer={
+        <div className="flex items-center justify-between w-full">
+          <p className="text-[11px] text-text-muted">
+            Press <kbd className="font-mono bg-bg border border-border rounded px-1">Esc</kbd> to close
+          </p>
+          <div className="flex items-center gap-3">
+            <button className="btn btn-secondary" onClick={handleClose} type="button">
+              Cancel
+            </button>
+            <button
+              className="btn btn-primary"
+              onClick={handleSubmit((d) => mutation.mutate(d as FormValues))}
+              disabled={mutation.isPending || hasNoRepos || hasNoProjectAgents}
+            >
+              {mutation.isPending ? 'Creating...' : 'Create Task'}
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-primary transition-colors mt-0.5"
-          >
-            <X size={18} />
-          </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+      }
+    >
+      <div className="space-y-4">
           {/* Title */}
           <div className="form-group">
             <label className="form-label">Title *</label>
@@ -180,6 +221,32 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
             {errors.title && (
               <p className="form-error">{errors.title.message}</p>
             )}
+          </div>
+
+          {/* Task type */}
+          <div className="form-group">
+            <label className="form-label">Task Type</label>
+            <RichSelect<TaskKind>
+              options={[
+                {
+                  value: 'coding',
+                  label: 'Coding',
+                  description: 'Agent writes code, commits, and opens a PR/MR',
+                },
+                {
+                  value: 'review',
+                  label: 'Review',
+                  description: 'Agent reviews an existing MR and posts inline + summary comments',
+                },
+                {
+                  value: 'investigation',
+                  label: 'Investigation',
+                  description: 'Agent investigates and reports findings — no commits created',
+                },
+              ]}
+              value={watch('kind')}
+              onChange={(v) => setValue('kind', v ?? 'coding', { shouldValidate: true })}
+            />
           </div>
 
           {/* Instructions */}
@@ -197,14 +264,118 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
             />
           </div>
 
+          {/* Project */}
+          <div className="form-group">
+            <label className="form-label">Project</label>
+            {initialProjectSlug ? (
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-[13px]">
+                <span className="text-text-primary font-medium">
+                  {projects.find((p) => p.slug === initialProjectSlug)?.name ?? initialProjectSlug}
+                </span>
+                <span className="text-[11px] text-text-muted ml-auto">locked to project</span>
+              </div>
+            ) : (
+              <select className="select" {...register('project_slug')}>
+                <option value="">No project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.slug}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Repository — shown only when a project is selected */}
+          {selectedProjectSlug && (
+            <div className="form-group">
+              <label className="form-label">Repository</label>
+
+              {hasNoRepos && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-800">
+                  <AlertTriangle size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />
+                  <span>
+                    This project has no repositories. Add a repository from the
+                    project settings before creating a task.
+                  </span>
+                </div>
+              )}
+
+              {hasOneRepo && (
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2.5 text-[13px]">
+                  <GitBranch size={13} className="text-text-muted flex-shrink-0" />
+                  <span className="text-text-primary font-medium">
+                    {projectRepos[0].name}
+                  </span>
+                  <span className="text-[11px] text-text-muted">
+                    — auto-selected (only repository in this project)
+                  </span>
+                </div>
+              )}
+
+              {hasManyRepos && (
+                <>
+                  <select
+                    className={cn('select', errors.repository_slug && 'input-error')}
+                    {...register('repository_slug')}
+                  >
+                    <option value="">Select repository...</option>
+                    {projectRepos.map((r) => (
+                      <option key={r.id} value={r.slug}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.repository_slug && (
+                    <p className="form-error">{errors.repository_slug.message}</p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {/* Agent picker */}
           <div className="form-group">
-            <label className="form-label">Agent *</label>
-            {agents.length === 0 ? (
+            <div className="flex items-center justify-between">
+              <label className="form-label">Agent *</label>
+              {selectedProjectSlug && (
+                <span className="text-[11px] text-text-muted">
+                  Showing agents assigned to this project
+                </span>
+              )}
+            </div>
+
+            {hasNoProjectAgents ? (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-800">
+                <AlertTriangle size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />
+                <span>
+                  No agents are assigned to this project. Add an agent from the
+                  project settings before creating a task.
+                </span>
+              </div>
+            ) : hasOneProjectAgent ? (
+              <div className="flex items-center gap-3 rounded-[8px] border border-accent bg-accent-light px-3 py-2.5">
+                <AgentAvatar slug={availableAgents[0].slug} name={availableAgents[0].name} size="sm" className="flex-shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px] font-medium text-text-primary leading-tight">
+                    {availableAgents[0].name}
+                  </p>
+                  {availableAgents[0].description && (
+                    <p className="text-[11px] text-text-muted mt-0.5 leading-tight line-clamp-1">
+                      {availableAgents[0].description}
+                    </p>
+                  )}
+                </div>
+                <span className="text-[11px] text-text-muted flex-shrink-0 flex items-center gap-1">
+                  <User size={10} />
+                  auto-selected
+                </span>
+              </div>
+            ) : availableAgents.length === 0 ? (
               <p className="text-[13px] text-text-muted">Loading agents...</p>
             ) : (
               <div className="space-y-1.5">
-                {agents.map((agent: Agent) => {
+                {availableAgents.map((agent: Agent) => {
                   const selected = selectedAgentSlug === agent.slug
                   return (
                     <button
@@ -214,8 +385,8 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
                       className={cn(
                         'w-full flex items-start gap-3 px-3 py-2.5 rounded-[8px] border text-left transition-colors',
                         selected
-                          ? 'border-[#0F0F0E] bg-[#F8F7F4]'
-                          : 'border-[#E8E6E0] hover:border-[#A8A7A1] hover:bg-[#FAFAF8]'
+                          ? 'border-accent bg-accent-light'
+                          : 'border-border hover:border-text-muted hover:bg-bg'
                       )}
                     >
                       <AgentAvatar slug={agent.slug} name={agent.name} size="sm" className="mt-0.5" />
@@ -236,7 +407,7 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
                             {agent.mcp_tools.map((tool) => (
                               <span
                                 key={tool}
-                                className="text-[10px] px-1.5 py-0.5 bg-white border border-[#E8E6E0] rounded-full text-text-muted"
+                                className="text-[10px] px-1.5 py-0.5 bg-surface border border-border rounded-full text-text-muted"
                               >
                                 {tool}
                               </span>
@@ -248,8 +419,8 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
                         className={cn(
                           'w-4 h-4 rounded-full border-2 flex-shrink-0 mt-0.5 transition-colors',
                           selected
-                            ? 'border-[#0F0F0E] bg-[#0F0F0E]'
-                            : 'border-[#D4D3CE]'
+                            ? 'border-accent bg-accent'
+                            : 'border-border-strong'
                         )}
                       />
                     </button>
@@ -257,24 +428,12 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
                 })}
               </div>
             )}
+
             {/* hidden input to register field value */}
             <input type="hidden" {...register('agent_slug')} />
             {errors.agent_slug && (
               <p className="form-error">{errors.agent_slug.message}</p>
             )}
-          </div>
-
-          {/* Project */}
-          <div className="form-group">
-            <label className="form-label">Project</label>
-            <select className="select" {...register('project_slug')}>
-              <option value="">No project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.slug}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
           </div>
 
           {/* Advanced options */}
@@ -288,10 +447,10 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
           </button>
 
           {showAdvanced && (
-            <div className="space-y-5 border-t border-[#E8E6E0] pt-5">
+            <div className="space-y-5 border-t border-border pt-5">
               <div className="grid grid-cols-2 gap-4">
                 <div className="form-group">
-                  <label className="form-label">Repo URL</label>
+                  <label className="form-label">Repo URL override</label>
                   <input
                     className="input"
                     placeholder="https://gitlab.com/org/repo"
@@ -334,7 +493,7 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
                     {relatedFiles.map((f) => (
                       <span
                         key={f}
-                        className="inline-flex items-center gap-1 text-[12px] bg-[#F8F7F4] border border-[#E8E6E0] rounded px-2 py-0.5 font-mono"
+                        className="inline-flex items-center gap-1 text-[12px] bg-bg border border-border rounded px-2 py-0.5 font-mono"
                       >
                         {f}
                         <button
@@ -376,7 +535,7 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
                     {acceptanceCriteria.map((c) => (
                       <span
                         key={c}
-                        className="inline-flex items-center gap-1 text-[12px] bg-[#F8F7F4] border border-[#E8E6E0] rounded px-2 py-0.5"
+                        className="inline-flex items-center gap-1 text-[12px] bg-bg border border-border rounded px-2 py-0.5"
                       >
                         {c}
                         <button
@@ -393,26 +552,7 @@ export function NewTaskModal({ open, onClose }: NewTaskModalProps) {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="px-6 py-4 border-t border-[#E8E6E0] flex items-center justify-between flex-shrink-0">
-          <p className="text-[11px] text-text-muted">
-            Press <kbd className="font-mono bg-[#F8F7F4] border border-[#E8E6E0] rounded px-1">Esc</kbd> to close
-          </p>
-          <div className="flex items-center gap-3">
-            <button className="btn btn-secondary" onClick={onClose} type="button">
-              Cancel
-            </button>
-            <button
-              className="btn btn-primary"
-              onClick={handleSubmit((d) => mutation.mutate(d as FormValues))}
-              disabled={mutation.isPending}
-            >
-              {mutation.isPending ? 'Creating...' : 'Create Task'}
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </Drawer>
   )
 }

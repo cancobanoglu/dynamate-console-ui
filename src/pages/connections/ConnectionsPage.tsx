@@ -10,6 +10,10 @@ import {
   Star,
   Edit2,
   Trash2,
+  Copy,
+  Check,
+  ExternalLink,
+  Info,
 } from 'lucide-react'
 import axios from 'axios'
 import { connectionsApi } from '../../lib/api'
@@ -23,6 +27,7 @@ import type {
   ConnectionCreateRequest,
   ConnectionUpdateRequest,
   ConnectionTestResult,
+  ConnectionIdentity,
 } from '../../types'
 import { cn } from '../../lib/utils'
 
@@ -58,9 +63,42 @@ const ISSUE_TRACKER_PROVIDERS: ConnectionProvider[] = ['jira', 'linear']
 
 type FilterKey = 'all' | 'git' | 'notification' | 'issue_tracker'
 
+function IdentityRow({ identity }: { identity: ConnectionIdentity }) {
+  const initial = identity.name?.charAt(0)?.toUpperCase() ?? identity.username.charAt(0).toUpperCase()
+  const content = (
+    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-green-200">
+      {identity.avatar_url ? (
+        <img
+          src={identity.avatar_url}
+          alt={identity.name}
+          className="w-5 h-5 rounded-full flex-shrink-0 object-cover"
+        />
+      ) : (
+        <span className="w-5 h-5 rounded-full bg-green-200 text-green-800 text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+          {initial}
+        </span>
+      )}
+      <span className="text-[12px] font-semibold text-green-800 leading-tight">
+        {identity.name}
+      </span>
+      <span className="text-[12px] text-green-600">@{identity.username}</span>
+    </div>
+  )
+
+  if (identity.web_url) {
+    return (
+      <a href={identity.web_url} target="_blank" rel="noopener noreferrer" className="block hover:opacity-80 transition-opacity">
+        {content}
+      </a>
+    )
+  }
+  return content
+}
+
 export function ConnectionsPage() {
   const [filter, setFilter] = useState<FilterKey>('all')
   const [modalOpen, setModalOpen] = useState(false)
+  const [setupInfoOpen, setSetupInfoOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
   const [provider, setProvider] = useState<ConnectionProvider | null>(null)
@@ -204,23 +242,25 @@ export function ConnectionsPage() {
         }
       />
 
-      <div className="flex gap-5">
-        <div className="w-[160px] flex-shrink-0">
-          <div className="space-y-0.5">
+      <div className="flex gap-6">
+        <div className="w-[180px] flex-shrink-0">
+          <div className="rounded-[12px] border border-border bg-surface p-1.5 shadow-sm">
+            <div className="space-y-1">
             {FILTERS.map(({ key, label }) => (
               <button
                 key={key}
                 onClick={() => setFilter(key)}
                 className={cn(
-                  'w-full text-left px-3 py-2 rounded-[6px] text-[13px] transition-colors',
+                  'w-full rounded-[8px] border px-3 py-2 text-left text-[13px] transition-colors',
                   filter === key
-                    ? 'bg-[#0F0F0E] text-white font-medium'
-                    : 'text-text-secondary hover:bg-[#F8F7F4] hover:text-text-primary'
+                    ? 'border-accent/25 bg-accent-light font-semibold text-accent shadow-sm'
+                    : 'border-transparent text-text-secondary hover:bg-bg hover:text-text-primary'
                 )}
               >
                 {label}
               </button>
             ))}
+            </div>
           </div>
         </div>
 
@@ -251,6 +291,7 @@ export function ConnectionsPage() {
                   }}
                   onTest={() => testMutation.mutate(conn.id)}
                   onSetDefault={() => defaultMutation.mutate(conn.id)}
+                  onSetupInfo={conn.provider === 'slack' ? () => setSetupInfoOpen(true) : undefined}
                 />
               ))}
             </div>
@@ -258,12 +299,16 @@ export function ConnectionsPage() {
         </div>
       </div>
 
+      <SlackSetupInfoModal
+        open={setupInfoOpen}
+        onClose={() => setSetupInfoOpen(false)}
+      />
+
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingId ? 'Edit Connection' : 'Add Connection'}
-        size="md"
-        footer={
+        size="md"        footer={
           step === 2 ? (
             <>
               {!editingId && (
@@ -319,7 +364,7 @@ export function ConnectionsPage() {
                     setProvider(p.id)
                     setStep(2)
                   }}
-                  className="flex flex-col items-center gap-2 p-4 border border-[#E8E6E0] rounded-[10px] hover:border-[#0F0F0E] hover:bg-[#F8F7F4] transition-colors"
+                  className="flex flex-col items-center gap-2 p-4 border border-border rounded-[10px] hover:border-accent hover:bg-accent-light transition-colors"
                 >
                   <span className="text-2xl">{p.icon}</span>
                   <span className="text-[13px] font-medium text-text-primary">
@@ -341,7 +386,7 @@ export function ConnectionsPage() {
               <p className="text-[14px] font-medium text-text-primary">
                 {PROVIDERS.find((p) => p.id === provider)?.label}
               </p>
-              <span className="text-[11px] text-text-muted capitalize px-2 py-0.5 bg-[#F8F7F4] rounded-full border border-[#E8E6E0]">
+              <span className="text-[11px] text-text-muted capitalize px-2 py-0.5 bg-bg rounded-full border border-border">
                 {provider && CATEGORY_LABELS[PROVIDER_CATEGORIES[provider]]}
               </span>
             </div>
@@ -475,7 +520,7 @@ export function ConnectionsPage() {
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 accent-[#0F0F0E]"
+                  className="w-4 h-4 accent-accent"
                   {...register('is_default')}
                 />
                 <span className="text-[13px] text-text-primary">
@@ -487,18 +532,25 @@ export function ConnectionsPage() {
             {testResult && (
               <div
                 className={cn(
-                  'flex items-center gap-2 px-3 py-2 rounded-[6px] text-[13px]',
+                  'rounded-[6px] border px-3 py-2 text-[13px]',
                   testResult.ok
-                    ? 'bg-green-50 text-green-700 border border-green-200'
-                    : 'bg-red-50 text-red-700 border border-red-200'
+                    ? 'bg-green-50 text-green-700 border-green-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
                 )}
               >
-                {testResult.ok ? (
-                  <CheckCircle2 size={14} />
-                ) : (
-                  <XCircle size={14} />
+                <div className="flex items-center gap-2">
+                  {testResult.ok ? (
+                    <CheckCircle2 size={14} className="flex-shrink-0" />
+                  ) : (
+                    <XCircle size={14} className="flex-shrink-0" />
+                  )}
+                  <span>
+                    {testResult.detail ?? (testResult.ok ? 'Connection OK' : 'Connection failed')}
+                  </span>
+                </div>
+                {testResult.ok && testResult.identity && (
+                  <IdentityRow identity={testResult.identity} />
                 )}
-                {testResult.detail ?? (testResult.ok ? 'Connection OK' : 'Connection failed')}
               </div>
             )}
           </form>
@@ -508,18 +560,19 @@ export function ConnectionsPage() {
   )
 }
 
-function ConnectionRow({
-  connection,
+function ConnectionRow({  connection,
   onEdit,
   onDelete,
   onTest,
   onSetDefault,
+  onSetupInfo,
 }: {
   connection: Connection
   onEdit: () => void
   onDelete: () => void
   onTest: () => void
   onSetDefault: () => void
+  onSetupInfo?: () => void
 }) {
   const providerInfo = PROVIDERS.find((p) => p.id === connection.provider)
   const configUrl = (connection.config as Record<string, unknown>)?.url as
@@ -530,62 +583,228 @@ function ConnectionRow({
     | undefined
 
   return (
-    <div className="card flex items-center gap-4">
-      <div className="w-9 h-9 rounded-[8px] bg-[#F8F7F4] border border-[#E8E6E0] flex items-center justify-center text-xl flex-shrink-0">
-        {providerInfo?.icon ?? '🔗'}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <p className="text-[14px] font-medium text-text-primary">
-            {connection.label}
+    <div className="card group overflow-hidden p-0 transition-shadow hover:shadow-md">
+      <div className="flex items-start gap-4 px-5 py-4">
+        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[12px] border border-border bg-bg text-xl">
+          {providerInfo?.icon ?? '🔗'}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center gap-2 flex-wrap">
+            <p className="text-[15px] font-semibold text-text-primary">
+              {connection.label}
+            </p>
+            {connection.is_default && (
+              <span className="flex items-center gap-0.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                <Star size={10} />
+                Default
+              </span>
+            )}
+            {!connection.is_active && (
+              <span className="rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500">
+                Inactive
+              </span>
+            )}
+          </div>
+
+          <p className="mb-2 text-[12px] text-text-secondary">
+            {connection.provider}{configUrl && ` · ${configUrl}`}
           </p>
-          {connection.is_default && (
-            <span className="flex items-center gap-0.5 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">
-              <Star size={10} />
-              Default
-            </span>
-          )}
-          {!connection.is_active && (
-            <span className="text-[11px] font-medium text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full">
-              Inactive
-            </span>
+
+          {maskedToken ? (
+            <p className="text-[12px] font-mono text-text-muted">
+              Token: {maskedToken}
+            </p>
+          ) : (
+            <p className="text-[12px] italic text-text-muted">
+              No token preview available.
+            </p>
           )}
         </div>
-        <p className="text-[12px] text-text-secondary">
-          {connection.provider}{configUrl && ` · ${configUrl}`}
-        </p>
-        {maskedToken && (
-          <p className="text-[11px] font-mono text-text-muted mt-0.5">
-            Token: {maskedToken}
-          </p>
-        )}
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <button
-          className="btn btn-secondary btn-sm"
-          onClick={onTest}
-        >
-          Test
-        </button>
-        {!connection.is_default && (
+
+      <div className="flex items-center justify-between gap-3 border-t border-border bg-bg/60 px-5 py-2.5">
+        <p className="text-[11px] text-text-muted capitalize">
+          {providerInfo?.label ?? connection.provider} connection
+        </p>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button
             className="btn btn-secondary btn-sm"
-            onClick={onSetDefault}
+            onClick={onTest}
           >
-            Set Default
+            Test
           </button>
-        )}
-        <button className="btn btn-secondary btn-sm" onClick={onEdit}>
-          <Edit2 size={13} />
-          Edit
-        </button>
-        <button
-          className="btn btn-secondary btn-sm text-red-600"
-          onClick={onDelete}
-        >
-          <Trash2 size={13} />
+          {onSetupInfo && (
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={onSetupInfo}
+            >
+              <Info size={13} />
+              Setup Info
+            </button>
+          )}
+          {!connection.is_default && (
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={onSetDefault}
+            >
+              Set Default
+            </button>
+          )}
+          <button className="btn btn-secondary btn-sm" onClick={onEdit}>
+            <Edit2 size={13} />
+            Edit
+          </button>
+          <button
+            className="btn btn-secondary btn-sm text-red-600"
+            onClick={onDelete}
+          >
+            <Trash2 size={13} />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Slack Setup Info modal
+// ---------------------------------------------------------------------------
+
+function buildManifestYaml(apiHost: string): string {
+  return `display_information:
+  name: Dynamate
+  description: AI coding agent assistant
+  background_color: "#1a1d29"
+features:
+  bot_user:
+    display_name: Dynamate
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - channels:history
+      - groups:history
+      - im:history
+      - chat:write
+      - chat:write.public
+      - users:read
+      - conversations.list
+settings:
+  event_subscriptions:
+    request_url: ${apiHost}/webhooks/slack/events
+    bot_events:
+      - app_mention
+      - message.channels
+      - message.groups
+      - message.im
+  interactivity:
+    is_enabled: true
+    request_url: ${apiHost}/webhooks/slack/interactivity
+  socket_mode_enabled: false
+  token_rotation_enabled: false`
+}
+
+function CopyableField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    navigator.clipboard.writeText(value)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+  return (
+    <div className="form-group">
+      <label className="form-label">{label}</label>
+      <div className="flex items-center gap-2">
+        <input
+          readOnly
+          className="input font-mono text-[12px] flex-1"
+          value={value}
+        />
+        <button className="btn btn-secondary btn-sm flex-shrink-0" onClick={copy}>
+          {copied ? <Check size={13} className="text-green-600" /> : <Copy size={13} />}
+          {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
     </div>
+  )
+}
+
+function SlackSetupInfoModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [manifestCopied, setManifestCopied] = useState(false)
+  const apiHost = import.meta.env.VITE_API_URL ?? window.location.origin
+  const eventsUrl = `${apiHost}/webhooks/slack/events`
+  const interactivityUrl = `${apiHost}/webhooks/slack/interactivity`
+  const manifest = buildManifestYaml(apiHost)
+
+  const copyManifest = () => {
+    navigator.clipboard.writeText(manifest)
+    setManifestCopied(true)
+    setTimeout(() => setManifestCopied(false), 2000)
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Slack App Setup Info"
+      size="md"
+      footer={
+        <button className="btn btn-secondary" onClick={onClose}>
+          Close
+        </button>
+      }
+    >
+      <div className="space-y-5">
+        <p className="text-[13px] text-text-secondary">
+          Use these URLs when configuring your Slack App in the{' '}
+          <a
+            href="https://api.slack.com/apps"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 text-accent hover:underline"
+          >
+            Slack API dashboard
+            <ExternalLink size={11} />
+          </a>
+          .
+        </p>
+
+        <CopyableField label="Events Request URL" value={eventsUrl} />
+        <CopyableField label="Interactivity Request URL" value={interactivityUrl} />
+
+        <div className="form-group">
+          <div className="flex items-center justify-between mb-1">
+            <label className="form-label">App Manifest (YAML)</label>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={copyManifest}
+            >
+              {manifestCopied ? (
+                <Check size={13} className="text-green-600" />
+              ) : (
+                <Copy size={13} />
+              )}
+              {manifestCopied ? 'Copied' : 'Copy All'}
+            </button>
+          </div>
+          <pre className="bg-bg border border-border rounded-[8px] p-3 text-[11px] font-mono text-text-secondary overflow-x-auto whitespace-pre leading-relaxed max-h-64 overflow-y-auto">
+            {manifest}
+          </pre>
+        </div>
+
+        <a
+          href="https://api.slack.com/apps"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 btn btn-secondary w-full justify-center"
+        >
+          <ExternalLink size={14} />
+          Open Slack App Dashboard
+        </a>
+      </div>
+    </Modal>
   )
 }
