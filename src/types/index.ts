@@ -913,3 +913,67 @@ export interface ServiceCatalogue {
   }
   repositories_scanned: number | null
 }
+
+/** One module reached by a change, and how far from it. */
+export interface ImpactModule {
+  id: string
+  stable_key: string
+  kind: string
+  name: string
+  qualified_name: string | null
+  path: string | null
+  repository_id: string | null
+  depth: number
+  is_seed: boolean
+  attributes?: Record<string, unknown>
+}
+
+export interface ImpactRepository {
+  repository_id: string
+  slug?: string
+  name?: string
+  repo_url?: string
+  default_branch?: string
+  depth: number
+  modules: string[]
+  /** Present when the repository is included for a reason other than owning a module. */
+  why?: string
+}
+
+export interface ImpactApplication {
+  id: string
+  stable_key: string
+  name: string
+  application_name: string | null
+  repository_id: string | null
+  port: string | null
+  endpoint_count: number
+  class: string
+  why: string
+}
+
+export interface ImpactEnvironment {
+  release: string
+  environment: string | null
+  service_key: string
+  image: string | null
+  commit_sha: string | null
+  short_sha: string | null
+  in_current_snapshot: boolean | null
+  class: string
+}
+
+export interface ImpactReport {
+  class: string
+  snapshot_id: string
+  seeds: string[]
+  resolved_seeds: string[]
+  truncated?: boolean
+  error?: string
+  modules: ImpactModule[]
+  module_count: number
+  applications: ImpactApplication[]
+  environments: ImpactEnvironment[]
+  checkout: ImpactRepository[]
+  coverage_note: string
+}

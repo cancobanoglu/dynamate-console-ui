@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Link,
   NavLink,
@@ -18,6 +18,7 @@ import { z } from 'zod'
 import { toast } from 'sonner'
 import {
   Boxes,
+  Target,
   ArrowLeft,
   Plus,
   Trash2,
@@ -66,6 +67,7 @@ import { useProjectWorkspace, type ProjectWorkspaceContext } from './projectWork
 import { AskDynamateChip, AskDynamatePanel } from '../../components/copilot/AskDynamatePanel'
 import { SystemTab } from './tabs/SystemTab'
 import { ServiceCatalogue } from '../../components/catalogue/ServiceCatalogue'
+import { ImpactAnalysis } from '../../components/impact/ImpactAnalysis'
 import { PullRequestsTab } from './tabs/PullRequestsTab'
 import { ChangeSetsTab } from './tabs/ChangeSetsTab'
 import { ReleasesTab } from './tabs/ReleasesTab'
@@ -96,6 +98,7 @@ type SectionKey =
   | 'overview'
   | 'system'
   | 'services'
+  | 'impact'
   | 'repositories'
   | 'pull-requests'
   | 'change-sets'
@@ -127,6 +130,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'system', label: 'System Map', icon: Network, hint: 'Modules, libraries, and who uses what' },
       { key: 'services', label: 'Services', icon: Boxes, hint: 'Every deployable process and what it calls' },
       { key: 'repositories', label: 'Repositories', icon: GitBranch, hint: 'Repos that make up this system' },
+      { key: 'impact', label: 'Impact', icon: Target, hint: 'What a change reaches, before you make it' },
     ],
   },
   {
@@ -159,6 +163,7 @@ const LEGACY_TAB_ROUTES: Record<string, SectionKey> = {
   overview: 'overview',
   system: 'system',
   services: 'services',
+  impact: 'impact',
   repositories: 'repositories',
   pull_requests: 'pull-requests',
   change_sets: 'change-sets',
@@ -223,6 +228,7 @@ export function ProjectWorkspace() {
       key={project.id}
       project={project}
       snapshotStatus={system?.status ?? 'never_scanned'}
+      snapshotCompletedAt={system?.snapshot?.completed_at ?? null}
     />
   )
 }
@@ -230,9 +236,11 @@ export function ProjectWorkspace() {
 function ProjectWorkspaceView({
   project,
   snapshotStatus,
+  snapshotCompletedAt,
 }: {
   project: Project
   snapshotStatus: string
+  snapshotCompletedAt?: string | null
 }) {
   const [searchParams] = useSearchParams()
   const [newTaskOpen, setNewTaskOpen] = useState(false)
@@ -288,7 +296,7 @@ function ProjectWorkspaceView({
               >
                 {project.is_active ? 'Active' : 'Inactive'}
               </span>
-              <SnapshotPill status={snapshotStatus} />
+              <SnapshotPill status={snapshotStatus} completedAt={snapshotCompletedAt} />
             </div>
             <p className="text-[13px] text-text-muted font-mono">{project.slug}</p>
             {project.description && (
@@ -361,19 +369,61 @@ const SNAPSHOT_LABELS: Record<string, { label: string; className: string }> = {
   never_scanned: { label: 'Never scanned', className: 'border-border bg-surface-muted text-text-muted' },
 }
 
-function SnapshotPill({ status }: { status: string }) {
+/**
+ * When the map was last built — not whether it is current.
+ *
+ * This used to read "Snapshot fresh" whenever the last scan had completed, which
+ * claimed something nothing checks: a completed scan says the scan finished, not
+ * that the repositories have stood still since. Nothing compares the snapshot's
+ * commits against the branches today, so the honest thing to show is the age.
+ */
+function SnapshotPill({ status, completedAt }: { status: string; completedAt?: string | null }) {
   const meta = SNAPSHOT_LABELS[status] ?? SNAPSHOT_LABELS.never_scanned
+  const now = useNow(60_000)
+  const age = completedAt ? now - new Date(completedAt).getTime() : null
+  const isScanned = status === 'completed' || status === 'fresh'
+  const label = isScanned && age !== null ? `Scanned ${formatAge(age)}` : meta.label
+  const className =
+    isScanned && age !== null && age > 24 * 3_600_000
+      ? 'border-amber-200 bg-amber-50 text-amber-700'
+      : meta.className
   return (
     <span
+      title={completedAt ? `Last scan completed ${new Date(completedAt).toLocaleString()}` : undefined}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
-        meta.className
+        className
       )}
     >
       <Radar size={10} />
-      {meta.label}
+      {label}
     </span>
   )
+}
+
+/**
+ * The current time, refreshed on an interval.
+ *
+ * Reading the clock during render is impure — the same props would produce a
+ * different result on any re-render — and an age computed once would sit at
+ * "Scanned 1h ago" indefinitely. Held in state, it is both pure and true.
+ */
+function useNow(intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(timer)
+  }, [intervalMs])
+  return now
+}
+
+function formatAge(ms: number): string {
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.round(hours / 24)}d ago`
 }
 
 function ProjectSectionNav({
@@ -472,6 +522,18 @@ export function ProjectServicesSection() {
       description="Every deployable process in the published snapshot, read from the code that declares it"
     >
       <ServiceCatalogue projectId={project.id} />
+    </TabSection>
+  )
+}
+
+export function ProjectImpactSection() {
+  const { project } = useProjectWorkspace()
+  return (
+    <TabSection
+      title="Impact"
+      description="Trace a change out to the repositories, modules and environments it reaches"
+    >
+      <ImpactAnalysis projectId={project.id} />
     </TabSection>
   )
 }
@@ -1036,6 +1098,16 @@ type RepoFormValues = z.infer<typeof repoSchema>
 
 const REPO_PAGE_SIZE = 25
 
+/** Waits for typing to settle so each keystroke is not its own request. */
+function useDebounced<T>(value: T, delayMs: number): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, delayMs])
+  return settled
+}
+
 function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -1043,13 +1115,17 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [page, setPage] = useState(0)
+  const [search, setSearch] = useState('')
+  const query = useDebounced(search, 250)
 
-  // Paginated server-side: the endpoint defaults to limit=50, so a project with
-  // 92 repositories silently rendered 50 and gave no hint the rest existed.
+  // Paginated and filtered server-side: the endpoint defaults to limit=50, so a
+  // project with 92 repositories silently rendered 50 and gave no hint the rest
+  // existed — and filtering only the loaded page would repeat the mistake.
   const { data, isLoading } = useQuery({
-    queryKey: ['repositories', projectId, page],
+    queryKey: ['repositories', projectId, page, query],
     queryFn: () =>
       repositoriesApi.listByProject(projectId, {
+        q: query || undefined,
         limit: REPO_PAGE_SIZE,
         offset: page * REPO_PAGE_SIZE,
       }),
@@ -1168,6 +1244,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
             {total > 0 && (
               <span className="hidden text-[12px] text-text-muted sm:inline">
                 {total} {total === 1 ? 'repository' : 'repositories'}
+                {query ? ' matching' : ''}
               </span>
             )}
             <button className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}>
@@ -1181,17 +1258,32 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
           </div>
         }
       >
+        <input
+          className="input mb-3"
+          placeholder="Search repositories by name, slug or URL…"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value)
+            setPage(0)
+          }}
+        />
         {isLoading ? (
           <div className="py-10 text-center text-text-muted text-[13px]">
             Loading repositories...
           </div>
         ) : repositories.length === 0 ? (
-          <EmptyState
-            icon={GitBranch}
-            title="No repositories yet"
-            description="Import them from this project's git connection, or add one by hand"
-            action={{ label: 'Import from provider', onClick: () => setImportOpen(true) }}
-          />
+          query ? (
+            <p className="py-10 text-center text-[13px] text-text-muted">
+              No repository matches “{query}”.
+            </p>
+          ) : (
+            <EmptyState
+              icon={GitBranch}
+              title="No repositories yet"
+              description="Import them from this project's git connection, or add one by hand"
+              action={{ label: 'Import from provider', onClick: () => setImportOpen(true) }}
+            />
+          )
         ) : (
           <div className="space-y-3">
             {repositories.map((repo) => (

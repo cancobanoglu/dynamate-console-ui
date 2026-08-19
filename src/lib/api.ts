@@ -31,6 +31,7 @@ import type {
   SlackChannelOption,
   CurrentSystem,
   SystemScan,
+  ImpactReport,
   ServiceCatalogue,
   SystemEntity,
   SystemGraph,
@@ -202,7 +203,7 @@ export const projectsApi = {
 export const repositoriesApi = {
   listByProject: (
     projectId: string,
-    params?: { active_only?: boolean; limit?: number; offset?: number }
+    params?: { active_only?: boolean; q?: string; limit?: number; offset?: number }
   ) =>
     api
       .get<PaginatedResponse<Repository>>(
@@ -369,6 +370,9 @@ export const systemApi = {
   /** Re-read deployment history from the git provider's pipelines. */
   syncDeployments: (projectId: string) =>
     api.post(`/v1/projects/${projectId}/system/deployments/sync`).then((r) => r.data),
+  /** What a change to these entities reaches, out to the environments running it. */
+  impact: (projectId: string, data: { seeds: string[]; depth?: number }) =>
+    api.post<ImpactReport>(`/v1/projects/${projectId}/system/impact`, data).then((r) => r.data),
 }
 
 /** The system graph — nodes *and* edges, straight from SQL traversal. */
