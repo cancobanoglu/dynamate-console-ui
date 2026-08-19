@@ -1017,22 +1017,34 @@ type RepoFormValues = z.infer<typeof repoSchema>
 
 // ─── Repositories Tab ─────────────────────────────────────────────────────────
 
+const REPO_PAGE_SIZE = 25
+
 function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editing, setEditing] = useState<Repository | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [page, setPage] = useState(0)
 
+  // Paginated server-side: the endpoint defaults to limit=50, so a project with
+  // 92 repositories silently rendered 50 and gave no hint the rest existed.
   const { data, isLoading } = useQuery({
-    queryKey: ['repositories', projectId],
-    queryFn: () => repositoriesApi.listByProject(projectId),
+    queryKey: ['repositories', projectId, page],
+    queryFn: () =>
+      repositoriesApi.listByProject(projectId, {
+        limit: REPO_PAGE_SIZE,
+        offset: page * REPO_PAGE_SIZE,
+      }),
+    placeholderData: (previous) => previous,
   })
   const { data: current } = useQuery({
     queryKey: ['system', projectId, 'current'],
     queryFn: () => systemApi.current(projectId),
   })
   const repositories = data?.items ?? []
+  const total = data?.total ?? 0
+  const pageCount = Math.max(1, Math.ceil(total / REPO_PAGE_SIZE))
 
   const {
     register,
@@ -1136,6 +1148,11 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
         description="Repositories that belong to this project"
         actions={
           <div className="flex items-center gap-2">
+            {total > 0 && (
+              <span className="hidden text-[12px] text-text-muted sm:inline">
+                {total} {total === 1 ? 'repository' : 'repositories'}
+              </span>
+            )}
             <button className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}>
               <Download size={13} />
               Import
@@ -1219,6 +1236,33 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                 </div>
               </div>
             ))}
+            {pageCount > 1 && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[12px] text-text-muted">
+                  Rows {page * REPO_PAGE_SIZE + 1}–
+                  {Math.min((page + 1) * REPO_PAGE_SIZE, total)} of {total}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={page === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </button>
+                  <span className="text-[12px] text-text-muted">
+                    {page + 1} / {pageCount}
+                  </span>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={page >= pageCount - 1}
+                    onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </TabSection>
