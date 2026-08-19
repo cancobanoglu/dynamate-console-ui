@@ -66,9 +66,25 @@ export function ChangeSetDetail() {
       <TabSection title="Repositories">
         <ul className="space-y-2 text-[13px]">
           {data.items.map((item) => (
-            <li key={item.id} className="flex justify-between rounded-lg border border-border px-3 py-2">
-              <span>{item.repository_id}</span>
-              <span className="text-text-muted">{item.status}{item.pinned_sha ? ` · ${item.pinned_sha.slice(0, 10)}` : ''}</span>
+            <li key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+              <div className="min-w-0">
+                {/* The slug, not the foreign key: a plan rendered from ids is
+                    technically the change set and unreadable as a plan. */}
+                <span className="font-medium text-text-primary">
+                  {item.repository_slug ?? item.repository_id}
+                </span>
+                {item.pull_request && (
+                  <a
+                    href={item.pull_request.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-2 font-mono text-[12px] text-accent"
+                  >
+                    !{item.pull_request.number} → {item.pull_request.target_branch}
+                  </a>
+                )}
+              </div>
+              <span className="whitespace-nowrap text-text-muted">{item.status}{item.pinned_sha ? ` · ${item.pinned_sha.slice(0, 10)}` : ''}</span>
             </li>
           ))}
         </ul>

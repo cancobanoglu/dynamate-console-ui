@@ -632,10 +632,21 @@ export interface ChangeSet {
   items: Array<{
     id: string
     repository_id: string
+    /** Resolved server-side so a plan reads as repositories, not foreign keys. */
+    repository_slug?: string | null
+    repository_name?: string | null
+    default_branch?: string | null
     status: string
     pinned_sha?: string | null
     task_id?: string | null
     pull_request_id?: string | null
+    pull_request?: {
+      number: number
+      title: string
+      url: string
+      target_branch: string
+      head_sha: string
+    } | null
   }>
   steps: Array<{
     step_index: number

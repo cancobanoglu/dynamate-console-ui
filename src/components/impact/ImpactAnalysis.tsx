@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
-import { AlertTriangle, Boxes, Copy, GitBranch, Layers, Rocket, Search, Target } from 'lucide-react'
-import { systemApi } from '../../lib/api'
+import { AlertTriangle, Boxes, ClipboardList, Copy, GitBranch, Layers, Rocket, Search, Target } from 'lucide-react'
+import { changeSetsApi, systemApi } from '../../lib/api'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { cn } from '../../lib/utils'
 import { toast } from 'sonner'
+import { useNavigate } from 'react-router-dom'
 import type { ImpactEnvironment, ImpactModule, ImpactReport, ImpactRepository } from '../../types'
 
 /**
@@ -102,6 +103,33 @@ export function ImpactAnalysis({ projectId }: { projectId: string }) {
 }
 
 function ImpactReportView({ report, projectId }: { report: ImpactReport; projectId: string }) {
+  const navigate = useNavigate()
+
+  // The step the report existed for. Everything above says what a change
+  // reaches; this turns that into the plan for making it, in the order the
+  // dependencies allow.
+  const plan = useMutation({
+    mutationFn: async () => {
+      const workItem = report.resolved_seeds
+        .map((seed) => seed.match(/\b[A-Z][A-Z0-9]{1,9}-\d+\b/)?.[0])
+        .find(Boolean)
+      const created = await changeSetsApi.create(projectId, {
+        title: `Change plan for ${report.resolved_seeds.slice(0, 3).join(', ')}`,
+        objective: `Derived from the impact of ${report.seeds.join(', ')}`,
+        work_item_ref: workItem,
+        repository_ids: report.checkout.map((r) => r.repository_id),
+        entity_keys: report.resolved_seeds,
+      })
+      return created
+    },
+    onSuccess: (created) => {
+      toast.success('Change plan created')
+      navigate(`/change-sets/${created.id}`)
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? 'Could not create the change plan'),
+  })
+
   const byDepth = useMemo(() => {
     const groups = new Map<number, ImpactModule[]>()
     for (const module of report.modules) {
@@ -116,6 +144,21 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          className="btn btn-primary btn-sm"
+          onClick={() => plan.mutate()}
+          disabled={plan.isPending || report.checkout.length === 0}
+        >
+          <ClipboardList size={13} />
+          {plan.isPending ? 'Planning…' : 'Create change plan'}
+        </button>
+        <span className="text-[12px] text-text-muted">
+          Turns this into a change set: {report.checkout.length} repositories, in the order
+          their dependencies allow.
+        </span>
+      </div>
+
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-text-muted">
         <span>
           Matched <span className="font-mono text-text-primary">{report.resolved_seeds.join(', ')}</span>

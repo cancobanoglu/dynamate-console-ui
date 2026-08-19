@@ -466,8 +466,23 @@ export const pullRequestsApi = {
 export const changeSetsApi = {
   list: (projectId: string) =>
     api.get<PaginatedList<ChangeSet>>(`/v1/projects/${projectId}/change-sets`).then((r) => r.data),
-  create: (projectId: string, data: { title: string; objective?: string; repository_ids?: string[]; entity_keys?: string[] }) =>
-    api.post<ChangeSet>(`/v1/projects/${projectId}/change-sets`, data).then((r) => r.data),
+  create: (
+    projectId: string,
+    data: {
+      title: string
+      objective?: string
+      work_item_ref?: string
+      repository_ids?: string[]
+      entity_keys?: string[]
+    }
+  ) => api.post<ChangeSet>(`/v1/projects/${projectId}/change-sets`, data).then((r) => r.data),
+  /** Attach the open pull requests carrying this change set's work item. */
+  linkPullRequests: (id: string) =>
+    api
+      .post<{ linked: number; matched: number; additional: unknown[]; skipped: unknown[] }>(
+        `/v1/change-sets/${id}/link-pull-requests`
+      )
+      .then((r) => r.data),
   get: (id: string) => api.get<ChangeSet>(`/v1/change-sets/${id}`).then((r) => r.data),
   approve: (id: string) => api.post<ChangeSet>(`/v1/change-sets/${id}/approve`).then((r) => r.data),
 }
