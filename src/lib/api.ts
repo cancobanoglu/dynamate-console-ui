@@ -32,6 +32,7 @@ import type {
   CurrentSystem,
   SystemScan,
   ImpactReport,
+  LivePullRequest,
   LivePullRequests,
   ServiceCatalogue,
   SystemEntity,
@@ -357,6 +358,14 @@ export const livePullRequestsApi = {
   list: (projectId: string) =>
     api
       .get<LivePullRequests>(`/v1/projects/${projectId}/pull-requests/live`)
+      .then((r) => r.data),
+  /** Hand a pull request to a review agent, with the graph evidence attached. */
+  review: (projectId: string, pr: LivePullRequest & { agent_slug?: string }) =>
+    api
+      .post<{ task_id: string; title: string; changed_files: number }>(
+        `/v1/projects/${projectId}/pull-requests/review`,
+        pr
+      )
       .then((r) => r.data),
 }
 

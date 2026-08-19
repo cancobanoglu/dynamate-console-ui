@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, ExternalLink, GitPullRequest, RefreshCw, Target } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Bot, ChevronDown, ChevronRight, ExternalLink, GitPullRequest, Loader2, RefreshCw, Target } from 'lucide-react'
 import { livePullRequestsApi } from '../../lib/api'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { cn } from '../../lib/utils'
+import { toast } from 'sonner'
+import { useNavigate } from 'react-router-dom'
 import type { LivePullRequest, PullRequestGroup } from '../../types'
 
 /**
@@ -183,7 +185,11 @@ function GroupCard({
       {open && (
         <ul className="border-t border-border">
           {group.pull_requests.map((pr) => (
-            <PullRequestRow key={`${pr.repository_name}#${pr.number}`} pr={pr} />
+            <PullRequestRow
+              key={`${pr.repository_name}#${pr.number}`}
+              pr={pr}
+              projectId={projectId}
+            />
           ))}
         </ul>
       )}
@@ -191,7 +197,17 @@ function GroupCard({
   )
 }
 
-function PullRequestRow({ pr }: { pr: LivePullRequest }) {
+function PullRequestRow({ pr, projectId }: { pr: LivePullRequest; projectId: string }) {
+  const navigate = useNavigate()
+  const review = useMutation({
+    mutationFn: () => livePullRequestsApi.review(projectId, pr),
+    onSuccess: (result) => {
+      toast.success(`Review queued — ${result.changed_files} changed files, evidence attached`)
+      navigate(`/tasks/${result.task_id}`)
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? 'Could not start the review'),
+  })
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 last:border-b-0">
       <span className="font-mono text-[12px] text-text-muted">!{pr.number}</span>
@@ -213,13 +229,26 @@ function PullRequestRow({ pr }: { pr: LivePullRequest }) {
           {pr.merge_status}
         </span>
       )}
+      <button
+        className="btn btn-secondary btn-sm"
+        onClick={() => review.mutate()}
+        disabled={review.isPending || !pr.repository_id}
+        title={
+          pr.repository_id
+            ? 'Hand this to a review agent, with the graph evidence attached'
+            : 'This repository is not tracked by the project'
+        }
+      >
+        {review.isPending ? <Loader2 size={11} className="animate-spin" /> : <Bot size={11} />}
+        Review
+      </button>
       {pr.web_url && (
         <a
           href={pr.web_url}
           target="_blank"
           rel="noopener noreferrer"
           className="text-text-muted hover:text-accent"
-          title="Open in Azure DevOps"
+          title="Open on the provider"
         >
           <ExternalLink size={12} />
         </a>
