@@ -554,6 +554,10 @@ export interface CurrentSystem {
     requested_ref?: string
   }>
   entities?: SystemEntity[]
+  /** A scan being built right now, separate from the published snapshot. */
+  active_scan?: ActiveScan | null
+  /** Scans left in a running status that nothing is working on. */
+  abandoned_scans?: Array<{ id: string; status: string; created_at: string }>
 }
 
 export interface DependencyModule {
@@ -1014,4 +1018,28 @@ export interface LivePullRequests {
   untracked_repositories: string[]
   groups: PullRequestGroup[]
   pull_requests: LivePullRequest[]
+}
+
+/** How far a scan that is still running has got. */
+export interface ScanProgress {
+  phase?: string
+  at?: string
+  repositories_total?: number
+  repositories_done?: number
+  repositories_failed?: number
+  current_repository?: string | null
+  modules_found?: number
+  applications_found?: number
+  entities_written?: number
+  relationships_written?: number
+}
+
+export interface ActiveScan {
+  id: string
+  status: string
+  trigger: string | null
+  created_at: string
+  started_at: string | null
+  progress: ScanProgress
+  class: string
 }

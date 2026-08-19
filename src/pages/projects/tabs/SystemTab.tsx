@@ -9,6 +9,7 @@ import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
 import { SystemMap } from '../../../components/system-map/SystemMap'
 import { StaleScanBanner } from '../../../components/evidence/StaleScanBanner'
+import { ScanProgressPanel } from '../../../components/system-map/ScanProgressPanel'
 import { cn } from '../../../lib/utils'
 import type { SystemEntity } from '../../../types'
 
@@ -25,7 +26,9 @@ export function SystemTab({ projectId }: { projectId: string }) {
   const { data: current } = useQuery({
     queryKey: ['system', projectId, 'current'],
     queryFn: () => systemApi.current(projectId),
-    refetchInterval: 8000,
+    // Polled hard while a scan is running so the phase and the repository count
+    // move, and slowly when nothing is happening.
+    refetchInterval: (query) => (query.state.data?.active_scan ? 2000 : 15000),
   })
 
   const scanMutation = useMutation({
@@ -71,6 +74,15 @@ export function SystemTab({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-4">
       <StaleScanBanner status={current?.status} error={snapshot?.error} />
+      {current?.active_scan && <ScanProgressPanel scan={current.active_scan} />}
+      {(current?.abandoned_scans?.length ?? 0) > 0 && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+          {current!.abandoned_scans!.length} scan
+          {current!.abandoned_scans!.length === 1 ? '' : 's'} were left unfinished — queued but
+          never picked up, most likely by a worker that restarted. They are not blocking a new
+          scan.
+        </p>
+      )}
 
       <TabSection
         title="System map"
@@ -81,9 +93,13 @@ export function SystemTab({ projectId }: { projectId: string }) {
               {current?.status ?? 'never_scanned'} · {current?.entity_count ?? 0} entities ·{' '}
               {current?.relationship_count ?? 0} relationships
             </span>
-            <button className="btn btn-primary btn-sm" onClick={() => scanMutation.mutate()} disabled={scanMutation.isPending}>
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => scanMutation.mutate()}
+              disabled={scanMutation.isPending || Boolean(current?.active_scan)}
+            >
               <Radar size={13} />
-              {scanMutation.isPending ? 'Scanning…' : 'Scan now'}
+              {current?.active_scan ? 'Scanning…' : scanMutation.isPending ? 'Queuing…' : 'Scan now'}
             </button>
           </div>
         }
