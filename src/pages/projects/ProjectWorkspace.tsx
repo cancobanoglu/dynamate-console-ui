@@ -17,6 +17,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import {
+  Boxes,
   ArrowLeft,
   Plus,
   Trash2,
@@ -64,6 +65,7 @@ import { NewTaskModal } from '../tasks/NewTaskModal'
 import { useProjectWorkspace, type ProjectWorkspaceContext } from './projectWorkspaceContext'
 import { AskDynamateChip, AskDynamatePanel } from '../../components/copilot/AskDynamatePanel'
 import { SystemTab } from './tabs/SystemTab'
+import { ServiceCatalogue } from '../../components/catalogue/ServiceCatalogue'
 import { PullRequestsTab } from './tabs/PullRequestsTab'
 import { ChangeSetsTab } from './tabs/ChangeSetsTab'
 import { ReleasesTab } from './tabs/ReleasesTab'
@@ -93,6 +95,7 @@ const PURPOSE_PROVIDERS: Record<ConnectionPurpose, ConnectionProvider[]> = {
 type SectionKey =
   | 'overview'
   | 'system'
+  | 'services'
   | 'repositories'
   | 'pull-requests'
   | 'change-sets'
@@ -122,6 +125,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'overview', label: 'Overview', icon: LayoutDashboard, hint: 'Health and activity at a glance' },
       { key: 'system', label: 'System Map', icon: Network, hint: 'Modules, libraries, and who uses what' },
+      { key: 'services', label: 'Services', icon: Boxes, hint: 'Every deployable process and what it calls' },
       { key: 'repositories', label: 'Repositories', icon: GitBranch, hint: 'Repos that make up this system' },
     ],
   },
@@ -154,6 +158,7 @@ const ALL_SECTIONS = NAV_GROUPS.flatMap((group) => group.items)
 const LEGACY_TAB_ROUTES: Record<string, SectionKey> = {
   overview: 'overview',
   system: 'system',
+  services: 'services',
   repositories: 'repositories',
   pull_requests: 'pull-requests',
   change_sets: 'change-sets',
@@ -457,6 +462,18 @@ export function ProjectOverviewSection() {
 export function ProjectSystemSection() {
   const { project } = useProjectWorkspace()
   return <SystemTab projectId={project.id} />
+}
+
+export function ProjectServicesSection() {
+  const { project } = useProjectWorkspace()
+  return (
+    <TabSection
+      title="Services"
+      description="Every deployable process in the published snapshot, read from the code that declares it"
+    >
+      <ServiceCatalogue projectId={project.id} />
+    </TabSection>
+  )
 }
 
 export function ProjectRepositoriesSection() {

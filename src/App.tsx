@@ -14,6 +14,7 @@ import { ProjectsPage } from './pages/projects/ProjectsPage'
 import {
   ProjectWorkspace,
   ProjectOverviewSection,
+  ProjectServicesSection,
   ProjectSystemSection,
   ProjectRepositoriesSection,
   ProjectPullRequestsSection,
@@ -56,6 +57,7 @@ export default function App() {
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<ProjectOverviewSection />} />
               <Route path="system" element={<ProjectSystemSection />} />
+              <Route path="services" element={<ProjectServicesSection />} />
               <Route path="repositories" element={<ProjectRepositoriesSection />} />
               <Route path="repositories/:repositoryId" element={<RepositoryDetail />} />
               <Route path="pull-requests" element={<ProjectPullRequestsSection />} />

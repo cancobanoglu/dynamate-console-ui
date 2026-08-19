@@ -1,7 +1,7 @@
 /**
  * The visual language of the system map.
  *
- * The graph carries an ontology — six entity kinds and four relationship kinds —
+ * The graph carries an ontology — seven entity kinds and four relationship kinds —
  * and a map is only readable if each one is encoded distinctly. Colour alone is
  * not enough: edge kinds also differ in dash pattern, so the structure survives
  * greyscale and colour-blindness.
@@ -9,6 +9,7 @@
 
 export type EntityKind =
   | 'repository'
+  | 'application'
   | 'service'
   | 'library'
   | 'bom'
@@ -31,11 +32,17 @@ export interface KindStyle {
 }
 
 export const ENTITY_STYLES: Record<string, KindStyle> = {
+  application: {
+    label: 'Application',
+    color: '#0F766E',
+    radius: 12,
+    description: 'Deployable process — declared by @SpringBootApplication, not inferred from naming',
+  },
   service: {
     label: 'Service',
     color: '#2563EB',
     radius: 9,
-    description: 'Deployable unit — a Maven module that produces a runnable artifact',
+    description: 'Maven module classified as a service by packaging and naming — see Application for what actually deploys',
   },
   library: {
     label: 'Library',

@@ -31,6 +31,7 @@ import type {
   SlackChannelOption,
   CurrentSystem,
   SystemScan,
+  ServiceCatalogue,
   SystemEntity,
   SystemGraph,
   SystemGraphStats,
@@ -362,6 +363,9 @@ export const systemApi = {
     api.post(`/v1/projects/${projectId}/system/query`, data).then((r) => r.data),
   getEntity: (projectId: string, entityId: string) =>
     api.get<SystemEntity>(`/v1/projects/${projectId}/system/entities/${entityId}`).then((r) => r.data),
+  /** Deployable processes, read from the code that declares them. */
+  catalogue: (projectId: string) =>
+    api.get<ServiceCatalogue>(`/v1/projects/${projectId}/system/catalogue`).then((r) => r.data),
 }
 
 /** The system graph — nodes *and* edges, straight from SQL traversal. */

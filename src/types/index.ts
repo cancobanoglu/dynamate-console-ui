@@ -861,3 +861,40 @@ export interface GraphPathResult {
   edges: GraphEdge[]
   detail?: string
 }
+
+/** One deployable process in the service catalogue. */
+export interface CatalogueEntry {
+  id: string
+  stable_key: string
+  name: string
+  application_name: string | null
+  port: string | null
+  context_path: string | null
+  main_class: string | null
+  module_path: string | null
+  profiles: string[]
+  endpoint_count: number
+  /** Feign client names this service is configured to call. */
+  calls: string[]
+  feign_bindings: Record<string, Record<string, string>>
+  helm_chart: string | null
+  warnings: string[]
+  repository_id: string | null
+  repository_slug: string | null
+  evidence: { path: string; line: number | null; commit_sha: string | null; class: string } | null
+  conflicts: { name: boolean; port: boolean }
+  class: string
+}
+
+export interface ServiceCatalogue {
+  class: string
+  snapshot_id: string
+  scanned_at: string | null
+  total: number
+  items: CatalogueEntry[]
+  conflicts: {
+    duplicate_names?: { application_name: string; repositories: string[] }[]
+    duplicate_ports?: { port: string; repositories: string[] }[]
+  }
+  repositories_scanned: number | null
+}
