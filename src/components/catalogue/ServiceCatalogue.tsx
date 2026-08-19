@@ -303,7 +303,9 @@ function DeployedCell({ deployed }: { deployed: Record<string, DeployedVersion> 
                 : 'border-border bg-bg text-text-muted'
           )}
         >
-          {name}
+          {/* The environment alone: a tenant-qualified release name wraps the
+              cell across three lines, and the full name is a hover away. */}
+          {version.environment ?? name}
           {version.short_sha ? ` ${version.short_sha.slice(0, 7)}` : ' ?'}
         </span>
       ))}
