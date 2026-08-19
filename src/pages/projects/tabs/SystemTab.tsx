@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -12,14 +12,17 @@ import { StaleScanBanner } from '../../../components/evidence/StaleScanBanner'
 import { cn } from '../../../lib/utils'
 import type { SystemEntity } from '../../../types'
 
+const PAGE_SIZE = 25
+
 export function SystemTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
-  const [query, setQuery] = useState('')
+  const [inventoryFilter, setInventoryFilter] = useState('')
+  const [page, setPage] = useState(0)
   const [group, setGroup] = useState('com.rapidfin')
   const [artifact, setArtifact] = useState('')
   const [transitive, setTransitive] = useState(false)
 
-  const { data: current, isLoading } = useQuery({
+  const { data: current } = useQuery({
     queryKey: ['system', projectId, 'current'],
     queryFn: () => systemApi.current(projectId),
     refetchInterval: 8000,
@@ -40,62 +43,77 @@ export function SystemTab({ projectId }: { projectId: string }) {
     enabled: Boolean(artifact),
   })
 
+  // Traverses the graph from whatever the inventory filter names, so the two
+  // are one search rather than a box that quietly drives a different panel.
   const searchQuery = useQuery({
-    queryKey: ['system-query', projectId, query],
-    queryFn: () => systemApi.query(projectId, { query, max_depth: 2 }),
-    enabled: query.trim().length > 1,
+    queryKey: ['system-query', projectId, inventoryFilter],
+    queryFn: () => systemApi.query(projectId, { query: inventoryFilter, max_depth: 2 }),
+    enabled: inventoryFilter.trim().length > 1,
   })
 
-  const entities = current?.entities ?? []
+  const entities = useMemo(() => current?.entities ?? [], [current])
   const snapshot = current?.snapshot
+
+  // The table used to render entities.slice(0, 80) with no filtering and no
+  // indication, so on this snapshot 257 of 337 rows silently never appeared.
+  const filtered = useMemo(() => {
+    const needle = inventoryFilter.trim().toLowerCase()
+    if (!needle) return entities
+    return entities.filter((e) =>
+      [e.name, e.qualified_name, e.kind, e.path]
+        .some((field) => (field ?? '').toLowerCase().includes(needle))
+    )
+  }, [entities, inventoryFilter])
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const pageItems = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-accent/20 bg-accent-light/40 px-4 py-3">
-        <p className="text-[14px] font-semibold text-text-primary">System map</p>
-        <p className="mt-0.5 text-[13px] text-text-secondary">
-          Immutable Maven/BOM snapshot for this software system. Scan to populate modules, libraries, and evidence-backed relationships.
-        </p>
-      </div>
       <StaleScanBanner status={current?.status} error={snapshot?.error} />
 
       <TabSection
         title="System map"
-        description="Entities and their relationships, drawn from the published snapshot"
+        description="Immutable Maven/BOM graph for this software system, drawn from the published snapshot"
+        actions={
+          <div className="flex items-center gap-3">
+            <span className="hidden text-[12px] text-text-muted sm:inline">
+              {current?.status ?? 'never_scanned'} · {current?.entity_count ?? 0} entities ·{' '}
+              {current?.relationship_count ?? 0} relationships
+            </span>
+            <button className="btn btn-primary btn-sm" onClick={() => scanMutation.mutate()} disabled={scanMutation.isPending}>
+              <Radar size={13} />
+              {scanMutation.isPending ? 'Scanning…' : 'Scan now'}
+            </button>
+          </div>
+        }
       >
         <SystemMap projectId={projectId} />
       </TabSection>
+
       <TabSection
-        title="System snapshot"
-        description="Immutable Maven/BOM graph for this software system"
+        title="Inventory"
+        description="Every entity in the published snapshot"
         actions={
-          <button className="btn btn-primary btn-sm" onClick={() => scanMutation.mutate()} disabled={scanMutation.isPending}>
-            <Radar size={13} />
-            {scanMutation.isPending ? 'Scanning…' : 'Scan now'}
-          </button>
+          <span className="text-[12px] text-text-muted">
+            {filtered.length === entities.length
+              ? `${entities.length} entities`
+              : `${filtered.length} of ${entities.length} entities`}
+          </span>
         }
       >
-        {isLoading ? (
-          <p className="text-[13px] text-text-muted">Loading system…</p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Status" value={current?.status ?? 'never_scanned'} />
-            <Stat label="Entities" value={String(current?.entity_count ?? 0)} />
-            <Stat label="Relationships" value={String(current?.relationship_count ?? 0)} />
-          </div>
-        )}
-      </TabSection>
-
-      <TabSection title="Inventory" description="Searchable modules, services, libraries, and BOMs">
         {entities.length === 0 ? (
           <EmptyState icon={Network} title="No system entities yet" description="Run a scan after attaching Maven repositories" />
         ) : (
           <div className="space-y-2">
             <input
               className="input"
-              placeholder="Search snapshot…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Filter by name, coordinate, kind or path…"
+              value={inventoryFilter}
+              onChange={(event) => {
+                setInventoryFilter(event.target.value)
+                setPage(0)
+              }}
             />
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[13px]">
@@ -109,12 +127,43 @@ export function SystemTab({ projectId }: { projectId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {entities.slice(0, 80).map((entity) => (
+                  {pageItems.map((entity) => (
                     <EntityRow key={entity.id} entity={entity} projectId={projectId} />
                   ))}
                 </tbody>
               </table>
             </div>
+            {filtered.length === 0 && (
+              <p className="py-6 text-center text-[13px] text-text-muted">
+                No entity matches that filter.
+              </p>
+            )}
+            {pageCount > 1 && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[12px] text-text-muted">
+                  Rows {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={page === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </button>
+                  <span className="text-[12px] text-text-muted">
+                    {page + 1} / {pageCount}
+                  </span>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={page >= pageCount - 1}
+                    onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </TabSection>
@@ -162,15 +211,6 @@ export function SystemTab({ projectId }: { projectId: string }) {
           </ul>
         )}
       </TabSection>
-    </div>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-bg/50 px-3 py-2">
-      <p className="text-[11px] uppercase tracking-wide text-text-muted">{label}</p>
-      <p className="text-[14px] font-semibold text-text-primary">{value}</p>
     </div>
   )
 }

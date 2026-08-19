@@ -161,6 +161,12 @@ export function GraphCanvas({
     const svg = select(svgRef.current)
     const behaviour = d3Zoom<SVGSVGElement, unknown>()
       .scaleExtent([0.15, 4])
+      // The map is embedded in a scrollable page. A bare wheel must scroll the page
+      // through it, or the graph becomes a trap the reader cannot get past; zooming
+      // asks for a modifier. Dragging to pan is unaffected.
+      .filter((event: WheelEvent | MouseEvent) =>
+        event.type !== 'wheel' || event.ctrlKey || event.metaKey
+      )
       .on('zoom', (event) => setTransform(event.transform))
     svg.call(behaviour)
     return () => {

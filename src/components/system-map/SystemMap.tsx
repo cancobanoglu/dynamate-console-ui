@@ -222,7 +222,7 @@ export function SystemMap({ projectId }: SystemMapProps) {
 
       <div className="relative flex gap-3">
         {/* Canvas */}
-        <div className="relative h-[560px] flex-1 overflow-hidden rounded-lg border border-border bg-canvas">
+        <div className="relative h-[min(72vh,780px)] min-h-[520px] flex-1 overflow-hidden rounded-lg border border-border bg-canvas">
           {graphQuery.isLoading ? (
             <div className="flex h-full items-center justify-center text-[13px] text-text-muted">
               <Radar size={14} className="mr-2 animate-pulse" />
@@ -250,7 +250,7 @@ export function SystemMap({ projectId }: SystemMapProps) {
           <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-text-muted">
             {nodes.length} nodes · {edges.length} edges
             {graph?.truncated && <span className="text-amber-600"> · truncated</span>}
-            <span className="ml-2 opacity-70">scroll to zoom · drag to move · double-click to focus</span>
+            <span className="ml-2 opacity-70">⌘/ctrl + scroll to zoom · drag to move · double-click to focus</span>
           </div>
 
           {showLegend && <Legend onClose={() => setShowLegend(false)} />}
@@ -331,7 +331,7 @@ function NodeDetail({
   const outgoing = edges.filter((e) => e.source === node.id)
 
   return (
-    <aside className="h-[560px] w-[320px] shrink-0 overflow-y-auto rounded-lg border border-border bg-surface p-4">
+    <aside className="h-[min(72vh,780px)] min-h-[520px] w-[320px] shrink-0 overflow-y-auto rounded-lg border border-border bg-surface p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
