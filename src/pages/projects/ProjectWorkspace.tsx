@@ -17,6 +17,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import {
+  AlertTriangle,
   Boxes,
   Target,
   ArrowLeft,
@@ -65,7 +66,8 @@ import { slugify } from '../../lib/utils'
 import { NewTaskModal } from '../tasks/NewTaskModal'
 import { useProjectWorkspace, type ProjectWorkspaceContext } from './projectWorkspaceContext'
 import { AskDynamateChip, AskDynamatePanel } from '../../components/copilot/AskDynamatePanel'
-import { SystemTab } from './tabs/SystemTab'
+import { ArchitectureTab } from './tabs/ArchitectureTab'
+import { FindingsTab } from './tabs/FindingsTab'
 import { ServiceCatalogue } from '../../components/catalogue/ServiceCatalogue'
 import { ImpactAnalysis } from '../../components/impact/ImpactAnalysis'
 import { PullRequestsTab } from './tabs/PullRequestsTab'
@@ -96,13 +98,14 @@ const PURPOSE_PROVIDERS: Record<ConnectionPurpose, ConnectionProvider[]> = {
 
 type SectionKey =
   | 'overview'
-  | 'system'
   | 'services'
-  | 'impact'
   | 'repositories'
+  | 'architecture'
+  | 'findings'
+  | 'impact'
   | 'pull-requests'
   | 'change-sets'
-  | 'releases'
+  | 'environments'
   | 'agents'
   | 'tasks'
   | 'settings'
@@ -124,28 +127,39 @@ interface NavGroup {
  */
 const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Understand',
+    label: 'Overview',
     items: [
-      { key: 'overview', label: 'Overview', icon: LayoutDashboard, hint: 'Health and activity at a glance' },
-      { key: 'system', label: 'System Map', icon: Network, hint: 'Modules, libraries, and who uses what' },
-      { key: 'services', label: 'Services', icon: Boxes, hint: 'Every deployable process and what it calls' },
-      { key: 'repositories', label: 'Repositories', icon: GitBranch, hint: 'Repos that make up this system' },
+      { key: 'overview', label: 'Project Home', icon: LayoutDashboard, hint: 'What is happening in this system right now' },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { key: 'services', label: 'Services', icon: Boxes, hint: 'Which running components this system is made of' },
+      { key: 'repositories', label: 'Repositories', icon: GitBranch, hint: 'Where the source code is' },
+      { key: 'architecture', label: 'Architecture', icon: Network, hint: 'How the components are connected' },
+      { key: 'findings', label: 'Findings', icon: AlertTriangle, hint: 'What is inconsistent' },
+    ],
+  },
+  {
+    label: 'Changes',
+    items: [
+      { key: 'change-sets', label: 'Change Sets', icon: Layers, hint: 'Multi-repository plans, in dependency order' },
+      { key: 'pull-requests', label: 'Pull Requests', icon: GitPullRequest, hint: 'Which code changes are active' },
       { key: 'impact', label: 'Impact', icon: Target, hint: 'What a change reaches, before you make it' },
     ],
   },
   {
-    label: 'Deliver',
+    label: 'Delivery',
     items: [
-      { key: 'pull-requests', label: 'PRs / Impact', icon: GitPullRequest, hint: 'Evidence-backed review of proposed changes' },
-      { key: 'change-sets', label: 'Change Sets', icon: Layers, hint: 'Dependency-ordered multi-repo plans' },
-      { key: 'releases', label: 'Releases', icon: Rocket, hint: 'Release lineage and readiness' },
+      { key: 'environments', label: 'Environments', icon: Rocket, hint: 'What is running where' },
     ],
   },
   {
-    label: 'Automate',
+    label: 'Automation',
     items: [
-      { key: 'agents', label: 'Agents', icon: Bot, hint: 'Agents allowed to work here' },
-      { key: 'tasks', label: 'Task History', icon: History, hint: 'Everything agents have run' },
+      { key: 'agents', label: 'Agents', icon: Bot, hint: 'Which automations exist' },
+      { key: 'tasks', label: 'Runs', icon: History, hint: 'What the AI has done' },
     ],
   },
   {
@@ -161,13 +175,17 @@ const ALL_SECTIONS = NAV_GROUPS.flatMap((group) => group.items)
 /** Old ?tab= links (and bookmarks) still resolve to the new section routes. */
 const LEGACY_TAB_ROUTES: Record<string, SectionKey> = {
   overview: 'overview',
-  system: 'system',
+  // Renamed in the IA cleanup; bookmarks and Slack links still resolve.
+  system: 'architecture',
+  architecture: 'architecture',
+  findings: 'findings',
+  releases: 'environments',
+  environments: 'environments',
   services: 'services',
   impact: 'impact',
   repositories: 'repositories',
   pull_requests: 'pull-requests',
   change_sets: 'change-sets',
-  releases: 'releases',
   copilot: 'overview',
   ask: 'overview',
   agents: 'agents',
@@ -251,6 +269,24 @@ function ProjectWorkspaceView({
       window.sessionStorage.getItem(`dynamate.ask.open.${project.id}`) === 'true'
   )
 
+  const { data: catalogue } = useQuery({
+    queryKey: ['catalogue', project.id],
+    queryFn: () => systemApi.catalogue(project.id),
+    retry: false,
+    staleTime: 60_000,
+  })
+  const { data: findings } = useQuery({
+    queryKey: ['system-findings', project.id],
+    queryFn: () => systemApi.findings(project.id),
+    retry: false,
+    staleTime: 60_000,
+  })
+  const { data: currentSystem } = useQuery({
+    queryKey: ['system', project.id, 'current'],
+    queryFn: () => systemApi.current(project.id),
+    staleTime: 30_000,
+  })
+
   if (askFromUrl) {
     window.sessionStorage.setItem(`dynamate.ask.open.${project.id}`, 'true')
     const next = new URLSearchParams(searchParams)
@@ -264,9 +300,16 @@ function ProjectWorkspaceView({
     window.sessionStorage.setItem(`dynamate.ask.open.${project.id}`, String(open))
   }
 
+  // An empty section should look empty and a full one full. Only what is cheap
+  // to know: these keys are the ones the screens themselves use, so the cache is
+  // shared rather than doubled. Open pull requests are deliberately absent — that
+  // count costs a call out to the provider on every project page.
   const counts: Partial<Record<SectionKey, number>> = {
     repositories: project.repositories?.length ?? 0,
     agents: project.agents?.length ?? 0,
+    services: catalogue?.total,
+    findings: findings?.total,
+    architecture: currentSystem?.entity_count,
   }
 
   return (
@@ -509,9 +552,14 @@ export function ProjectOverviewSection() {
   return <ProjectOverviewTab project={project} />
 }
 
-export function ProjectSystemSection() {
+export function ProjectArchitectureSection() {
   const { project } = useProjectWorkspace()
-  return <SystemTab projectId={project.id} />
+  return <ArchitectureTab projectId={project.id} />
+}
+
+export function ProjectFindingsSection() {
+  const { project } = useProjectWorkspace()
+  return <FindingsTab projectId={project.id} />
 }
 
 export function ProjectServicesSection() {

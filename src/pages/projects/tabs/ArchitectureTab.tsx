@@ -2,13 +2,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Network, Radar } from 'lucide-react'
-import { dependenciesApi, systemApi } from '../../../lib/api'
+import { Network, Radar, Share2, Table2 } from 'lucide-react'
+import { systemApi } from '../../../lib/api'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
-import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
 import { SystemMap } from '../../../components/system-map/SystemMap'
-import { SystemFindings } from '../../../components/findings/SystemFindings'
 import { StaleScanBanner } from '../../../components/evidence/StaleScanBanner'
 import { ScanProgressPanel } from '../../../components/system-map/ScanProgressPanel'
 import { cn } from '../../../lib/utils'
@@ -16,19 +14,29 @@ import type { SystemEntity } from '../../../types'
 
 const PAGE_SIZE = 25
 
-export function SystemTab({ projectId }: { projectId: string }) {
+/**
+ * How the components are connected — one screen, two ways of looking at it.
+ *
+ * The graph and the table are the same snapshot: one is visual and one is
+ * searchable, and neither is a different subject. They used to sit on one page
+ * as separate panels alongside three more, which is why nobody could tell what
+ * the page was for.
+ *
+ * Two panels that lived here are gone. "Query results" was the inventory filter
+ * rendering a second time, and "Who uses this?" asked a narrower version of what
+ * Impact now answers with the checkout list and affected environments attached.
+ */
+type View = 'graph' | 'table'
+
+export function ArchitectureTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
-  const [inventoryFilter, setInventoryFilter] = useState('')
+  const [view, setView] = useState<View>('graph')
+  const [filter, setFilter] = useState('')
   const [page, setPage] = useState(0)
-  const [group, setGroup] = useState('com.rapidfin')
-  const [artifact, setArtifact] = useState('')
-  const [transitive, setTransitive] = useState(false)
 
   const { data: current } = useQuery({
     queryKey: ['system', projectId, 'current'],
     queryFn: () => systemApi.current(projectId),
-    // Polled hard while a scan is running so the phase and the repository count
-    // move, and slowly when nothing is happening.
     refetchInterval: (query) => (query.state.data?.active_scan ? 2000 : 15000),
   })
 
@@ -41,33 +49,18 @@ export function SystemTab({ projectId }: { projectId: string }) {
     onError: () => toast.error('Failed to start scan'),
   })
 
-  const consumersQuery = useQuery({
-    queryKey: ['deps', projectId, group, artifact, transitive],
-    queryFn: () => dependenciesApi.consumers(projectId, { group, artifact, transitive }),
-    enabled: Boolean(artifact),
-  })
-
-  // Traverses the graph from whatever the inventory filter names, so the two
-  // are one search rather than a box that quietly drives a different panel.
-  const searchQuery = useQuery({
-    queryKey: ['system-query', projectId, inventoryFilter],
-    queryFn: () => systemApi.query(projectId, { query: inventoryFilter, max_depth: 2 }),
-    enabled: inventoryFilter.trim().length > 1,
-  })
-
   const entities = useMemo(() => current?.entities ?? [], [current])
   const snapshot = current?.snapshot
 
-  // The table used to render entities.slice(0, 80) with no filtering and no
-  // indication, so on this snapshot 257 of 337 rows silently never appeared.
   const filtered = useMemo(() => {
-    const needle = inventoryFilter.trim().toLowerCase()
+    const needle = filter.trim().toLowerCase()
     if (!needle) return entities
     return entities.filter((e) =>
-      [e.name, e.qualified_name, e.kind, e.path]
-        .some((field) => (field ?? '').toLowerCase().includes(needle))
+      [e.name, e.qualified_name, e.kind, e.path].some((field) =>
+        (field ?? '').toLowerCase().includes(needle)
+      )
     )
-  }, [entities, inventoryFilter])
+  }, [entities, filter])
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const pageItems = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
@@ -86,14 +79,36 @@ export function SystemTab({ projectId }: { projectId: string }) {
       )}
 
       <TabSection
-        title="System map"
-        description="Immutable Maven/BOM graph for this software system, drawn from the published snapshot"
+        title="Architecture"
+        description="How the components of this system are connected, from the published snapshot"
         actions={
           <div className="flex items-center gap-3">
             <span className="hidden text-[12px] text-text-muted sm:inline">
-              {current?.status ?? 'never_scanned'} · {current?.entity_count ?? 0} entities ·{' '}
-              {current?.relationship_count ?? 0} relationships
+              {current?.entity_count ?? 0} entities · {current?.relationship_count ?? 0} relationships
             </span>
+            <div className="flex items-center rounded-md border border-border p-0.5">
+              {(
+                [
+                  { key: 'graph', label: 'Graph', icon: Share2 },
+                  { key: 'table', label: 'Table', icon: Table2 },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.key}
+                  className={cn(
+                    'flex items-center gap-1.5 rounded px-2 py-1 text-[12px] transition-colors',
+                    view === option.key
+                      ? 'bg-accent-light font-medium text-accent'
+                      : 'text-text-secondary hover:text-text-primary'
+                  )}
+                  onClick={() => setView(option.key)}
+                  aria-pressed={view === option.key}
+                >
+                  <option.icon size={12} />
+                  {option.label}
+                </button>
+              ))}
+            </div>
             <button
               className="btn btn-primary btn-sm"
               onClick={() => scanMutation.mutate()}
@@ -105,37 +120,22 @@ export function SystemTab({ projectId }: { projectId: string }) {
           </div>
         }
       >
-        <SystemMap projectId={projectId} />
-      </TabSection>
-
-      <TabSection
-        title="Findings"
-        description="What the scan found inconsistent — read from files, not judged"
-      >
-        <SystemFindings projectId={projectId} />
-      </TabSection>
-
-      <TabSection
-        title="Inventory"
-        description="Every entity in the published snapshot"
-        actions={
-          <span className="text-[12px] text-text-muted">
-            {filtered.length === entities.length
-              ? `${entities.length} entities`
-              : `${filtered.length} of ${entities.length} entities`}
-          </span>
-        }
-      >
-        {entities.length === 0 ? (
-          <EmptyState icon={Network} title="No system entities yet" description="Run a scan after attaching Maven repositories" />
+        {view === 'graph' ? (
+          <SystemMap projectId={projectId} />
+        ) : entities.length === 0 ? (
+          <EmptyState
+            icon={Network}
+            title="No system entities yet"
+            description="Run a scan after attaching repositories"
+          />
         ) : (
           <div className="space-y-2">
             <input
               className="input"
               placeholder="Filter by name, coordinate, kind or path…"
-              value={inventoryFilter}
+              value={filter}
               onChange={(event) => {
-                setInventoryFilter(event.target.value)
+                setFilter(event.target.value)
                 setPage(0)
               }}
             />
@@ -165,7 +165,8 @@ export function SystemTab({ projectId }: { projectId: string }) {
             {pageCount > 1 && (
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[12px] text-text-muted">
-                  Rows {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
+                  Rows {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of{' '}
+                  {filtered.length}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -191,50 +192,6 @@ export function SystemTab({ projectId }: { projectId: string }) {
           </div>
         )}
       </TabSection>
-
-      {searchQuery.data?.nodes && (
-        <TabSection title="Query results">
-          <ul className="space-y-1 text-[13px]">
-            {searchQuery.data.nodes.map((node: SystemEntity) => (
-              <li key={node.id}>{node.name} · {node.kind}</li>
-            ))}
-          </ul>
-        </TabSection>
-      )}
-
-      <TabSection title="Who uses this?" description="Deterministic consumers of a Maven GAV">
-        <div className="mb-3 flex flex-wrap gap-2">
-          <input className="input max-w-[180px]" placeholder="groupId" value={group} onChange={(e) => setGroup(e.target.value)} />
-          <input className="input max-w-[180px]" placeholder="artifactId" value={artifact} onChange={(e) => setArtifact(e.target.value)} />
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={transitive} onChange={(e) => setTransitive(e.target.checked)} />
-            Transitive
-          </label>
-        </div>
-        {!artifact ? (
-          <p className="text-[13px] text-text-muted">Enter a group and artifact to list consumers.</p>
-        ) : consumersQuery.isLoading ? (
-          <p className="text-[13px] text-text-muted">Resolving consumers…</p>
-        ) : consumersQuery.isError ? (
-          <p className="text-[13px] text-amber-700">
-            No published snapshot to query yet — run a scan first.
-          </p>
-        ) : (consumersQuery.data?.nodes?.length ?? 0) === 0 ? (
-          <p className="text-[13px] text-text-muted">
-            Nothing in the current snapshot depends on{' '}
-            <span className="font-mono">{group}:{artifact}</span>.
-          </p>
-        ) : (
-          <ul className="space-y-1 text-[13px]">
-            {consumersQuery.data.nodes.map((node: SystemEntity) => (
-              <li key={node.id} className="flex items-center gap-2">
-                <EvidenceBadge value="FACT" />
-                {node.name} <span className="text-text-muted">depth {node.depth}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </TabSection>
     </div>
   )
 }
@@ -250,7 +207,7 @@ function EntityRow({ entity, projectId }: { entity: SystemEntity; projectId: str
         {entity.repository_id && (
           <Link
             to={`/projects/${projectId}/repositories/${entity.repository_id}`}
-            className={cn('text-[12px] font-medium text-accent')}
+            className="text-[12px] font-medium text-accent"
           >
             Repo
           </Link>

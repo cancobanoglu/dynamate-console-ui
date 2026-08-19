@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Crosshair, Info, Layers, Radar, Search, X } from 'lucide-react'
-import { graphApi } from '../../lib/api'
+import { graphApi, systemApi } from '../../lib/api'
 import { cn } from '../../lib/utils'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { GraphCanvas } from './GraphCanvas'
@@ -12,7 +12,7 @@ import {
   edgeStyle,
   entityStyle,
 } from './ontology'
-import type { GraphEdge, GraphNode } from '../../types'
+import type { GraphEdge, GraphNode, SystemEntity } from '../../types'
 
 const ALL_ENTITY_KINDS = Object.keys(ENTITY_STYLES)
 const ALL_EDGE_KINDS = Object.keys(EDGE_STYLES)
@@ -41,6 +41,13 @@ export function SystemMap({ projectId }: SystemMapProps) {
     staleTime: 60_000,
   })
 
+  // The whole graph is drawn only when it is asked for. Four hundred nodes
+  // rendered before anyone has asked a question is not an answer — it is the
+  // reason people said they looked at this and understood nothing. Focus on
+  // something, or press "Draw everything" deliberately.
+  const [drawAll, setDrawAll] = useState(false)
+  const showing = Boolean(focus) || drawAll
+
   const graphQuery = useQuery({
     queryKey: ['graph', projectId, focus?.key ?? 'all', [...edgeKinds].sort().join(), includeExternal],
     queryFn: () =>
@@ -55,6 +62,7 @@ export function SystemMap({ projectId }: SystemMapProps) {
             edge_kinds: [...edgeKinds].join(','),
             include_external: includeExternal,
           }),
+    enabled: showing,
     staleTime: 30_000,
   })
 
@@ -72,6 +80,17 @@ export function SystemMap({ projectId }: SystemMapProps) {
       edges: graph.edges.filter((e) => ids.has(e.source) && ids.has(e.target)),
     }
   }, [graph, entityKinds, includeExternal])
+
+  // Asked of the backend, not of what is already drawn: before anything is
+  // drawn there are no nodes to match against. This is the endpoint the old
+  // "Query results" panel called — it becomes the way into the graph rather
+  // than a second list beside it.
+  const candidates = useQuery({
+    queryKey: ['system-query', projectId, search.trim()],
+    queryFn: () => systemApi.query(projectId, { query: search.trim(), max_depth: 1 }),
+    enabled: !showing && search.trim().length > 1,
+    staleTime: 30_000,
+  })
 
   const searchHits = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -112,15 +131,22 @@ export function SystemMap({ projectId }: SystemMapProps) {
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             className="input pl-9"
-            placeholder="Highlight by name or coordinate…"
+            placeholder={showing ? "Highlight by name or coordinate…" : "Search for a component to draw…"}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        {focus && (
-          <button className="btn btn-secondary btn-sm" onClick={() => setFocus(null)}>
+        {showing && (
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setFocus(null)
+              setDrawAll(false)
+              setSelected(null)
+            }}
+          >
             <X size={12} />
-            Exit focus: {focus.name}
+            {focus ? `Exit focus: ${focus.name}` : 'Clear'}
           </button>
         )}
         <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-text-secondary">
@@ -220,6 +246,35 @@ export function SystemMap({ projectId }: SystemMapProps) {
         })}
       </div>
 
+      {!showing && search.trim().length > 1 && (
+        <div className="rounded-lg border border-border bg-surface p-2">
+          {candidates.isLoading ? (
+            <p className="px-2 py-1.5 text-[12.5px] text-text-muted">Looking…</p>
+          ) : (candidates.data?.nodes?.length ?? 0) === 0 ? (
+            <p className="px-2 py-1.5 text-[12.5px] text-text-muted">
+              Nothing in the snapshot matches “{search.trim()}”.
+            </p>
+          ) : (
+            <ul className="max-h-[220px] overflow-y-auto">
+              {candidates.data.nodes.slice(0, 20).map((node: SystemEntity) => (
+                <li key={node.id}>
+                  <button
+                    className="flex w-full items-baseline gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-muted"
+                    onClick={() => setFocus({ key: node.stable_key, name: node.name })}
+                  >
+                    <span className="text-[13px] font-medium text-text-primary">{node.name}</span>
+                    <span className="font-mono text-[11px] text-text-muted">{node.kind}</span>
+                    <span className="truncate font-mono text-[11px] text-text-muted">
+                      {node.qualified_name}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       <div className="relative flex gap-3">
         {/* Canvas */}
         <div className="relative h-[min(72vh,780px)] min-h-[520px] flex-1 overflow-hidden rounded-lg border border-border bg-canvas">
@@ -231,6 +286,25 @@ export function SystemMap({ projectId }: SystemMapProps) {
           ) : graphQuery.isError ? (
             <div className="flex h-full items-center justify-center px-6 text-center text-[13px] text-text-muted">
               No published snapshot yet — run a scan, and the map draws itself from it.
+            </div>
+          ) : !showing ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+              <Search size={20} className="text-text-muted" />
+              <div>
+                <p className="text-[14px] font-medium text-text-primary">
+                  What do you want to see?
+                </p>
+                <p className="mx-auto mt-1 max-w-[46ch] text-[12.5px] text-text-muted">
+                  Search above and pick a component — the graph draws its neighbourhood.
+                  {stats?.entities_by_kind && (
+                    <> There are {Object.values(stats.entities_by_kind).reduce((a, b) => a + b, 0)} to
+                    choose from.</>
+                  )}
+                </p>
+              </div>
+              <button className="btn btn-secondary btn-sm" onClick={() => setDrawAll(true)}>
+                Draw everything anyway
+              </button>
             </div>
           ) : (
             <GraphCanvas

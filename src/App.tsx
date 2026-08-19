@@ -16,7 +16,8 @@ import {
   ProjectOverviewSection,
   ProjectImpactSection,
   ProjectServicesSection,
-  ProjectSystemSection,
+  ProjectArchitectureSection,
+  ProjectFindingsSection,
   ProjectRepositoriesSection,
   ProjectPullRequestsSection,
   ProjectChangeSetsSection,
@@ -57,14 +58,15 @@ export default function App() {
             <Route path="/projects/:projectId" element={<ProjectWorkspace />}>
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<ProjectOverviewSection />} />
-              <Route path="system" element={<ProjectSystemSection />} />
+              <Route path="architecture" element={<ProjectArchitectureSection />} />
+              <Route path="findings" element={<ProjectFindingsSection />} />
               <Route path="services" element={<ProjectServicesSection />} />
               <Route path="impact" element={<ProjectImpactSection />} />
               <Route path="repositories" element={<ProjectRepositoriesSection />} />
               <Route path="repositories/:repositoryId" element={<RepositoryDetail />} />
               <Route path="pull-requests" element={<ProjectPullRequestsSection />} />
               <Route path="change-sets" element={<ProjectChangeSetsSection />} />
-              <Route path="releases" element={<ProjectReleasesSection />} />
+              <Route path="environments" element={<ProjectReleasesSection />} />
               <Route path="ask" element={<ProjectAskRedirect />} />
               <Route path="agents" element={<ProjectAgentsSection />} />
               <Route path="tasks" element={<ProjectTasksSection />} />
