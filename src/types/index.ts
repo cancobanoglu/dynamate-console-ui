@@ -878,11 +878,26 @@ export interface CatalogueEntry {
   calls: string[]
   feign_bindings: Record<string, Record<string, string>>
   helm_chart: string | null
+  /** What is running, keyed by release name (environment, or environment · tenant). */
+  deployed: Record<string, DeployedVersion>
   warnings: string[]
   repository_id: string | null
   repository_slug: string | null
   evidence: { path: string; line: number | null; commit_sha: string | null; class: string } | null
   conflicts: { name: boolean; port: boolean }
+  class: string
+}
+
+export interface DeployedVersion {
+  environment: string | null
+  image: string | null
+  commit_sha: string | null
+  short_sha: string | null
+  build_id: number | null
+  deployed_at: string | null
+  /** Whether the deployed commit is one the current snapshot scanned. */
+  in_current_snapshot: boolean | null
+  notes: string[]
   class: string
 }
 

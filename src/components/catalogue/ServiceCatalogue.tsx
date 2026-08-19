@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Boxes, FileCode2, Radio, TriangleAlert, X } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, Boxes, FileCode2, Radio, RefreshCw, Rocket, TriangleAlert, X } from 'lucide-react'
 import { systemApi } from '../../lib/api'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { cn } from '../../lib/utils'
-import type { CatalogueEntry } from '../../types'
+import { toast } from 'sonner'
+import type { CatalogueEntry, DeployedVersion } from '../../types'
 
 const PAGE_SIZE = 20
 
@@ -21,10 +22,23 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
   const [conflictsOnly, setConflictsOnly] = useState(false)
   const [selected, setSelected] = useState<CatalogueEntry | null>(null)
 
+  const queryClient = useQueryClient()
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['catalogue', projectId],
     queryFn: () => systemApi.catalogue(projectId),
     retry: false,
+  })
+
+  const syncMutation = useMutation({
+    mutationFn: () => systemApi.syncDeployments(projectId),
+    onSuccess: (result: { deployments?: number; resolved_to_commit?: number }) => {
+      queryClient.invalidateQueries({ queryKey: ['catalogue', projectId] })
+      toast.success(
+        `Read ${result.deployments ?? 0} deployments, ${result.resolved_to_commit ?? 0} traced to a commit`
+      )
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? 'Could not read deployment history'),
   })
 
   const items = useMemo(() => data?.items ?? [], [data])
@@ -44,6 +58,22 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
 
   const conflictCount = items.filter((e) => e.conflicts.name || e.conflicts.port).length
   const missingPort = items.filter((e) => !e.port).length
+  // Deduplicated: two catalogue rows can declare the same application name — a
+  // conflict flagged elsewhere — and both then match the same deployment. Left
+  // as a flatMap, the summary reports more deployments than exist.
+  const deployedEntries = useMemo(() => {
+    const unique = new Map<string, DeployedVersion>()
+    for (const entry of items) {
+      for (const [release, version] of Object.entries(entry.deployed ?? {})) {
+        unique.set(`${release}|${version.image ?? version.commit_sha ?? version.deployed_at}`, version)
+      }
+    }
+    return [...unique.values()]
+  }, [items])
+  // A deployment whose commit the snapshot did not scan means the map describes
+  // different code from what is running — the single most useful thing this
+  // join produces, so it is counted rather than left to be noticed.
+  const drifted = deployedEntries.filter((d) => d.in_current_snapshot === false).length
 
   if (isLoading) {
     return <p className="py-10 text-center text-[13px] text-text-muted">Reading the catalogue…</p>
@@ -82,6 +112,14 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
             setPage(0)
           }}
         />
+        <button
+          className="btn btn-secondary btn-sm"
+          onClick={() => syncMutation.mutate()}
+          disabled={syncMutation.isPending}
+        >
+          <RefreshCw size={13} className={cn(syncMutation.isPending && 'animate-spin')} />
+          {syncMutation.isPending ? 'Reading…' : 'Sync deployments'}
+        </button>
         <label
           className={cn(
             'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-[12px]',
@@ -117,6 +155,17 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
             {conflictCount} claim a name or port another service also claims
           </span>
         )}
+        {deployedEntries.length > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <Rocket size={12} />
+            <span className="font-mono text-text-primary">{deployedEntries.length}</span> deployments known
+            {drifted > 0 && (
+              <span className="text-amber-700">
+                · {drifted} running code this snapshot did not scan
+              </span>
+            )}
+          </span>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
@@ -129,6 +178,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
               <th className="text-right">Port</th>
               <th className="text-right">Endpoints</th>
               <th className="text-right">Calls</th>
+              <th>Deployed</th>
             </tr>
           </thead>
           <tbody>
@@ -168,6 +218,9 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
                 </td>
                 <td className="text-right font-mono tabular-nums text-text-secondary">
                   {entry.calls.length || '—'}
+                </td>
+                <td className="whitespace-nowrap">
+                  <DeployedCell deployed={entry.deployed} />
                 </td>
               </tr>
             ))}
@@ -219,6 +272,41 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
           )}
         </aside>
       </div>
+    </div>
+  )
+}
+
+/**
+ * What is running, per environment. A deployment whose commit the snapshot did
+ * not scan is marked: the map and the environment are then describing different
+ * code, which is worth seeing at a glance rather than inferring from two shas.
+ */
+function DeployedCell({ deployed }: { deployed: Record<string, DeployedVersion> }) {
+  const entries = Object.entries(deployed ?? {})
+  if (entries.length === 0) return <span className="text-[12px] text-text-muted">—</span>
+  return (
+    <div className="flex flex-wrap gap-1">
+      {entries.map(([name, version]) => (
+        <span
+          key={name}
+          title={
+            version.image
+              ? `${name}: ${version.image}${version.commit_sha ? ` (commit ${version.short_sha})` : ''}`
+              : `${name}: version unknown`
+          }
+          className={cn(
+            'rounded border px-1.5 py-0.5 font-mono text-[11px]',
+            version.in_current_snapshot
+              ? 'border-accent/30 bg-accent-light text-accent'
+              : version.in_current_snapshot === false
+                ? 'border-amber-300 bg-amber-50 text-amber-800'
+                : 'border-border bg-bg text-text-muted'
+          )}
+        >
+          {name}
+          {version.short_sha ? ` ${version.short_sha.slice(0, 7)}` : ' ?'}
+        </span>
+      ))}
     </div>
   )
 }
@@ -300,6 +388,50 @@ function ServiceDetail({
               @ {entry.evidence.commit_sha.slice(0, 10)}
             </p>
           )}
+        </div>
+      )}
+
+      {Object.keys(entry.deployed ?? {}).length > 0 && (
+        <div className="mb-3">
+          <p className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-text-muted">
+            <Rocket size={11} />
+            Deployed
+          </p>
+          <div className="space-y-1.5">
+            {Object.entries(entry.deployed).map(([name, version]) => (
+              <div key={name} className="rounded border border-border bg-bg px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-text-primary">{name}</span>
+                  {version.deployed_at && (
+                    <span className="font-mono text-[10.5px] text-text-muted">
+                      {new Date(version.deployed_at).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
+                <p className="truncate font-mono text-[11px] text-text-secondary" title={version.image ?? ''}>
+                  {version.image ?? 'version unknown'}
+                </p>
+                {version.commit_sha && (
+                  <p
+                    className={cn(
+                      'font-mono text-[10.5px]',
+                      version.in_current_snapshot ? 'text-accent' : 'text-amber-700'
+                    )}
+                  >
+                    commit {version.short_sha}
+                    {version.in_current_snapshot
+                      ? ' — scanned by this snapshot'
+                      : ' — not in this snapshot'}
+                  </p>
+                )}
+                {version.notes?.map((note) => (
+                  <p key={note} className="text-[10.5px] text-amber-700">
+                    {note}
+                  </p>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
