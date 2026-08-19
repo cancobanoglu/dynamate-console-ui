@@ -63,6 +63,28 @@ export interface RepositoryBrief {
 export interface TaskContext {
   related_files?: string[]
   acceptance_criteria?: string[]
+  /** Set on review tasks: the evidence the agent was given, and what it reviewed. */
+  pull_request?: {
+    number?: number
+    title?: string
+    source_branch?: string
+    target_branch?: string
+    author?: string
+    head_sha?: string
+    web_url?: string
+  }
+  impact?: {
+    primary?: Array<Record<string, unknown>>
+    direct_consumers?: Array<Record<string, unknown>>
+    transitive_consumers?: Array<Record<string, unknown>>
+  }
+  policy?: {
+    risk?: string
+    ai_may_approve?: boolean
+    blockers?: Array<{ code?: string; message?: string }>
+    signals?: string[]
+  }
+  changed_files?: string[]
 }
 
 export type TaskResult = ReviewResult | Record<string, unknown>

@@ -28,10 +28,9 @@ import { RelativeTime } from '../../components/ui/RelativeTime'
 import { LogStream } from '../../components/ui/LogStream'
 import { absoluteTime } from '../../lib/utils'
 import { cn } from '../../lib/utils'
-import type { Task, ReviewInlineComment } from '../../types'
-import { isReviewResult } from '../../types'
+import type { Task } from '../../types'
+import { ReviewResultPanel } from '../../components/reviews/ReviewResultPanel'
 import type { TaskExternalRefSlack, Checkpoint } from '../../types'
-import { PrImpactPanel } from '../../components/reviews/PrImpactPanel'
 
 export function TaskDetail() {
   const { id } = useParams<{ id: string }>()
@@ -381,9 +380,12 @@ function MetadataColumn({ task }: { task: Task }) {
       {task.description && (
         <div>
           <p className="form-label mb-1">Description</p>
-          <p className="text-[13px] text-text-secondary leading-relaxed">
-            {task.description}
-          </p>
+          {/* Rendered as Markdown because it is written as Markdown. A review
+              task's description carries the whole evidence brief handed to the
+              agent, so as plain text it arrived as a wall with literal ### in it. */}
+          <div className="task-result-md text-[13px]">
+            <ReactMarkdown>{task.description}</ReactMarkdown>
+          </div>
         </div>
       )}
 
@@ -443,64 +445,7 @@ function MetadataColumn({ task }: { task: Task }) {
 // Severity badge for review inline comments
 // ---------------------------------------------------------------------------
 
-const SEVERITY_STYLES: Record<string, string> = {
-  blocking: 'bg-red-100 text-red-700 border-red-200',
-  high: 'bg-amber-100 text-amber-700 border-amber-200',
-  low: 'bg-slate-100 text-slate-600 border-slate-200',
-  positive: 'bg-green-100 text-green-700 border-green-200',
-}
 
-function SeverityBadge({ severity }: { severity: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase border',
-        SEVERITY_STYLES[severity] ?? SEVERITY_STYLES.high
-      )}
-    >
-      {severity}
-    </span>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Inline comment list for review tasks
-// ---------------------------------------------------------------------------
-
-function InlineCommentList({ comments }: { comments: ReviewInlineComment[] }) {
-  if (comments.length === 0) return null
-  return (
-    <div className="space-y-2 mt-3">
-      <p className="text-[12px] font-semibold text-text-secondary uppercase tracking-wide">
-        Inline Comments ({comments.length})
-      </p>
-      <div className="space-y-2">
-        {comments.map((c, i) => (
-          <div
-            key={i}
-            className={cn(
-              'rounded-[6px] border px-3 py-2 text-[12px]',
-              c.posted ? 'border-border bg-surface' : 'border-red-200 bg-red-50'
-            )}
-          >
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <SeverityBadge severity={c.severity} />
-              <span className="font-mono text-text-secondary">
-                {c.path}:{c.line}
-              </span>
-              {!c.posted && (
-                <span className="text-[11px] text-red-600 font-medium">
-                  ⚠ Failed to post{c.error ? `: ${c.error}` : ''}
-                </span>
-              )}
-            </div>
-            <p className="text-text-secondary leading-relaxed line-clamp-3">{c.body}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 // ---------------------------------------------------------------------------
 // Output / Result panel (state-driven)
@@ -517,47 +462,23 @@ function OutputPanel({ task, className }: { task: Task; className?: string }) {
   if (isDone && task.result) {
     const result = task.result
 
-    if (task.kind === 'review' && isReviewResult(result)) {
+    if (task.kind === 'review') {
       // ── Review result ──────────────────────────────────────────────────
+      // Not gated on a merge-request url or inline comments any more. Where the
+      // agent has no tool to post with — Azure DevOps — a review has neither,
+      // and every one of them used to fall through to the generic branch and
+      // arrive as one wall of prose.
       header = (
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
           <FileCheck2 size={14} className="text-accent" />
           <span className="text-[13px] font-medium text-text-primary">Review</span>
-          <a
-            href={result.mr_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:text-accent-dark"
-          >
-            <ExternalLink size={11} />
-            Merge Request
-          </a>
-          <span className="text-[11px] text-green-600 font-medium">
-            {result.inline_posted} posted
-          </span>
-          {result.inline_failed > 0 && (
-            <span className="text-[11px] text-red-600 font-medium">
-              {result.inline_failed} failed
-            </span>
-          )}
         </div>
       )
       body = (
-        <>
-          <div className="task-result-md">
-            <ReactMarkdown>{result.summary}</ReactMarkdown>
-          </div>
-          <InlineCommentList comments={result.inline_comments} />
-          {'impact' in result && (
-            <div className="mt-4">
-              <PrImpactPanel
-                impact={(result as Record<string, unknown>).impact as Record<string, unknown>}
-                policy={(result as Record<string, unknown>).policy as Record<string, unknown>}
-                aiAssessment={(result as Record<string, unknown>).ai_assessment as Record<string, unknown> | undefined}
-              />
-            </div>
-          )}
-        </>
+        <ReviewResultPanel
+          result={result as Record<string, never>}
+          context={task.context ?? null}
+        />
       )
     } else if (task.kind === 'investigation') {
       // ── Investigation result ───────────────────────────────────────────
@@ -747,7 +668,7 @@ function RichOriginCard({ task }: { task: Task }) {
 
   const decision = slack.intake_decision
 
-  function DecisionBadge() {
+  function renderDecisionBadge() {
     if (!decision) return null
     switch (decision.method) {
       case 'automation_rule':
@@ -819,7 +740,7 @@ function RichOriginCard({ task }: { task: Task }) {
       {decision && (
         <div className="space-y-1">
           <p className="text-[11px] text-text-muted uppercase tracking-wide font-semibold">Intake Decision</p>
-          <DecisionBadge />
+          {renderDecisionBadge()}
           {decision.reasoning && (
             <p className="text-[11px] text-text-muted italic mt-0.5">{decision.reasoning}</p>
           )}
