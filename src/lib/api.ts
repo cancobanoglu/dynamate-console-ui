@@ -32,6 +32,7 @@ import type {
   CurrentSystem,
   SystemScan,
   ImpactReport,
+  LivePullRequests,
   ServiceCatalogue,
   SystemEntity,
   SystemGraph,
@@ -348,6 +349,14 @@ export const slackChannelsApi = {
       .delete<void>(
         `/v1/projects/${projectId}/slack-channels/${channelDbId}`
       )
+      .then((r) => r.data),
+}
+
+export const livePullRequestsApi = {
+  /** Read straight from the provider — open pull requests change under you. */
+  list: (projectId: string) =>
+    api
+      .get<LivePullRequests>(`/v1/projects/${projectId}/pull-requests/live`)
       .then((r) => r.data),
 }
 

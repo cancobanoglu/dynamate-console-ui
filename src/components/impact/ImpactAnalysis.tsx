@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { AlertTriangle, Boxes, Copy, GitBranch, Layers, Rocket, Search, Target } from 'lucide-react'
 import { systemApi } from '../../lib/api'
@@ -17,7 +17,9 @@ import type { ImpactEnvironment, ImpactModule, ImpactReport, ImpactRepository } 
  * module reaching a deployable is inferred from them sharing a repository.
  */
 export function ImpactAnalysis({ projectId }: { projectId: string }) {
-  const [seed, setSeed] = useState('')
+  const [searchParams] = useSearchParams()
+  const fromUrl = searchParams.get('seeds') ?? ''
+  const [seed, setSeed] = useState(fromUrl)
   const [depth, setDepth] = useState(3)
   const [report, setReport] = useState<ImpactReport | null>(null)
 
@@ -29,6 +31,20 @@ export function ImpactAnalysis({ projectId }: { projectId: string }) {
       toast.error(error?.response?.data?.detail ?? 'Could not work out the impact')
     },
   })
+
+  // Arriving with ?seeds= — from a multi-repository change in flight, say —
+  // should show the answer, not a filled-in box waiting to be submitted. The box
+  // itself is already seeded by useState above; this only fires the request, and
+  // guards against a re-render firing it twice. The section keys this component
+  // on the parameter, so a different link remounts rather than needing the state
+  // pushed back in from here.
+  const autoRan = useRef(false)
+  useEffect(() => {
+    const seeds = fromUrl.split(',').map((s) => s.trim()).filter(Boolean)
+    if (!seeds.length || autoRan.current) return
+    autoRan.current = true
+    analyse.mutate(seeds)
+  }, [fromUrl, analyse])
 
   function run(event: React.FormEvent) {
     event.preventDefault()

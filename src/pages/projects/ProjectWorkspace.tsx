@@ -528,12 +528,15 @@ export function ProjectServicesSection() {
 
 export function ProjectImpactSection() {
   const { project } = useProjectWorkspace()
+  const [searchParams] = useSearchParams()
   return (
     <TabSection
       title="Impact"
       description="Trace a change out to the repositories, modules and environments it reaches"
     >
-      <ImpactAnalysis projectId={project.id} />
+      {/* Keyed on the seeds so following a second link remounts with them, rather
+          than leaving the previous answer on screen. */}
+      <ImpactAnalysis key={searchParams.get('seeds') ?? ''} projectId={project.id} />
     </TabSection>
   )
 }

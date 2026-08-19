@@ -8,6 +8,7 @@ import { TabSection } from '../../../components/ui/TabSection'
 import { PrImpactPanel } from '../../../components/reviews/PrImpactPanel'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
 import { SectionPrerequisites } from '../../../components/evidence/SectionPrerequisites'
+import { LivePullRequests } from '../../../components/pull-requests/LivePullRequests'
 
 export function PullRequestsTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
@@ -38,6 +39,13 @@ export function PullRequestsTab({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
+      <TabSection
+        title="Open now"
+        description="Read straight from the provider — what is in flight, grouped into the changes the pull requests belong to"
+      >
+        <LivePullRequests projectId={projectId} />
+      </TabSection>
+
       <SectionPrerequisites projectId={projectId} />
 
       <TabSection title="Analyze pull request" description="Deterministic impact first, then evidence-backed review">

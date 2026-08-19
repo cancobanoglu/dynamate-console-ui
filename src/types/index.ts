@@ -977,3 +977,41 @@ export interface ImpactReport {
   checkout: ImpactRepository[]
   coverage_note: string
 }
+
+/** An open pull request, as it stands on the provider right now. */
+export interface LivePullRequest {
+  number: number
+  title: string
+  repository_name: string
+  repository_id: string | null
+  repository_slug: string | null
+  source_branch: string
+  target_branch: string
+  author: string
+  created_at: string
+  is_draft: boolean
+  merge_status: string
+  head_sha: string
+  web_url: string
+  reviewers: string[]
+  class: string
+}
+
+/** Pull requests collapsed into the change they belong to. */
+export interface PullRequestGroup {
+  work_item: string | null
+  pull_requests: LivePullRequest[]
+  repositories: string[]
+  target_branches: string[]
+  authors: string[]
+  class: string
+  why: string
+}
+
+export interface LivePullRequests {
+  class: string
+  total: number
+  untracked_repositories: string[]
+  groups: PullRequestGroup[]
+  pull_requests: LivePullRequest[]
+}
