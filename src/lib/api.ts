@@ -35,6 +35,7 @@ import type {
   LivePullRequest,
   LivePullRequests,
   ServiceCatalogue,
+  SystemFindings,
   SystemEntity,
   SystemGraph,
   SystemGraphStats,
@@ -385,6 +386,9 @@ export const systemApi = {
   /** Deployable processes, read from the code that declares them. */
   catalogue: (projectId: string) =>
     api.get<ServiceCatalogue>(`/v1/projects/${projectId}/system/catalogue`).then((r) => r.data),
+  /** What the scan found wrong — derived from the snapshot, not from its stats. */
+  findings: (projectId: string) =>
+    api.get<SystemFindings>(`/v1/projects/${projectId}/system/findings`).then((r) => r.data),
   /** Re-read deployment history from the git provider's pipelines. */
   syncDeployments: (projectId: string) =>
     api.post(`/v1/projects/${projectId}/system/deployments/sync`).then((r) => r.data),

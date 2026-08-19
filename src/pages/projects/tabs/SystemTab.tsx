@@ -8,6 +8,7 @@ import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
 import { SystemMap } from '../../../components/system-map/SystemMap'
+import { SystemFindings } from '../../../components/findings/SystemFindings'
 import { StaleScanBanner } from '../../../components/evidence/StaleScanBanner'
 import { ScanProgressPanel } from '../../../components/system-map/ScanProgressPanel'
 import { cn } from '../../../lib/utils'
@@ -105,6 +106,13 @@ export function SystemTab({ projectId }: { projectId: string }) {
         }
       >
         <SystemMap projectId={projectId} />
+      </TabSection>
+
+      <TabSection
+        title="Findings"
+        description="What the scan found inconsistent — read from files, not judged"
+      >
+        <SystemFindings projectId={projectId} />
       </TabSection>
 
       <TabSection

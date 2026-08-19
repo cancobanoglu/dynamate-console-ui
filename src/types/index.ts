@@ -1065,3 +1065,24 @@ export interface ActiveScan {
   progress: ScanProgress
   class: string
 }
+
+/** One thing the scan found wrong with the system. */
+export interface SystemFinding {
+  kind: string
+  severity: 'high' | 'medium' | 'low'
+  title: string
+  detail: string
+  items: Array<Record<string, unknown>>
+  why_it_matters: string
+  count: number
+  class: string
+}
+
+export interface SystemFindings {
+  class: string
+  snapshot_id: string
+  scanned_at: string | null
+  findings: SystemFinding[]
+  total: number
+  repositories_failed: Array<{ slug?: string; repo_url?: string; error?: string }>
+}
