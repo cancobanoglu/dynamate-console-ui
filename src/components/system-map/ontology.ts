@@ -15,6 +15,8 @@ export type EntityKind =
   | 'bom'
   | 'maven_module'
   | 'artifact'
+  | 'application'
+  | 'external_system'
 
 export type EdgeKind =
   | 'DEPENDS_ON'
@@ -22,6 +24,8 @@ export type EdgeKind =
   | 'MANAGES_VERSION'
   | 'CONTAINS'
   | 'PRODUCES_ARTIFACT'
+  | 'CALLS_SERVICE'
+  | 'CALLS_EXTERNAL'
 
 export interface KindStyle {
   label: string
@@ -74,6 +78,12 @@ export const ENTITY_STYLES: Record<string, KindStyle> = {
     radius: 5,
     description: 'Dependency that lives outside this system — not scanned',
   },
+  external_system: {
+    label: 'Third party',
+    color: '#DB2777',
+    radius: 8,
+    description: 'A system this estate calls but does not build',
+  },
 }
 
 export interface EdgeStyle {
@@ -120,6 +130,25 @@ export const EDGE_STYLES: Record<string, EdgeStyle> = {
     dash: '4 2',
     width: 1.2,
     description: 'Module builds this artifact',
+  },
+  // Runtime edges are drawn heavier than build-time ones: a service calling
+  // another at runtime is a stronger statement about coupling than compiling
+  // against it, and the two answer different questions.
+  CALLS_SERVICE: {
+    label: 'calls',
+    // Same hue as the application node: the runtime layer reads as one family,
+    // distinct from the build-time edges around it.
+    color: '#0F766E',
+    dash: '',
+    width: 2,
+    description: 'Configured to call this service at runtime, resolved through its port',
+  },
+  CALLS_EXTERNAL: {
+    label: 'calls out',
+    color: '#DB2777',
+    dash: '5 2',
+    width: 1.6,
+    description: 'Calls a system outside this estate',
   },
 }
 
