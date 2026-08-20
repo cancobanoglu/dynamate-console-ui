@@ -149,6 +149,8 @@ export interface Agent {
   model: ClaudeModel | null
   max_turns: number | null
   timeout_seconds: number | null
+  /** How long this work takes a person, in minutes. Feeds the saved-time figure. */
+  manual_baseline_minutes: number | null
   is_active: boolean
   created_at: string
 }
@@ -162,6 +164,7 @@ export interface AgentCreateRequest {
   model?: ClaudeModel | null
   max_turns?: number | null
   timeout_seconds?: number | null
+  manual_baseline_minutes?: number | null
   is_active?: boolean
 }
 
@@ -173,6 +176,7 @@ export interface AgentUpdateRequest {
   model?: ClaudeModel | null
   max_turns?: number | null
   timeout_seconds?: number | null
+  manual_baseline_minutes?: number | null
   is_active?: boolean
 }
 
