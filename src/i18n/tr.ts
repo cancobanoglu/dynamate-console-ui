@@ -304,4 +304,10 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'settings.slack.none': 'Bağlı kanal yok',
   'common.newTask': 'Yeni Görev',
   'common.askDynamate': 'Ask Dynamate',
+  'environments.source.marked': '{repository} deposundan okundu — bu proje için deployment manifest deposu olarak işaretlenmiş.',
+  'environments.source.guessed': 'Hiçbir depo deployment manifest deposu olarak işaretlenmemiş, bu yüzden {repository} adına bakılarak seçildi. Depolar ekranından birini işaretleyin ki bu bir tahmin değil, bir karar olsun.',
+  'environments.source.open': 'Manifest’i aç',
+  'repositories.role.manifests': 'Deployment manifest’leri',
+  'repositories.role.manifests.hint': 'Bu depo her ortamda neyin koştuğunu bildiriyor. İşaretlemek, platformun ada bakarak tahmin etmesini durdurur.',
+  'repositories.roles': 'Rol',
 }

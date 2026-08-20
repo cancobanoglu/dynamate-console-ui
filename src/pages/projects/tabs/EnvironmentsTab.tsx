@@ -61,15 +61,47 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
       }
     >
       {isLoading ? (
-        <p className="py-8 text-center text-[13px] text-text-muted">Reading environments…</p>
+        <p className="py-8 text-center text-[13px] text-text-muted">{t('environments.syncing')}</p>
       ) : environments.length === 0 ? (
         <EmptyState
           icon={Rocket}
-          title="No environment state yet"
-          description="Sync reads the deployment manifests and records what each environment runs."
-          action={{ label: 'Sync now', onClick: () => sync.mutate() }}
+          title={t('environments.none.title')}
+          description={t('environments.none.description')}
+          action={{ label: t('environments.sync'), onClick: () => sync.mutate() }}
         />
       ) : (
+        <>
+        {/* Where this screen's contents came from. A source the platform picked
+            by name is a guess, and a guess belongs on screen rather than in a
+            regex nobody opens. */}
+        {data?.manifest_source && environments[0]?.source_repository && (
+          <p
+            className={cn(
+              'mb-3 rounded-lg border px-3 py-2 text-[12px]',
+              data.manifest_source.chosen_by === 'marked_repository'
+                ? 'border-border bg-surface-muted text-text-secondary'
+                : 'border-amber-200 bg-amber-50 text-amber-900'
+            )}
+          >
+            {t(
+              data.manifest_source.chosen_by === 'marked_repository'
+                ? 'environments.source.marked'
+                : 'environments.source.guessed',
+              { repository: environments[0].source_repository ?? '' }
+            )}{' '}
+            {environments[0].source_url && (
+              <a
+                href={environments[0].source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent underline decoration-dotted underline-offset-2"
+              >
+                {t('environments.source.open')} →
+              </a>
+            )}
+          </p>
+        )}
+
         <div className="space-y-2">
           {environments.map((environment) => (
             <EnvironmentCard
@@ -87,6 +119,7 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
             />
           ))}
         </div>
+        </>
       )}
     </TabSection>
   )

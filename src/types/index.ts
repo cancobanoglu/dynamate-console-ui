@@ -1216,6 +1216,8 @@ export interface EnvironmentState {
   label: string
   source_repository: string | null
   source_path: string | null
+  /** The manifest file itself, on the provider. */
+  source_url?: string | null
   synced_at: string | null
   service_count: number
   /** Running a commit on the scanned line that is not the scanned commit. */
@@ -1232,6 +1234,11 @@ export interface EnvironmentState {
 export interface EnvironmentsResponse {
   class: string
   environments: EnvironmentState[]
+  /** Which repository the manifests were read from, and whether anybody said so. */
+  manifest_source?: {
+    marked_repositories: string[]
+    chosen_by: 'marked_repository' | 'name_pattern'
+  }
 }
 
 

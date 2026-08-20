@@ -302,4 +302,10 @@ export const en = {
   'settings.slack.none': 'No channels connected',
   'common.newTask': 'New Task',
   'common.askDynamate': 'Ask Dynamate',
+  'environments.source.marked': "Read from {repository}, which is marked as this project's deployment manifests.",
+  'environments.source.guessed': 'No repository is marked as holding the deployment manifests, so {repository} was matched by name. Mark one on the Repositories screen to make this a decision rather than a guess.',
+  'environments.source.open': 'Open the manifest',
+  'repositories.role.manifests': 'Deployment manifests',
+  'repositories.role.manifests.hint': 'This repository declares what each environment runs. Marking it stops the platform guessing by name.',
+  'repositories.roles': 'Role',
 } as const
