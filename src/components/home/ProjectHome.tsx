@@ -182,7 +182,6 @@ export function ProjectHome({ projectId }: { projectId: string }) {
             </p>
           )}
           <Activity daily={data.automation.daily} />
-          <Savings automation={data.automation} />
         </Block>
 
         <Block icon={AlertTriangle} title="Attention" question="What is wrong?">
@@ -332,35 +331,6 @@ function Activity({ daily }: { daily: ProjectHomeData['automation']['daily'] }) 
         </div>
       ))}
     </div>
-  )
-}
-
-/**
- * Time and money saved — an assumption, and shown as one.
- *
- * With nothing configured it is the completed-run count times a hard-coded two
- * hours times a default fifty dollars an hour. It sat unlabelled next to counts
- * the platform had actually measured, which is the one thing this product is
- * supposed not to do.
- */
-function Savings({ automation }: { automation: ProjectHomeData['automation'] }) {
-  const basis = automation.savings_basis
-  if (!basis || automation.time_saved_hours == null) return null
-  return (
-    <p className="mt-2 text-[11.5px] text-text-muted">
-      <EvidenceBadge value={basis.class} className="mr-1.5" />
-      {automation.time_saved_hours.toFixed(1)}h
-      {automation.cost_saved_usd != null && ` · $${automation.cost_saved_usd.toFixed(0)}`} saved
-      {basis.assumed ? (
-        <>
-          {' '}— assuming each run replaces 2 hours of work at $
-          {basis.hourly_rate_usd}/h. Nothing here is measured; set a baseline per agent to
-          make it mean something.
-        </>
-      ) : (
-        <> at ${basis.hourly_rate_usd}/h, from the configured per-agent baselines.</>
-      )}
-    </p>
   )
 }
 

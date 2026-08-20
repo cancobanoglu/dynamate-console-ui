@@ -424,10 +424,9 @@ export function AgentsPage() {
             </div>
           </div>
 
-          {/* The one number that turns "hours saved" from an assumption into a
-              policy figure. Left empty it falls back to a hard-coded two hours,
-              and the console reports the saving as an assumption for that
-              reason. */}
+          {/* Recorded per agent, not shown anywhere yet: the saved-time figure it
+              feeds is switched off. Kept settable because the column existed for
+              months with no way to write it. */}
           <div className="form-group">
             <label className="form-label">Manual baseline (minutes)</label>
             <input
@@ -439,9 +438,8 @@ export function AgentsPage() {
               onChange={(e) => setBaselineMinutes(e.target.value)}
             />
             <p className="text-[11px] text-text-muted">
-              How long this agent's work takes a person to do by hand. Time and cost saved are
-              counted from it. Empty = a hard-coded 2 hours, and the saving is then reported as
-              an assumption rather than a measure.
+              How long this agent's work takes a person to do by hand. Recorded for reporting;
+              nothing in the console shows a figure derived from it right now.
             </p>
           </div>
 

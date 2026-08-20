@@ -41,7 +41,7 @@ import {
   Radar,
   Download,
 } from 'lucide-react'
-import { projectsApi, agentsApi, connectionsApi, repositoriesApi, tasksApi, slackChannelsApi, systemApi, workspaceApi } from '../../lib/api'
+import { projectsApi, agentsApi, connectionsApi, repositoriesApi, tasksApi, slackChannelsApi, systemApi } from '../../lib/api'
 import { ImportRepositoriesModal } from '../../components/repositories/ImportRepositoriesModal'
 import { ProjectHome } from '../../components/home/ProjectHome'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
@@ -635,97 +635,6 @@ export function ProjectReleasesListSection() {
   return <ReleasesTab projectId={project.id} />
 }
 
-/**
- * What "hours saved" is counted from.
- *
- * Both fields are workspace-wide and both have existed as columns, read on every
- * metrics request, with no way to write them — so every saving the console has
- * ever shown rested on a hard-coded two hours at a default fifty dollars, and
- * the page telling people to change that pointed at nothing.
- */
-function SavingsSettings() {
-  const queryClient = useQueryClient()
-  const { data } = useQuery({
-    queryKey: ['workspace-settings'],
-    queryFn: () => workspaceApi.getSettings(),
-  })
-  const [baseline, setBaseline] = useState<string | null>(null)
-  const [rate, setRate] = useState<string | null>(null)
-
-  const save = useMutation({
-    mutationFn: () =>
-      workspaceApi.updateSettings({
-        default_manual_baseline_minutes: baseline === '' ? null : Number(baseline),
-        developer_hourly_rate_usd: rate === '' ? null : Number(rate),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workspace-settings'] })
-      queryClient.invalidateQueries({ queryKey: ['home'] })
-      toast.success('Saved')
-      setBaseline(null)
-      setRate(null)
-    },
-    onError: () => toast.error('Could not save'),
-  })
-
-  // Null local state means "not edited yet", so the server value shows through
-  // and an intentional blank is still distinguishable from an untouched field.
-  const baselineValue =
-    baseline ?? (data?.default_manual_baseline_minutes != null
-      ? String(data.default_manual_baseline_minutes)
-      : '')
-  const rateValue =
-    rate ?? (data?.developer_hourly_rate_usd != null ? String(data.developer_hourly_rate_usd) : '')
-
-  return (
-    <TabSection
-      title="Savings assumptions"
-      description="What time and cost saved are counted from. Workspace-wide, and shared by every project."
-    >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="form-group">
-          <label className="form-label">Default manual baseline (minutes)</label>
-          <input
-            type="number"
-            min={1}
-            className="input"
-            placeholder="Falls back to 2 hours"
-            value={baselineValue}
-            onChange={(e) => setBaseline(e.target.value)}
-          />
-          <p className="text-[11px] text-text-muted">
-            Used for any agent with no baseline of its own. Leave it empty and the saving stays a
-            hard-coded guess, reported as an assumption rather than a figure.
-          </p>
-        </div>
-        <div className="form-group">
-          <label className="form-label">Developer hourly rate (USD)</label>
-          <input
-            type="number"
-            min={0}
-            className="input"
-            placeholder="Falls back to 50"
-            value={rateValue}
-            onChange={(e) => setRate(e.target.value)}
-          />
-          <p className="text-[11px] text-text-muted">
-            Multiplies the hours saved. Empty means the platform picks 50 and says so.
-          </p>
-        </div>
-      </div>
-      <div className="mt-3 flex justify-end">
-        <button
-          className="btn btn-primary btn-sm"
-          onClick={() => save.mutate()}
-          disabled={save.isPending || (baseline === null && rate === null)}
-        >
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </TabSection>
-  )
-}
-
 export function ProjectSettingsSection() {
   const { project } = useProjectWorkspace()
   const queryClient = useQueryClient()
@@ -760,7 +669,6 @@ export function ProjectSettingsSection() {
 
   return (
     <div className="space-y-4">
-      <SavingsSettings />
       <TabSection
         title="General"
         description="Name, description, and the conventions injected into every task"
