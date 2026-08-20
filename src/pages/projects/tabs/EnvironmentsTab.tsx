@@ -7,6 +7,7 @@ import { useProvideAskAnchor } from '../../../components/copilot/askAnchorContex
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
+import { useT } from '../../../i18n/context'
 import { cn } from '../../../lib/utils'
 import type { EnvironmentService, EnvironmentState } from '../../../types'
 
@@ -20,6 +21,7 @@ import type { EnvironmentService, EnvironmentState } from '../../../types'
  * did we ship" were the same record and neither could be asked properly.
  */
 export function EnvironmentsTab({ projectId }: { projectId: string }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState<Set<string>>(new Set())
 
@@ -49,12 +51,12 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
 
   return (
     <TabSection
-      title="Environments"
-      description="What each environment is running, read from the deployment manifests"
+      title={t('environments.title')}
+      description={t('environments.subtitle')}
       actions={
         <button className="btn btn-secondary btn-sm" onClick={() => sync.mutate()} disabled={sync.isPending}>
           <RefreshCw size={13} className={cn(sync.isPending && 'animate-spin')} />
-          {sync.isPending ? 'Reading…' : 'Sync'}
+          {sync.isPending ? t('environments.syncing') : t('environments.sync')}
         </button>
       }
     >
@@ -99,21 +101,14 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
  * problem with the environment.
  */
 const RELATION = {
-  scanned: { className: 'text-accent', title: 'This snapshot scanned that commit' },
-  other_commit: {
-    className: 'text-amber-700',
-    title:
-      'A commit on the branch this snapshot reads, but not the one it read — the analysis describes different code',
-  },
-  other_branch: {
-    className: 'text-text-muted',
-    title: 'Built from a branch this snapshot does not read, so nothing is known about this code',
-  },
+  scanned: { className: 'text-accent', titleKey: 'environments.relation.scanned' },
+  other_commit: { className: 'text-amber-700', titleKey: 'environments.relation.otherCommit' },
+  other_branch: { className: 'text-text-muted', titleKey: 'environments.relation.otherBranch' },
   repository_not_scanned: {
     className: 'text-text-muted',
-    title: 'This snapshot did not scan that repository',
+    titleKey: 'environments.relation.repositoryNotScanned',
   },
-  unknown: { className: 'text-text-muted', title: 'No commit could be resolved for this deployment' },
+  unknown: { className: 'text-text-muted', titleKey: 'environments.relation.unknown' },
 } as const
 
 function relationOf(service: EnvironmentService): keyof typeof RELATION {
@@ -132,6 +127,8 @@ function EnvironmentCard({
   open: boolean
   onToggle: () => void
 }) {
+  const t = useT()
+
   return (
     <div className="rounded-lg border border-border bg-surface">
       <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left" onClick={onToggle} aria-expanded={open}>
@@ -147,7 +144,7 @@ function EnvironmentCard({
           </span>
         )}
         <span className="text-[12px] text-text-muted">
-          {environment.service_count} service{environment.service_count === 1 ? '' : 's'}
+          {t('environments.services', { count: environment.service_count })}
         </span>
         {environment.drifted > 0 && (
           // Running a commit on the branch we read, but not the one we read —
@@ -156,7 +153,7 @@ function EnvironmentCard({
             className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800"
             title="Running a commit on the branch the scan reads, but not the one it read"
           >
-            {environment.drifted} on other commits
+            {t('environments.otherCommits', { count: environment.drifted })}
           </span>
         )}
         {environment.not_read > 0 && (
@@ -170,7 +167,7 @@ function EnvironmentCard({
                 : 'The scan has not read this code'
             }
           >
-            {environment.not_read} not read
+            {t('environments.notRead', { count: environment.not_read })}
           </span>
         )}
         {environment.branches.length > 0 && (
@@ -181,7 +178,7 @@ function EnvironmentCard({
         <EvidenceBadge value="FACT" />
         {environment.synced_at && (
           <span className="ml-auto font-mono text-[11px] text-text-muted">
-            synced {new Date(environment.synced_at).toLocaleDateString()}
+            {t('environments.synced', { date: new Date(environment.synced_at).toLocaleDateString() })}
           </span>
         )}
       </button>
@@ -191,11 +188,11 @@ function EnvironmentCard({
           <table className="w-full text-left text-[12.5px]">
             <thead className="text-[10.5px] uppercase tracking-wide text-text-muted">
               <tr>
-                <th className="px-3 py-1.5">Service</th>
-                <th>Running</th>
-                <th>Commit</th>
-                <th>Branch</th>
-                <th>BOM</th>
+                <th className="px-3 py-1.5">{t('environments.col.service')}</th>
+                <th>{t('environments.col.running')}</th>
+                <th>{t('environments.col.commit')}</th>
+                <th>{t('environments.col.branch')}</th>
+                <th>{t('environments.col.bom')}</th>
               </tr>
             </thead>
             <tbody>
@@ -211,7 +208,7 @@ function EnvironmentCard({
                         target="_blank"
                         rel="noreferrer"
                         className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                        title="Build'i Azure DevOps'ta aç"
+                        title={t('environments.openBuild')}
                       >
                         {service.image}
                       </a>
@@ -221,7 +218,7 @@ function EnvironmentCard({
                   </td>
                   <td
                     className={cn('font-mono text-[11px]', RELATION[relationOf(service)].className)}
-                    title={RELATION[relationOf(service)].title}
+                    title={t(RELATION[relationOf(service)].titleKey)}
                   >
                     {service.commit_url && service.short_sha ? (
                       <a

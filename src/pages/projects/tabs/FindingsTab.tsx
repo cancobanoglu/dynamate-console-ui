@@ -1,5 +1,6 @@
 import { TabSection } from '../../../components/ui/TabSection'
 import { SystemFindings } from '../../../components/findings/SystemFindings'
+import { useT } from '../../../i18n/context'
 
 /**
  * What is wrong with this system.
@@ -9,10 +10,11 @@ import { SystemFindings } from '../../../components/findings/SystemFindings'
  * and answering both in one place is how thirty-four findings stayed invisible.
  */
 export function FindingsTab({ projectId }: { projectId: string }) {
+  const t = useT()
   return (
     <TabSection
-      title="Findings"
-      description="What the scan found inconsistent — read from files, not judged"
+      title={t('findings.title')}
+      description={t('findings.subtitle')}
     >
       <SystemFindings projectId={projectId} />
     </TabSection>

@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Info, ShieldAle
 import { systemApi } from '../../lib/api'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
+import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { SystemFinding } from '../../types'
 
@@ -22,12 +23,13 @@ import type { SystemFinding } from '../../types'
  */
 
 const SEVERITY = {
-  high: { label: 'High', className: 'border-red-200 bg-red-50 text-red-700', icon: ShieldAlert },
-  medium: { label: 'Medium', className: 'border-amber-200 bg-amber-50 text-amber-800', icon: AlertTriangle },
-  low: { label: 'Low', className: 'border-border bg-surface-muted text-text-secondary', icon: Info },
+  high: { labelKey: 'findings.severity.high', className: 'border-red-200 bg-red-50 text-red-700', icon: ShieldAlert },
+  medium: { labelKey: 'findings.severity.medium', className: 'border-amber-200 bg-amber-50 text-amber-800', icon: AlertTriangle },
+  low: { labelKey: 'findings.severity.low', className: 'border-border bg-surface-muted text-text-secondary', icon: Info },
 } as const
 
 export function SystemFindings({ projectId }: { projectId: string }) {
+  const t = useT()
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['system-findings', projectId],
     queryFn: () => systemApi.findings(projectId),
@@ -35,16 +37,16 @@ export function SystemFindings({ projectId }: { projectId: string }) {
   })
 
   if (isLoading) {
-    return <p className="py-8 text-center text-[13px] text-text-muted">Checking the snapshot…</p>
+    return <p className="py-8 text-center text-[13px] text-text-muted">{t('findings.loading')}</p>
   }
   if (isError) {
     return (
       <EmptyState
         icon={AlertTriangle}
-        title="Nothing to check yet"
+        title={t('findings.none.title')}
         description={
           (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Run a scan first.'
+          t('findings.none.description')
         }
       />
     )
@@ -57,7 +59,7 @@ export function SystemFindings({ projectId }: { projectId: string }) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent-light px-4 py-3 text-[13px] text-accent">
         <CheckCircle2 size={15} />
-        Nothing inconsistent found in this snapshot.
+        {t('findings.clear')}
       </div>
     )
   }
@@ -71,9 +73,8 @@ export function SystemFindings({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-[12px] text-text-muted">
-        <span>
-          <span className="font-mono text-text-primary">{data?.total ?? 0}</span> across{' '}
-          <span className="font-mono text-text-primary">{findings.length}</span> checks
+        <span className="font-mono text-text-primary">
+          {t('findings.across', { total: data?.total ?? 0, checks: findings.length })}
         </span>
         {(['high', 'medium', 'low'] as const).map((severity) =>
           counts[severity] > 0 ? (
@@ -81,7 +82,7 @@ export function SystemFindings({ projectId }: { projectId: string }) {
               key={severity}
               className={cn('rounded-full border px-2 py-0.5 text-[11px]', SEVERITY[severity].className)}
             >
-              {counts[severity]} {SEVERITY[severity].label.toLowerCase()}
+              {counts[severity]} {t(SEVERITY[severity].labelKey).toLowerCase()}
             </span>
           ) : null
         )}
@@ -113,7 +114,28 @@ export function SystemFindings({ projectId }: { projectId: string }) {
   )
 }
 
+/**
+ * A finding's words, in the reader's language.
+ *
+ * The backend sends a stable `kind` alongside its own English title; the words
+ * live here because presentation is the console's job and the check should not
+ * have to know who is reading it. A kind with no entry falls back to what the
+ * backend sent, so a check added tomorrow appears in English rather than not at
+ * all.
+ */
+function findingText(
+  t: ReturnType<typeof useT>,
+  finding: SystemFinding,
+  part: 'title' | 'detail' | 'why'
+): string {
+  const key = `finding.${finding.kind}.${part}` as Parameters<typeof t>[0]
+  const translated = t(key)
+  if (translated !== key) return translated
+  return part === 'title' ? finding.title : part === 'detail' ? finding.detail : finding.why_it_matters
+}
+
 function FindingCard({ finding }: { finding: SystemFinding }) {
+  const t = useT()
   const [open, setOpen] = useState(finding.severity === 'high')
   const meta = SEVERITY[finding.severity] ?? SEVERITY.low
   const Icon = meta.icon
@@ -133,12 +155,12 @@ function FindingCard({ finding }: { finding: SystemFinding }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn('inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10.5px]', meta.className)}>
               <Icon size={10} />
-              {meta.label}
+              {t(meta.labelKey)}
             </span>
-            <span className="text-[13.5px] font-medium text-text-primary">{finding.title}</span>
+            <span className="text-[13.5px] font-medium text-text-primary">{findingText(t, finding, 'title')}</span>
             <span className="font-mono text-[12px] text-text-muted">{finding.count}</span>
           </div>
-          <p className="text-[12px] text-text-secondary">{finding.detail}</p>
+          <p className="text-[12px] text-text-secondary">{findingText(t, finding, 'detail')}</p>
         </div>
       </button>
 
@@ -152,8 +174,8 @@ function FindingCard({ finding }: { finding: SystemFinding }) {
             ))}
           </ul>
           <p className="text-[11.5px] leading-relaxed text-text-muted">
-            <span className="font-medium text-text-secondary">Why it matters. </span>
-            {finding.why_it_matters}
+            <span className="font-medium text-text-secondary">{t('findings.whyItMatters')} </span>
+            {findingText(t, finding, 'why')}
           </p>
         </div>
       )}

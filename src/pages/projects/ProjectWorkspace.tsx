@@ -51,6 +51,7 @@ import { Drawer } from '../../components/ui/Drawer'
 import { TabSection } from '../../components/ui/TabSection'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { RelativeTime } from '../../components/ui/RelativeTime'
+import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import { slugify } from '../../lib/utils'
 import { NewTaskModal } from '../tasks/NewTaskModal'
@@ -118,57 +119,57 @@ interface NavGroup {
  * Understand -> what is this system; Deliver -> what is changing;
  * Automate -> who does the work; Configure -> how it is wired.
  */
-const NAV_GROUPS: NavGroup[] = [
+function buildSections(t: ReturnType<typeof useT>): NavGroup[] {
+  return [
   {
-    label: 'Overview',
+    label: t('nav.group.overview'),
     items: [
-      { key: 'overview', label: 'Project Home', icon: LayoutDashboard, hint: 'What is happening in this system right now' },
+      { key: 'overview', label: t('nav.home'), icon: LayoutDashboard, hint: t('nav.home.hint') },
     ],
   },
   {
-    label: 'System',
+    label: t('nav.group.system'),
     items: [
-      { key: 'services', label: 'Services', icon: Boxes, hint: 'Which running components this system is made of' },
-      { key: 'repositories', label: 'Repositories', icon: GitBranch, hint: 'Where the source code is' },
-      { key: 'architecture', label: 'Architecture', icon: Network, hint: 'How the components are connected' },
-      { key: 'findings', label: 'Findings', icon: AlertTriangle, hint: 'What is inconsistent' },
+      { key: 'services', label: t('nav.services'), icon: Boxes, hint: t('nav.services.hint') },
+      { key: 'repositories', label: t('nav.repositories'), icon: GitBranch, hint: t('nav.repositories.hint') },
+      { key: 'architecture', label: t('nav.architecture'), icon: Network, hint: t('nav.architecture.hint') },
+      { key: 'findings', label: t('nav.findings'), icon: AlertTriangle, hint: t('nav.findings.hint') },
     ],
   },
   {
-    label: 'Changes',
+    label: t('nav.group.changes'),
     items: [
-      { key: 'change-sets', label: 'Change Sets', icon: Layers, hint: 'Multi-repository plans, in dependency order' },
-      { key: 'pull-requests', label: 'Pull Requests', icon: GitPullRequest, hint: 'Which code changes are active' },
-      { key: 'impact', label: 'Impact', icon: Target, hint: 'What a change reaches, before you make it' },
+      { key: 'change-sets', label: t('nav.changeSets'), icon: Layers, hint: t('nav.changeSets.hint') },
+      { key: 'pull-requests', label: t('nav.pullRequests'), icon: GitPullRequest, hint: t('nav.pullRequests.hint') },
+      { key: 'impact', label: t('nav.impact'), icon: Target, hint: t('nav.impact.hint') },
     ],
   },
   {
-    label: 'Delivery',
+    label: t('nav.group.delivery'),
     items: [
-      { key: 'environments', label: 'Environments', icon: Rocket, hint: 'What is running where' },
-      { key: 'releases', label: 'Releases', icon: Package, hint: 'What we are shipping, and what we shipped' },
+      { key: 'environments', label: t('nav.environments'), icon: Rocket, hint: t('nav.environments.hint') },
+      { key: 'releases', label: t('nav.releases'), icon: Package, hint: t('nav.releases.hint') },
     ],
   },
   {
-    label: 'Automation',
+    label: t('nav.group.automation'),
     items: [
-      { key: 'agents', label: 'Agents', icon: Bot, hint: 'Which automations exist' },
+      { key: 'agents', label: t('nav.agents'), icon: Bot, hint: t('nav.agents.hint') },
       // Named for what the page it opens calls itself. The IA proposal said
       // "Runs"; the sidebar then said one thing and the heading another, and
       // someone looking for Task History could not find it and had no reason to
       // click Runs to discover it was there.
-      { key: 'tasks', label: 'Task History', icon: History, hint: 'Everything agents have run for this project' },
+      { key: 'tasks', label: t('nav.tasks'), icon: History, hint: t('nav.tasks.hint') },
     ],
   },
   {
-    label: 'Configure',
+    label: t('nav.group.configure'),
     items: [
-      { key: 'settings', label: 'Settings', icon: SettingsIcon, hint: 'Conventions, connections, and Slack' },
+      { key: 'settings', label: t('nav.settings'), icon: SettingsIcon, hint: 'Conventions, connections, and Slack' },
     ],
   },
 ]
-
-const ALL_SECTIONS = NAV_GROUPS.flatMap((group) => group.items)
+}
 
 /** Old ?tab= links (and bookmarks) still resolve to the new section routes. */
 const LEGACY_TAB_ROUTES: Record<string, SectionKey> = {
@@ -482,6 +483,10 @@ function ProjectSectionNav({
   projectId: string
   counts: Partial<Record<SectionKey, number>>
 }) {
+  const t = useT()
+  const sections = buildSections(t)
+  const allItems = sections.flatMap((group) => group.items)
+
   return (
     <nav
       aria-label="Project sections"
@@ -490,7 +495,7 @@ function ProjectSectionNav({
       {/* Mobile: single horizontal strip so the rail never eats vertical space */}
       <div className="-mx-4 overflow-x-auto px-4 pb-1 lg:hidden">
         <div className="flex w-max items-center gap-1 border-b border-border">
-          {ALL_SECTIONS.map((item) => (
+          {allItems.map((item) => (
             <NavLink
               key={item.key}
               to={`/projects/${projectId}/${item.key}`}
@@ -511,7 +516,7 @@ function ProjectSectionNav({
 
       {/* Desktop: grouped rail */}
       <div className="hidden lg:block">
-        {NAV_GROUPS.map((group) => (
+        {sections.map((group) => (
           <div key={group.label} className="mb-4 last:mb-0">
             <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
               {group.label}

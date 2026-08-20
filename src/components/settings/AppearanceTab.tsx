@@ -1,5 +1,6 @@
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { Languages, Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme, type Theme } from '../../lib/theme'
+import { useLanguage, useT, type Language } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 
 const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -8,11 +9,51 @@ const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System', icon: Monitor },
 ]
 
+const LANGUAGES: { value: Language; labelKey: 'settings.language.turkish' | 'settings.language.english' }[] = [
+  { value: 'tr', labelKey: 'settings.language.turkish' },
+  { value: 'en', labelKey: 'settings.language.english' },
+]
+
 export function AppearanceTab() {
   const { theme, setTheme } = useTheme()
+  const { language, setLanguage } = useLanguage()
+  const t = useT()
 
   return (
     <div className="space-y-6">
+      <div>
+        <p className="flex items-center gap-1.5 text-[14px] font-semibold text-text-primary">
+          <Languages size={14} />
+          {t('settings.language.title')}
+        </p>
+        <p className="mt-0.5 text-[13px] text-text-secondary">
+          {t('settings.language.description')}
+        </p>
+      </div>
+
+      <div className="flex gap-2">
+        {LANGUAGES.map(({ value, labelKey }) => {
+          const active = language === value
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setLanguage(value)}
+              className={cn(
+                'flex-1 rounded-[10px] border px-3 py-3 text-[13px] font-medium transition-all',
+                active
+                  ? 'border-accent bg-accent-light text-accent shadow-sm ring-1 ring-accent/20'
+                  : 'border-border bg-surface text-text-secondary hover:border-border-strong hover:bg-surface-muted'
+              )}
+            >
+              {t(labelKey)}
+            </button>
+          )
+        })}
+      </div>
+
+      <hr className="border-border" />
+
       <div>
         <p className="text-[14px] font-semibold text-text-primary">Theme</p>
         <p className="mt-0.5 text-[13px] text-text-secondary">
