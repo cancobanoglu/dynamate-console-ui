@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Boxes, FileCode2, Radio, RefreshCw, Rocket, TriangleAlert, X } from 'lucide-react'
 import { systemApi } from '../../lib/api'
+import { useProvideAskAnchor } from '../copilot/askAnchorContext'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { cn } from '../../lib/utils'
@@ -21,6 +22,9 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
   const [page, setPage] = useState(0)
   const [conflictsOnly, setConflictsOnly] = useState(false)
   const [selected, setSelected] = useState<CatalogueEntry | null>(null)
+
+  // A list of services is not a service; only a selected row grounds a question.
+  useProvideAskAnchor('service', selected?.name, selected?.name)
 
   const queryClient = useQueryClient()
   const { data, isLoading, isError, error } = useQuery({

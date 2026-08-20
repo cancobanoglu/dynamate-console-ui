@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { dependenciesApi, repositoriesApi, systemApi } from '../../lib/api'
+import { useProvideAskAnchor } from '../../components/copilot/askAnchorContext'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { TabSection } from '../../components/ui/TabSection'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
@@ -25,6 +26,8 @@ export function RepositoryDetail() {
     queryFn: () => systemApi.current(projectId!),
     enabled: !!projectId,
   })
+
+  useProvideAskAnchor('repository', repo?.slug, repo?.slug)
 
   const modules = (deps?.modules ?? []) as DependencyModule[]
   const sha = current?.repositories?.find((item) => item.repository_id === repositoryId)?.commit_sha

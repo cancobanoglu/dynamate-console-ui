@@ -56,6 +56,7 @@ import { slugify } from '../../lib/utils'
 import { NewTaskModal } from '../tasks/NewTaskModal'
 import { useProjectWorkspace, type ProjectWorkspaceContext } from './projectWorkspaceContext'
 import { AskDynamateChip, AskDynamatePanel } from '../../components/copilot/AskDynamatePanel'
+import { AskAnchorProvider } from '../../components/copilot/AskAnchor'
 import { ArchitectureTab } from './tabs/ArchitectureTab'
 import { FindingsTab } from './tabs/FindingsTab'
 import { ServiceCatalogue } from '../../components/catalogue/ServiceCatalogue'
@@ -316,6 +317,7 @@ function ProjectWorkspaceView({
   }
 
   return (
+    <AskAnchorProvider>
     <div className="min-h-screen">
       <div className="px-4 py-5 sm:px-6 lg:pl-8 lg:pr-6">
         <Link
@@ -400,6 +402,7 @@ function ProjectWorkspaceView({
         initialProjectSlug={project.slug}
       />
     </div>
+    </AskAnchorProvider>
   )
 }
 

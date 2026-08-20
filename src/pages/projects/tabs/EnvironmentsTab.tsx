@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ChevronDown, ChevronRight, RefreshCw, Rocket } from 'lucide-react'
 import { systemApi } from '../../../lib/api'
+import { useProvideAskAnchor } from '../../../components/copilot/askAnchorContext'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
@@ -41,6 +42,10 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
   })
 
   const environments = data?.environments ?? []
+  // Two environments open at once is not one anchor, so neither is claimed. The
+  // id resolves the pack; the label is what a person recognises.
+  const anchored = open.size === 1 ? environments.find((e) => e.id === [...open][0]) : undefined
+  useProvideAskAnchor('environment', anchored?.id, anchored?.label)
 
   return (
     <TabSection

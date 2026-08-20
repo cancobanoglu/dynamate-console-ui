@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Radar, Sparkles, Trash2, X } from 'lucide-react'
 import { copilotApi } from '../../lib/api'
+import { useAskAnchor, type AskAnchor } from './askAnchorContext'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { cn } from '../../lib/utils'
 import type { CopilotAnswer, CopilotCitation, CopilotThreadMessage } from '../../types'
@@ -35,21 +36,57 @@ export interface AskDynamatePanelProps {
   projectId: string
   projectName: string
   snapshotStatus?: string
-  scopeType?: 'project' | 'release'
+  /** Only pass these where the screen is not inside an AskAnchorProvider. */
+  scopeType?: AskAnchor['kind']
   scopeId?: string
   open: boolean
   onClose: () => void
+}
+
+/** What is worth asking about each kind of thing, once one is in view. */
+const SUGGESTIONS: Record<string, (label?: string) => string[]> = {
+  service: (name) => [
+    `Who calls ${name}?`,
+    `Which version of ${name} is in each environment?`,
+    `What breaks if I change ${name}?`,
+  ],
+  environment: (name) => [
+    `What is running in ${name}?`,
+    `Is ${name} running code we have analysed?`,
+    `Which BOM versions are in ${name}?`,
+  ],
+  release: () => ['Is this candidate ready?', 'What is the risk?', 'Show the release diff'],
+  change_set: (name) => [
+    `What does ${name} touch?`,
+    `In what order should these repositories be changed?`,
+    `Which pull requests belong to ${name}?`,
+  ],
+  repository: (name) => [
+    `What does ${name} build?`,
+    `Who depends on ${name}?`,
+    `Is ${name} deployed anywhere?`,
+  ],
+  project: () => [
+    'What is inconsistent in this system?',
+    'What is running in test?',
+    'What changes are in flight?',
+  ],
 }
 
 export function AskDynamatePanel({
   projectId,
   projectName,
   snapshotStatus = 'never_scanned',
-  scopeType = 'project',
-  scopeId,
+  scopeType: scopeTypeProp,
+  scopeId: scopeIdProp,
   open,
   onClose,
 }: AskDynamatePanelProps) {
+  // What the screen behind the panel is showing, unless a caller states it.
+  const anchor = useAskAnchor()
+  const scopeType = scopeTypeProp ?? anchor.kind
+  const scopeId = scopeIdProp ?? (scopeTypeProp ? undefined : anchor.id)
+  const scopeLabel = scopeIdProp ?? (scopeTypeProp ? undefined : anchor.label)
   const [question, setQuestion] = useState('')
   const [conversationId, setConversationId] = useState<string>()
   const [messages, setMessages] = useState<CopilotMessage[]>([])
@@ -84,10 +121,9 @@ export function AskDynamatePanel({
   const scanned = snapshotStatus === 'completed' || snapshotStatus === 'fresh' || snapshotStatus === 'stale'
   const prompts = useMemo(
     () =>
-      scopeType === 'release'
-        ? ['Is this candidate ready?', 'What is the risk?', 'Show the release diff']
-        : ['Who uses common-lib?', 'What depends on com.rapidfin:common-lib?', 'Is this system scanned?'],
-    [scopeType]
+      SUGGESTIONS[scopeType]?.(scopeLabel) ??
+      ['What is in this system?', 'What is inconsistent here?', 'What is running in test?'],
+    [scopeType, scopeLabel]
   )
 
   function submit(text = question) {
@@ -179,9 +215,12 @@ export function AskDynamatePanel({
           <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[10px] font-medium text-text-muted">
             mutate blocked
           </span>
-          {scopeType === 'release' && (
-            <span className="rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[10px] font-medium text-accent">
-              release scope
+          {scopeType !== 'project' && scopeLabel && (
+            <span
+              className="max-w-[190px] truncate rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[10px] font-medium text-accent"
+              title={`Answers start from the known facts about this ${scopeType.replace('_', ' ')}`}
+            >
+              {scopeType.replace('_', ' ')} · {scopeLabel}
             </span>
           )}
         </div>
