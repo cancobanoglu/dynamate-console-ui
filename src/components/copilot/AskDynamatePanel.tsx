@@ -132,9 +132,12 @@ export function AskDynamatePanel({
           'fixed z-40 flex flex-col overflow-hidden bg-surface',
           // Phone: a sheet from the bottom, rounded at the top only.
           'inset-x-0 bottom-0 top-14 rounded-t-2xl border border-border shadow-2xl',
-          // Anywhere with room: a card sitting above the page, clear of every edge.
-          'sm:inset-x-auto sm:right-5 sm:bottom-5 sm:top-auto sm:rounded-2xl',
-          'sm:h-[min(660px,calc(100dvh-6rem))] sm:w-[min(400px,calc(100vw-2.5rem))]'
+          // Anywhere with room: a card sitting above the page, clear of every
+          // edge. Pinned top and bottom rather than given a height, so a taller
+          // window grows the thread upward instead of leaving the space empty —
+          // this is a conversation, and the part worth more room is the history.
+          'sm:inset-x-auto sm:right-5 sm:bottom-5 sm:top-24 sm:rounded-2xl',
+          'sm:w-[min(400px,calc(100vw-2.5rem))]'
         )}
         aria-label="Ask Dynamate"
       >
