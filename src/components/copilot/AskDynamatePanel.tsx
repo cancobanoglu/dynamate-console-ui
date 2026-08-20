@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -381,7 +383,7 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
       <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
         {isUser ? 'You' : 'Dynamate'}
       </p>
-      <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed">{message.content}</pre>
+      <Answer text={message.content} />
 
       {!isUser && (facts.length > 0 || assessments.length > 0 || degraded) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -469,8 +471,8 @@ function PendingTurn({
         </div>
       )}
       {turn.answer ? (
-        <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-text-primary">
-          {turn.answer}
+        <div>
+          <Answer text={turn.answer} />
           <span className="ml-0.5 inline-block h-3 w-[2px] animate-pulse bg-accent align-middle" />
         </div>
       ) : (
@@ -478,6 +480,76 @@ function PendingTurn({
           {turn.activity.length > 0 ? 'Reading the system…' : 'Thinking…'}
         </p>
       )}
+    </div>
+  )
+}
+
+/**
+ * The answer, rendered as the markdown it is.
+ *
+ * The prompt asks the model for `answer_markdown` and the panel was printing it
+ * in a `<pre>`, so every table came out as rows of pipes and every list as
+ * literal hyphens. GFM is on because tables are the shape most of these answers
+ * want — "which version of each service is in test" is a table or it is a wall.
+ *
+ * Styled here rather than by a prose plugin: this is a 400px column, so the
+ * defaults are too large and a table has to be allowed to scroll on its own
+ * rather than widen the panel.
+ */
+function Answer({ text }: { text: string }) {
+  return (
+    <div className="text-[12.5px] leading-relaxed text-text-primary [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          p: ({ children }) => <p className="my-1.5">{children}</p>,
+          ul: ({ children }) => <ul className="my-1.5 list-disc space-y-0.5 pl-4">{children}</ul>,
+          ol: ({ children }) => <ol className="my-1.5 list-decimal space-y-0.5 pl-4">{children}</ol>,
+          li: ({ children }) => <li className="marker:text-text-muted">{children}</li>,
+          h1: ({ children }) => <h4 className="mb-1 mt-3 text-[13px] font-semibold">{children}</h4>,
+          h2: ({ children }) => <h4 className="mb-1 mt-3 text-[13px] font-semibold">{children}</h4>,
+          h3: ({ children }) => <h4 className="mb-1 mt-3 text-[13px] font-semibold">{children}</h4>,
+          strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+          code: ({ children }) => (
+            <code className="rounded bg-surface-muted px-1 py-px font-mono text-[11px]">
+              {children}
+            </code>
+          ),
+          pre: ({ children }) => (
+            <pre className="my-1.5 overflow-x-auto rounded border border-border bg-surface-muted p-2 font-mono text-[11px]">
+              {children}
+            </pre>
+          ),
+          // The panel is narrow and fixed; a wide table scrolls inside itself
+          // instead of pushing the whole thread sideways.
+          table: ({ children }) => (
+            <div className="my-2 overflow-x-auto">
+              <table className="w-full border-collapse text-[11.5px]">{children}</table>
+            </div>
+          ),
+          th: ({ children }) => (
+            <th className="border-b border-border px-1.5 py-1 text-left font-semibold text-text-secondary">
+              {children}
+            </th>
+          ),
+          td: ({ children }) => (
+            <td className="border-b border-border/60 px-1.5 py-1 align-top">{children}</td>
+          ),
+          a: ({ href, children }) => (
+            <a href={href} className="text-accent underline" target="_blank" rel="noreferrer">
+              {children}
+            </a>
+          ),
+          hr: () => <hr className="my-2 border-border" />,
+          blockquote: ({ children }) => (
+            <blockquote className="my-1.5 border-l-2 border-border pl-2 text-text-secondary">
+              {children}
+            </blockquote>
+          ),
+        }}
+      >
+        {text}
+      </ReactMarkdown>
     </div>
   )
 }
