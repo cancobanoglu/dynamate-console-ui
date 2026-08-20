@@ -485,7 +485,7 @@ function ProjectSectionNav({
   return (
     <nav
       aria-label="Project sections"
-      className="mb-5 lg:mb-0 lg:sticky lg:top-5 lg:self-start"
+      className="mb-5 lg:mb-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto"
     >
       {/* Mobile: single horizontal strip so the rail never eats vertical space */}
       <div className="-mx-4 overflow-x-auto px-4 pb-1 lg:hidden">

@@ -69,7 +69,7 @@ export function AppShell() {
       return padding
     }
     if (/^\/projects\/[^/]+\/.+/.test(location.pathname) || /\/workspace$/.test(location.pathname)) {
-      return 'min-h-screen p-0'
+      return 'p-0'
     }
     return `mx-auto max-w-[1200px] ${padding}`
   }, [location.pathname])
@@ -81,7 +81,7 @@ export function AppShell() {
     : 0
 
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="flex h-screen overflow-hidden bg-canvas">
       <Sidebar
         collapsed={collapsed}
         isDesktop={isDesktop}
@@ -93,8 +93,13 @@ export function AppShell() {
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
+      {/* The shell is a fixed frame and this is the only thing that scrolls.
+          It was marked `overflow-y-auto` already, but with `min-h-screen` it grew
+          to the height of its content and so never scrolled — the page did, and
+          every `sticky` inside it scrolled away with the page. A real height is
+          what makes the section rail hold its place. */}
       <main
-        className="min-h-screen flex-1 overflow-y-auto transition-[margin] duration-300"
+        className="h-screen flex-1 overflow-y-auto transition-[margin] duration-300"
         style={{ marginLeft: sidebarWidth }}
       >
         <div className="sticky top-0 z-20 border-b border-border bg-canvas/90 backdrop-blur lg:hidden">

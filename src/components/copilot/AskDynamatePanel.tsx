@@ -75,6 +75,12 @@ const SUGGESTIONS: Record<string, (label?: string) => string[]> = {
   ],
 }
 
+//: Where the panel can be dragged to. Narrower than this and a table is
+//: unreadable; wider and it covers the screen it is meant to be asked about.
+const MIN_WIDTH = 320
+const MAX_WIDTH = 900
+const WIDTH_KEY = 'ask-panel-width'
+
 export function AskDynamatePanel({
   projectId,
   projectName,
@@ -84,6 +90,35 @@ export function AskDynamatePanel({
   open,
   onClose,
 }: AskDynamatePanelProps) {
+  // Answers here are tables as often as prose, and 400px is not a table. The
+  // width is dragged from the left edge and remembered, because a person who
+  // widened it once meant it.
+  const [width, setWidth] = useState(() => {
+    const stored = Number(localStorage.getItem(WIDTH_KEY))
+    return stored >= MIN_WIDTH && stored <= MAX_WIDTH ? stored : ASK_PANEL_WIDTH_PX
+  })
+  const dragging = useRef(false)
+
+  useEffect(() => {
+    function onMove(event: MouseEvent) {
+      if (!dragging.current) return
+      const next = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, window.innerWidth - event.clientX - 20))
+      setWidth(next)
+    }
+    function onUp() {
+      if (!dragging.current) return
+      dragging.current = false
+      document.body.style.userSelect = ''
+      localStorage.setItem(WIDTH_KEY, String(width))
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [width])
+
   // What the screen behind the panel is showing, unless a caller states it.
   const anchor = useAskAnchor()
   const scopeType = scopeTypeProp ?? anchor.kind
@@ -216,11 +251,24 @@ export function AskDynamatePanel({
           // edge. Pinned top and bottom rather than given a height, so a taller
           // window grows the thread upward instead of leaving the space empty —
           // this is a conversation, and the part worth more room is the history.
-          'sm:inset-x-auto sm:right-5 sm:bottom-5 sm:top-24 sm:rounded-2xl',
-          'sm:w-[min(400px,calc(100vw-2.5rem))]'
+          'sm:inset-x-auto sm:right-5 sm:bottom-5 sm:top-24 sm:rounded-2xl'
         )}
+        style={{ width: `min(${width}px, calc(100vw - 2.5rem))` }}
         aria-label="Ask Dynamate"
       >
+        {/* Drag from the left edge. Hidden on phones, where the sheet is the
+            full width already and there is nothing to trade. */}
+        <div
+          role="separator"
+          aria-label="Resize Ask Dynamate"
+          aria-orientation="vertical"
+          onMouseDown={() => {
+            dragging.current = true
+            // Otherwise the drag selects the thread text it passes over.
+            document.body.style.userSelect = 'none'
+          }}
+          className="absolute inset-y-0 left-0 z-10 hidden w-1.5 cursor-col-resize hover:bg-accent/30 sm:block"
+        />
         <header className="flex-shrink-0 border-b border-border px-4 py-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -420,18 +468,11 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
       )}
 
       {!isUser && assessments.length > 0 && (
-        <ul className="mt-2 space-y-1 border-t border-border pt-2 text-[11px] text-text-secondary">
+        <ul className="mt-2 space-y-1.5 border-t border-border pt-2 text-[11px] text-text-secondary">
           {assessments.map((item, index) => (
-            <li key={`${item.statement}-${index}`} className="flex gap-1.5">
-              <span className="mt-px text-violet-600">•</span>
-              <span>
-                {item.statement}
-                {typeof item.confidence === 'number' && (
-                  <span className="ml-1 text-[10px] text-text-muted">
-                    ({Math.round(item.confidence * 100)}% confidence)
-                  </span>
-                )}
-              </span>
+            <li key={`${item.statement}-${index}`} className="flex items-start gap-1.5">
+              <ConfidenceBadge value={item.confidence} />
+              <span className="min-w-0 flex-1">{item.statement}</span>
             </li>
           ))}
         </ul>
@@ -551,6 +592,51 @@ function Answer({ text }: { text: string }) {
         {text}
       </ReactMarkdown>
     </div>
+  )
+}
+
+/**
+ * How sure the model says it is, as a mark rather than a parenthesis.
+ *
+ * The number was arriving as "(93% confidence)" inside the sentence, where it
+ * read as part of the claim instead of a qualifier on it — and at that size,
+ * skimmed past entirely. An assessment differs from a fact precisely in having
+ * one, so it belongs where the eye lands first.
+ *
+ * The bands are labelled, not just coloured: 93% and 41% are different kinds of
+ * statement, and someone deciding whether to act on one should not have to
+ * compare shades to find out which they are holding.
+ */
+function ConfidenceBadge({ value }: { value?: number | null }) {
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    // No number offered is its own answer, and quietly showing nothing would
+    // make an unqualified guess look like a measured one.
+    return (
+      <span
+        className="mt-px flex-shrink-0 rounded border border-border bg-surface-muted px-1 py-px font-mono text-[9.5px] text-text-muted"
+        title="The model gave no confidence for this assessment"
+      >
+        ?
+      </span>
+    )
+  }
+  const percent = Math.round((value > 1 ? value / 100 : value) * 100)
+  const band =
+    percent >= 80
+      ? { label: 'high', className: 'border-violet-300 bg-violet-50 text-violet-700' }
+      : percent >= 50
+        ? { label: 'moderate', className: 'border-violet-200 bg-violet-50/60 text-violet-600' }
+        : { label: 'low', className: 'border-border bg-surface-muted text-text-muted' }
+  return (
+    <span
+      className={cn(
+        'mt-px flex-shrink-0 rounded border px-1 py-px font-mono text-[9.5px] font-medium tabular-nums',
+        band.className
+      )}
+      title={`The model's own confidence in this assessment: ${percent}% (${band.label})`}
+    >
+      {percent}%
+    </span>
   )
 }
 
