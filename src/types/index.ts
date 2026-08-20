@@ -752,6 +752,7 @@ export type CopilotStreamEvent =
   | { type: 'tool'; name: string }
   | { type: 'tool_result'; name: string; ok: boolean }
   | { type: 'answer_delta'; text: string }
+  | { type: 'degraded'; reason: string }
   | ({ type: 'done' } & CopilotAnswer)
   | { type: 'error'; message: string }
 
@@ -773,6 +774,8 @@ export interface CopilotAnswer {
   /** True when the LLM engine was unavailable and a keyword router answered instead. */
   degraded?: boolean
   messages?: CopilotThreadMessage[]
+  /** Why the model did not run, when it did not. */
+  degraded_reason?: string | null
 }
 
 export interface CopilotConversationSummary {

@@ -141,6 +141,9 @@ export function AskDynamatePanel({
               setLatest(event)
               setPending(null)
               break
+            case 'degraded':
+              setPending((p) => p && { ...p, activity: [...p.activity, 'model unavailable'] })
+              break
             case 'error':
               setPending(null)
               toast.error(event.message)
@@ -300,6 +303,12 @@ export function AskDynamatePanel({
               <ThreadMessage key={`${message.role}-${index}`} message={message} />
             ))}
             {pending && <PendingTurn turn={pending} />}
+            {latest?.degraded_reason && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900">
+                <p className="mb-0.5 font-semibold">Answered without the model</p>
+                {latest.degraded_reason}
+              </div>
+            )}
             {unanswered.length > 0 && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
                 <p className="mb-1 font-semibold">Not covered by this snapshot</p>
