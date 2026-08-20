@@ -9,6 +9,7 @@ import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
 import { SectionPrerequisites } from '../../../components/evidence/SectionPrerequisites'
 import { cn } from '../../../lib/utils'
 import type { ChangeSet } from '../../../types'
+import { useT } from '../../../i18n/context'
 
 /**
  * What is changing across repositories.
@@ -28,20 +29,21 @@ export function ChangeSetsTab({ projectId }: { projectId: string }) {
 
   const items = data?.items ?? []
 
+  const t = useT()
   return (
     <div className="space-y-4">
       <SectionPrerequisites projectId={projectId} />
 
       <TabSection
-        title="Change sets"
-        description="Multi-repository plans, in the order their dependencies allow"
+        title={t('changeSets.title')}
+        description={t('changeSets.subtitle')}
       >
         {isLoading ? (
           <p className="py-8 text-center text-[13px] text-text-muted">Loading…</p>
         ) : items.length === 0 ? (
           <EmptyState
             icon={Layers}
-            title="No change plans yet"
+            title={t('changeSets.none.title')}
             description="Trace a change on the Impact screen and press “Create change plan” — it knows which repositories are involved and in what order."
             action={{
               label: 'Go to Impact',
@@ -92,6 +94,7 @@ function ChangeSetRow({
   const items = changeSet.items ?? []
   const linked = items.filter((item) => item.pull_request_id).length
 
+  const t = useT()
   return (
     <li className="rounded-lg border border-border px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -128,7 +131,7 @@ function ChangeSetRow({
             className="btn btn-secondary btn-sm ml-auto"
             onClick={() => link.mutate()}
             disabled={link.isPending}
-            title="Find the open pull requests carrying this work item"
+            title={t('changeSets.findPrs')}
           >
             <Link2 size={12} />
             {link.isPending ? 'Linking…' : 'Link pull requests'}

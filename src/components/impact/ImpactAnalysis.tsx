@@ -8,6 +8,7 @@ import { cn } from '../../lib/utils'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 import type { ImpactEnvironment, ImpactModule, ImpactReport, ImpactRepository } from '../../types'
+import { useT } from '../../i18n/context'
 
 /**
  * What a change reaches, before it is made.
@@ -18,6 +19,7 @@ import type { ImpactEnvironment, ImpactModule, ImpactReport, ImpactRepository } 
  * module reaching a deployable is inferred from them sharing a repository.
  */
 export function ImpactAnalysis({ projectId }: { projectId: string }) {
+  const t = useT()
   const [searchParams] = useSearchParams()
   const fromUrl = searchParams.get('seeds') ?? ''
   const [seed, setSeed] = useState(fromUrl)
@@ -60,7 +62,7 @@ export function ImpactAnalysis({ projectId }: { projectId: string }) {
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             className="input pl-8"
-            placeholder="What are you about to change? A module, library or repository…"
+            placeholder={t('impact.placeholder')}
             value={seed}
             onChange={(event) => setSeed(event.target.value)}
           />
@@ -85,9 +87,7 @@ export function ImpactAnalysis({ projectId }: { projectId: string }) {
 
       {!report && !analyse.isPending && (
         <p className="rounded-lg border border-dashed border-border p-4 text-[13px] text-text-muted">
-          Name what you are about to change and this traces it out to the repositories you
-          need to check out, the modules that would have to be rebuilt, and the environments
-          running the affected code.
+          {t('impact.intro')}
         </p>
       )}
 
@@ -142,6 +142,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
 
   const drifted = report.environments.filter((e) => e.in_current_snapshot === false).length
 
+  const t = useT()
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -172,7 +173,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
 
       <Section
         icon={GitBranch}
-        title="Check out"
+        title={t('impact.checkout')}
         subtitle="Shallowest first — a consumer cannot be rebuilt until what it consumes has been"
         action={<CopyClones repositories={report.checkout} />}
       >
@@ -211,7 +212,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
 
       <Section
         icon={Layers}
-        title="Modules that would have to be rebuilt"
+        title={t('impact.modules')}
         subtitle="Declared Maven dependencies, by distance from the change"
         badge="FACT"
       >
@@ -246,7 +247,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
       {report.applications.length > 0 && (
         <Section
           icon={Boxes}
-          title="Services built from the affected repositories"
+          title={t('impact.applications')}
           subtitle="Related by repository, not by a declared dependency — no file states this link"
           badge="INFERENCE"
         >
@@ -268,7 +269,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
       {report.environments.length > 0 && (
         <Section
           icon={Rocket}
-          title="Environments running the affected code"
+          title={t('impact.environments')}
           subtitle={
             drifted > 0
               ? `${drifted} of ${report.environments.length} are on a commit this snapshot did not scan`

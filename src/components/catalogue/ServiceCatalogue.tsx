@@ -9,6 +9,7 @@ import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { cn } from '../../lib/utils'
 import { toast } from 'sonner'
 import type { CatalogueEntry, DeployedVersion } from '../../types'
+import { useT } from '../../i18n/context'
 
 const PAGE_SIZE = 20
 
@@ -18,6 +19,7 @@ const PAGE_SIZE = 20
  * setting a repository never declares is shown as a gap rather than guessed at.
  */
 export function ServiceCatalogue({ projectId }: { projectId: string }) {
+  const t = useT()
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState(0)
   const [conflictsOnly, setConflictsOnly] = useState(false)
@@ -85,16 +87,16 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
   ).length
 
   if (isLoading) {
-    return <p className="py-10 text-center text-[13px] text-text-muted">Reading the catalogue…</p>
+    return <p className="py-10 text-center text-[13px] text-text-muted">{t('services.loading')}</p>
   }
   if (isError) {
     return (
       <EmptyState
         icon={Boxes}
-        title="No published snapshot yet"
+        title={t('services.none.title')}
         description={
           (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-          'Run a scan to discover the deployable services in this system.'
+          t('services.none.description')
         }
       />
     )
@@ -103,8 +105,8 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
     return (
       <EmptyState
         icon={Boxes}
-        title="No deployable services found"
-        description="Nothing in this snapshot declares @SpringBootApplication. Libraries and UI repositories are expected to be absent."
+        title={t('services.empty.title')}
+        description={t('services.empty.description')}
       />
     )
   }
@@ -114,7 +116,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <input
           className="input flex-1 min-w-[220px]"
-          placeholder="Filter by service, port, repository or main class…"
+          placeholder={t('services.filter')}
           value={filter}
           onChange={(event) => {
             setFilter(event.target.value)
@@ -127,7 +129,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
           disabled={syncMutation.isPending}
         >
           <RefreshCw size={13} className={cn(syncMutation.isPending && 'animate-spin')} />
-          {syncMutation.isPending ? 'Reading…' : 'Sync deployments'}
+          {syncMutation.isPending ? t('services.reading') : t('services.syncDeployments')}
         </button>
         <label
           className={cn(
@@ -143,38 +145,40 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
               setPage(0)
             }}
           />
-          Conflicts only
+          {t('services.conflictsOnly')}
           <span className="font-mono">{conflictCount}</span>
         </label>
       </div>
 
       <div className="flex flex-wrap gap-4 text-[12px] text-text-muted">
         <span>
-          <span className="font-mono text-text-primary">{items.length}</span> deployable
-          {data?.repositories_scanned ? ` of ${data.repositories_scanned} repositories scanned` : ''}
+          {t('services.deployable', { count: items.length })}
+          {data?.repositories_scanned
+            ? ` ${t('services.ofScanned', { count: data.repositories_scanned })}`
+            : ''}
         </span>
         {missingPort > 0 && (
           <span>
-            <span className="font-mono text-amber-700">{missingPort}</span> without a declared port
+            {t('services.withoutPort', { count: missingPort })}
           </span>
         )}
         {conflictCount > 0 && (
           <span className="inline-flex items-center gap-1 text-amber-700">
             <TriangleAlert size={12} />
-            {conflictCount} claim a name or port another service also claims
+            {t('services.conflicts', { count: conflictCount })}
           </span>
         )}
         {deployedEntries.length > 0 && (
           <span className="inline-flex items-center gap-1">
             <Rocket size={12} />
-            <span className="font-mono text-text-primary">{deployedEntries.length}</span> deployments known
+            {t('services.deploymentsKnown', { count: deployedEntries.length })}
             {drifted > 0 && (
               <span className="text-amber-700">
-                · {drifted} on a different commit from the one scanned
+                · {t('services.onOtherCommit', { count: drifted })}
               </span>
             )}
             {unread > 0 && (
-              <span className="text-text-muted">· {unread} this snapshot cannot speak for</span>
+              <span className="text-text-muted">· {t('services.cannotSpeakFor', { count: unread })}</span>
             )}
           </span>
         )}
@@ -186,11 +190,11 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
         <table className="w-full text-left text-[13px]">
           <thead className="text-[11px] uppercase tracking-wide text-text-muted">
             <tr>
-              <th className="py-2">Service</th>
-              <th className="text-right">Port</th>
-              <th className="text-right">Endpoints</th>
-              <th className="text-right">Calls</th>
-              <th>Deployed</th>
+              <th className="py-2">{t('services.col.service')}</th>
+              <th className="text-right">{t('services.col.port')}</th>
+              <th className="text-right">{t('services.col.endpoints')}</th>
+              <th className="text-right">{t('services.col.calls')}</th>
+              <th>{t('services.col.deployed')}</th>
             </tr>
           </thead>
           <tbody>
@@ -207,7 +211,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-text-primary">{entry.name}</span>
                     {entry.conflicts.name && (
-                      <span title="Another service declares this same spring.application.name">
+                      <span title={t('services.duplicateName')}>
                         <AlertTriangle size={12} className="text-amber-600" />
                       </span>
                     )}
@@ -220,7 +224,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
                   {entry.port ? (
                     <span className={cn(entry.conflicts.port && 'text-amber-700')}>{entry.port}</span>
                   ) : (
-                    <span className="text-text-muted" title="No server.port declared in this repository">
+                    <span className="text-text-muted" title={t('services.noPort')}>
                       —
                     </span>
                   )}
@@ -335,6 +339,7 @@ function ServiceDetail({
   onClose: () => void
 }) {
   const profiles = Object.keys(entry.feign_bindings)
+  const t = useT()
   return (
     <div className="rounded-lg border border-border bg-surface p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
@@ -349,7 +354,7 @@ function ServiceDetail({
         <button
           className="btn btn-secondary btn-sm flex-shrink-0"
           onClick={onClose}
-          aria-label="Close service detail"
+          aria-label={t('services.closeDetail')}
         >
           <X size={13} />
         </button>

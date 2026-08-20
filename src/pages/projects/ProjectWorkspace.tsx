@@ -317,6 +317,7 @@ function ProjectWorkspaceView({
     tasks: projectTasks?.total,
   }
 
+  const t = useT()
   return (
     <AskAnchorProvider>
     <div className="min-h-screen">
@@ -363,7 +364,7 @@ function ProjectWorkspaceView({
             </button>
             <button className="btn btn-primary" onClick={() => setNewTaskOpen(true)}>
               <Plus size={15} />
-              New Task
+              {t('common.newTask')}
             </button>
           </div>
         </div>
@@ -575,10 +576,11 @@ export function ProjectFindingsSection() {
 
 export function ProjectServicesSection() {
   const { project } = useProjectWorkspace()
+  const t = useT()
   return (
     <TabSection
-      title="Services"
-      description="Every deployable process in the published snapshot, read from the code that declares it"
+      title={t('services.title')}
+      description={t('services.subtitle')}
     >
       <ServiceCatalogue projectId={project.id} />
     </TabSection>
@@ -588,10 +590,11 @@ export function ProjectServicesSection() {
 export function ProjectImpactSection() {
   const { project } = useProjectWorkspace()
   const [searchParams] = useSearchParams()
+  const t = useT()
   return (
     <TabSection
-      title="Impact"
-      description="Trace a change out to the repositories, modules and environments it reaches"
+      title={t('impact.title')}
+      description={t('impact.subtitle')}
     >
       {/* Keyed on the seeds so following a second link remounts with them, rather
           than leaving the previous answer on screen. */}
@@ -672,10 +675,11 @@ export function ProjectSettingsSection() {
     onError: () => toast.error('Failed to save'),
   })
 
+  const t = useT()
   return (
     <div className="space-y-4">
       <TabSection
-        title="General"
+        title={t('settings.general')}
         description="Name, description, and the conventions injected into every task"
       >
         <form
@@ -912,10 +916,11 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
 
   const isPending = createMutation.isPending || updateMutation.isPending
 
+  const t = useT()
   return (
     <>
       <TabSection
-        title="Repositories"
+        title={t('repositories.title')}
         description="Repositories that belong to this project"
         actions={
           <div className="flex items-center gap-2">
@@ -957,7 +962,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
           ) : (
             <EmptyState
               icon={GitBranch}
-              title="No repositories yet"
+              title={t('repositories.none.title')}
               description="Import them from this project's git connection, or add one by hand"
               action={{ label: 'Import from provider', onClick: () => setImportOpen(true) }}
             />
@@ -1235,9 +1240,10 @@ function ProjectAgentsTab({
     (a) => !assigned.some((as) => as.id === a.id)
   )
 
+  const t = useT()
   return (
     <TabSection
-      title="Assigned Agents"
+      title={t('agents.title')}
       description="Agents that can run tasks for this project"
       actions={
         <button
@@ -1385,9 +1391,10 @@ function ProjectConnectionsTab({ projectId }: { projectId: string }) {
     },
   })
 
+  const t = useT()
   return (
     <TabSection
-      title="Connection Overrides"
+      title={t('settings.connections')}
       description="Override default connections for this project"
       actions={
         <button
@@ -1506,15 +1513,16 @@ function ProjectTasksTab({
 
   const tasks = data?.items ?? []
 
+  const t = useT()
   return (
     <TabSection
-      title="Task History"
+      title={t('tasks.title')}
       description={`All tasks run for this project (${data?.total ?? 0} total)`}
       flush
       actions={
         <button className="btn btn-primary btn-sm" onClick={onCreateTask}>
           <Plus size={13} />
-          New Task
+          {t('common.newTask')}
         </button>
       }
     >
@@ -1524,9 +1532,9 @@ function ProjectTasksTab({
         </div>
       ) : tasks.length === 0 ? (
         <EmptyState
-          title="No tasks yet"
+          title={t('tasks.none.title')}
           description="Create the first task for this project"
-          action={{ label: '+ New Task', onClick: onCreateTask }}
+          action={{ label: `+ ${t('common.newTask')}`, onClick: onCreateTask }}
         />
       ) : (
         <table>
@@ -1676,9 +1684,10 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
     )
   }
 
+  const t = useT()
   return (
     <TabSection
-      title="Slack Channels"
+      title={t('settings.slack')}
       description="Configure Slack channels for task intake and outbound notifications"
       actions={
         <button className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)}>
@@ -1690,7 +1699,7 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
         <div className="py-8 text-center text-text-muted text-[13px]">Loading...</div>
       ) : !channels || channels.length === 0 ? (
         <EmptyState
-          title="No channels connected"
+          title={t('settings.slack.none')}
           description="Henüz kanal bağlanmamış. + Add Channel ile başlayın."
           action={{ label: '+ Add Channel', onClick: () => setAddOpen(true) }}
         />

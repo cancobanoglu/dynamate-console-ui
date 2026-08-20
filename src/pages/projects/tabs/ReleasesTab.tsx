@@ -8,6 +8,7 @@ import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
 import { cn } from '../../../lib/utils'
 import type { ReleaseRecord } from '../../../types'
+import { useT } from '../../../i18n/context'
 
 /**
  * What we agreed to ship, as opposed to what is running.
@@ -50,10 +51,11 @@ export function ReleasesTab({ projectId }: { projectId: string }) {
   const items = data?.items ?? []
   const available = environments?.environments ?? []
 
+  const t = useT()
   return (
     <div className="space-y-4">
       <TabSection
-        title="Releases"
+        title={t('releases.title')}
         description="Frozen from an environment — what we agreed to ship, not what happens to be running"
         actions={
           <button className="btn btn-primary btn-sm" onClick={() => setCutting((c) => !c)}>
@@ -83,13 +85,13 @@ export function ReleasesTab({ projectId }: { projectId: string }) {
               </select>
               <input
                 className="input max-w-[140px]"
-                placeholder="Name e.g. 9.22"
+                placeholder={t('releases.name')}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
               <input
                 className="input max-w-[110px]"
-                placeholder="Candidate"
+                placeholder={t('releases.candidate')}
                 value={candidate}
                 onChange={(event) => setCandidate(event.target.value)}
               />
@@ -109,7 +111,7 @@ export function ReleasesTab({ projectId }: { projectId: string }) {
         ) : items.length === 0 ? (
           <EmptyState
             icon={Rocket}
-            title="No releases yet"
+            title={t('releases.none.title')}
             description="A release is cut from an environment. Freeze what test is running and it stops moving while test carries on."
             action={{ label: 'Cut a release', onClick: () => setCutting(true) }}
           />

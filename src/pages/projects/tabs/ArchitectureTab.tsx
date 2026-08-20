@@ -11,6 +11,7 @@ import { StaleScanBanner } from '../../../components/evidence/StaleScanBanner'
 import { ScanProgressPanel } from '../../../components/system-map/ScanProgressPanel'
 import { cn } from '../../../lib/utils'
 import type { SystemEntity } from '../../../types'
+import { useT } from '../../../i18n/context'
 
 const PAGE_SIZE = 25
 
@@ -65,6 +66,7 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const pageItems = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
+  const t = useT()
   return (
     <div className="space-y-4">
       <StaleScanBanner status={current?.status} error={snapshot?.error} />
@@ -79,7 +81,7 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
       )}
 
       <TabSection
-        title="Architecture"
+        title={t('architecture.title')}
         description="How the components of this system are connected, from the published snapshot"
         actions={
           <div className="flex items-center gap-3">
@@ -125,14 +127,14 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
         ) : entities.length === 0 ? (
           <EmptyState
             icon={Network}
-            title="No system entities yet"
-            description="Run a scan after attaching repositories"
+            title={t('architecture.none.title')}
+            description={t('architecture.none.description')}
           />
         ) : (
           <div className="space-y-2">
             <input
               className="input"
-              placeholder="Filter by name, coordinate, kind or path…"
+              placeholder={t('architecture.filter')}
               value={filter}
               onChange={(event) => {
                 setFilter(event.target.value)

@@ -1,6 +1,7 @@
 import { TabSection } from '../../../components/ui/TabSection'
 import { SectionPrerequisites } from '../../../components/evidence/SectionPrerequisites'
 import { LivePullRequests } from '../../../components/pull-requests/LivePullRequests'
+import { useT } from '../../../i18n/context'
 
 /**
  * Which code changes are active.
@@ -11,10 +12,11 @@ import { LivePullRequests } from '../../../components/pull-requests/LivePullRequ
  * whose only output was a section that said "No ingested pull requests".
  */
 export function PullRequestsTab({ projectId }: { projectId: string }) {
+  const t = useT()
   return (
     <div className="space-y-4">
       <TabSection
-        title="Open now"
+        title={t('pullRequests.title')}
         description="Read straight from the provider — what is in flight, grouped into the changes the pull requests belong to"
       >
         <LivePullRequests projectId={projectId} />

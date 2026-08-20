@@ -9,6 +9,7 @@ import { ExternalLink, Radar, Sparkles, Trash2, X } from 'lucide-react'
 import { copilotApi } from '../../lib/api'
 import { useAskAnchor, type AskAnchor } from './askAnchorContext'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
+import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { CopilotAnswer, CopilotCitation, CopilotThreadMessage } from '../../types'
 
@@ -24,15 +25,15 @@ export const ASK_PANEL_WIDTH_PX = 400
 
 type CopilotMessage = CopilotThreadMessage
 
-const SNAPSHOT_LABELS: Record<string, { label: string; className: string }> = {
-  completed: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
-  fresh: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
-  running: { label: 'Scanning…', className: 'border-accent/30 bg-accent-light text-accent' },
-  queued: { label: 'Scan queued', className: 'border-accent/30 bg-accent-light text-accent' },
-  stale: { label: 'Snapshot stale', className: 'border-amber-200 bg-amber-50 text-amber-700' },
-  failed: { label: 'Scan failed', className: 'border-red-200 bg-red-50 text-red-700' },
-  never_scanned: { label: 'Never scanned', className: 'border-border bg-surface-muted text-text-muted' },
-}
+const SNAPSHOT_LABELS = {
+  completed: { key: 'ask.snapshot.fresh', title: 'ask.snapshot.fresh.title', className: 'border-green-200 bg-green-50 text-green-700' },
+  fresh: { key: 'ask.snapshot.fresh', title: 'ask.snapshot.fresh.title', className: 'border-green-200 bg-green-50 text-green-700' },
+  running: { key: 'ask.snapshot.scanning', title: 'ask.snapshot.fresh.title', className: 'border-accent/30 bg-accent-light text-accent' },
+  queued: { key: 'ask.snapshot.queued', title: 'ask.snapshot.fresh.title', className: 'border-accent/30 bg-accent-light text-accent' },
+  stale: { key: 'ask.snapshot.stale', title: 'ask.snapshot.stale.title', className: 'border-amber-200 bg-amber-50 text-amber-700' },
+  failed: { key: 'ask.snapshot.failed', title: 'ask.snapshot.stale.title', className: 'border-red-200 bg-red-50 text-red-700' },
+  never_scanned: { key: 'ask.snapshot.never', title: 'ask.snapshot.never.title', className: 'border-border bg-surface-muted text-text-muted' },
+} as const
 
 export interface AskDynamatePanelProps {
   projectId: string
@@ -124,6 +125,7 @@ export function AskDynamatePanel({
   const scopeType = scopeTypeProp ?? anchor.kind
   const scopeId = scopeIdProp ?? (scopeTypeProp ? undefined : anchor.id)
   const scopeLabel = scopeIdProp ?? (scopeTypeProp ? undefined : anchor.label)
+  const t = useT()
   const [question, setQuestion] = useState('')
   const [conversationId, setConversationId] = useState<string>()
   const [messages, setMessages] = useState<CopilotMessage[]>([])
@@ -193,7 +195,7 @@ export function AskDynamatePanel({
     // nothing to say why, so it is cleared and the failure is stated.
     onError: () => {
       setPending(null)
-      toast.error('Copilot could not answer')
+      toast.error(t('ask.failed'))
     },
   })
 
@@ -229,7 +231,9 @@ export function AskDynamatePanel({
 
   if (!open) return null
 
-  const snapshotMeta = SNAPSHOT_LABELS[snapshotStatus] ?? SNAPSHOT_LABELS.never_scanned
+  const snapshotMeta =
+    SNAPSHOT_LABELS[snapshotStatus as keyof typeof SNAPSHOT_LABELS] ??
+    SNAPSHOT_LABELS.never_scanned
 
   return createPortal(
     <>
@@ -238,7 +242,7 @@ export function AskDynamatePanel({
           live so you can scroll to the thing you are asking about. */}
       <button
         type="button"
-        aria-label="Close Ask Dynamate"
+        aria-label={t('ask.close')}
         onClick={onClose}
         className="fixed inset-0 z-30 bg-[#0F0F0E]/40 backdrop-blur-[1px] sm:hidden"
       />
@@ -260,7 +264,7 @@ export function AskDynamatePanel({
             full width already and there is nothing to trade. */}
         <div
           role="separator"
-          aria-label="Resize Ask Dynamate"
+          aria-label={t('ask.resize')}
           aria-orientation="vertical"
           onMouseDown={() => {
             dragging.current = true
@@ -274,7 +278,7 @@ export function AskDynamatePanel({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-accent">
               <Sparkles size={14} />
-              <p className="text-[13px] font-semibold text-text-primary">Ask Dynamate</p>
+              <p className="text-[13px] font-semibold text-text-primary">{t('ask.title')}</p>
             </div>
             <p className="mt-0.5 truncate text-[12px] text-text-secondary">{projectName}</p>
           </div>
@@ -284,7 +288,7 @@ export function AskDynamatePanel({
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={clearThread}
-                title="Start a new thread"
+                title={t('ask.newThread')}
               >
                 <Trash2 size={12} />
               </button>
@@ -302,10 +306,10 @@ export function AskDynamatePanel({
             )}
           >
             <Radar size={10} />
-            {snapshotMeta.label}
+            {t(snapshotMeta.key)}
           </span>
           <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[10px] font-medium text-text-muted">
-            mutate blocked
+            {t('ask.mutateBlocked')}
           </span>
           {scopeType !== 'project' && scopeLabel && (
             <span
@@ -332,7 +336,7 @@ export function AskDynamatePanel({
         {messages.length === 0 && !pending ? (
           <div className="space-y-2">
             <p className="text-[12px] text-text-muted">
-              Evidence-grounded answers only. Try a question the snapshot can answer:
+              {t('ask.intro')}
             </p>
             <div className="flex flex-col gap-1.5">
               {prompts.map((prompt) => (
@@ -355,13 +359,13 @@ export function AskDynamatePanel({
             {pending && <PendingTurn turn={pending} />}
             {latest?.degraded_reason && (
               <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900">
-                <p className="mb-0.5 font-semibold">Answered without the model</p>
+                <p className="mb-0.5 font-semibold">{t('ask.answeredWithoutModel')}</p>
                 {latest.degraded_reason}
               </div>
             )}
             {unanswered.length > 0 && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                <p className="mb-1 font-semibold">Not covered by this snapshot</p>
+                <p className="mb-1 font-semibold">{t('ask.notCovered')}</p>
                 <ul className="list-disc space-y-1 pl-4">
                   {unanswered.map((item) => (
                     <li key={item}>{item}</li>
@@ -374,7 +378,7 @@ export function AskDynamatePanel({
 
             {followups.length > 0 && !ask.isPending && (
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-text-muted">Ask next</p>
+                <p className="text-[11px] font-semibold text-text-muted">{t('ask.askNext')}</p>
                 {followups.map((item) => (
                   <button
                     key={item}
@@ -410,7 +414,7 @@ export function AskDynamatePanel({
               disabled={ask.isPending}
             />
             <button className="btn btn-primary" type="submit" disabled={!question.trim() || ask.isPending}>
-              {ask.isPending ? '…' : 'Ask'}
+              {ask.isPending ? '…' : t('ask.send')}
             </button>
           </div>
         </form>
@@ -426,10 +430,11 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
   const isUser = message.role === 'user'
   const degraded = message.meta?.degraded === true
 
+  const t = useT()
   return (
     <div className={cn('rounded-lg px-3 py-2 text-[13px]', isUser ? 'bg-accent-light/60 text-text-primary' : 'border border-border bg-bg/50')}>
       <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-        {isUser ? 'You' : 'Dynamate'}
+        {isUser ? t('ask.you') : 'Dynamate'}
       </p>
       <Answer text={message.content} />
 
@@ -441,9 +446,9 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
           {degraded && (
             <span
               className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[10px] font-medium text-text-muted"
-              title="The reasoning engine was unavailable; this is a deterministic keyword match."
+              title={t('ask.limitedMode.title')}
             >
-              limited mode
+              {t('ask.limitedMode')}
             </span>
           )}
         </div>
@@ -494,6 +499,7 @@ function PendingTurn({
 }: {
   turn: { question: string; answer: string; activity: string[] }
 }) {
+  const t = useT()
   return (
     <div className="space-y-2">
       <div className="ml-auto w-fit max-w-[85%] rounded-lg bg-accent-light px-3 py-2 text-[12.5px] text-text-primary">
@@ -518,7 +524,7 @@ function PendingTurn({
         </div>
       ) : (
         <p className="text-[12px] text-text-muted">
-          {turn.activity.length > 0 ? 'Reading the system…' : 'Thinking…'}
+          {turn.activity.length > 0 ? t('ask.reading') : t('ask.thinking')}
         </p>
       )}
     </div>
@@ -642,10 +648,11 @@ function ConfidenceBadge({ value }: { value?: number | null }) {
 
 /** Each citation is a SystemEvidence row: a file, a line range, and a commit SHA. */
 function CitationList({ citations }: { citations: CopilotCitation[] }) {
+  const t = useT()
   return (
     <details className="rounded-lg border border-border bg-bg/40 px-3 py-2">
       <summary className="cursor-pointer text-[11px] font-semibold text-text-muted">
-        Evidence ({citations.length})
+        {t('ask.evidence', { count: citations.length })}
       </summary>
       <ul className="mt-2 space-y-2">
         {citations.map((item) => {
@@ -663,7 +670,7 @@ function CitationList({ citations }: { citations: CopilotCitation[] }) {
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                    title="Azure DevOps'ta aç"
+                    title={t('ask.openInAzure')}
                   >
                     <code>{item.citation ?? item.path ?? '—'}</code>
                     <ExternalLink size={9} className="flex-shrink-0 opacity-70" />
@@ -696,15 +703,16 @@ function evidenceClass(item: unknown): string {
 }
 
 export function AskDynamateChip({ onClick }: { onClick: () => void }) {
+  const t = useT()
   return createPortal(
     <button
       type="button"
       onClick={onClick}
       className="fixed bottom-6 right-6 z-20 flex items-center gap-2 rounded-full border border-accent/30 bg-surface px-3 py-2 text-[13px] font-semibold text-accent shadow-sm hover:bg-accent-light"
-      aria-label="Open Ask Dynamate"
+      aria-label={t('ask.open')}
     >
       <Sparkles size={14} />
-      Ask Dynamate
+      {t('ask.title')}
     </button>,
     document.body
   )

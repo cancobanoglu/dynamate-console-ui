@@ -4,6 +4,7 @@ import { AlertTriangle, Bot, Layers, Network, Radar, Rocket, ShieldAlert } from 
 import { toast } from 'sonner'
 import { homeApi, systemApi } from '../../lib/api'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
+import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { ProjectHome as ProjectHomeData } from '../../types'
 
@@ -19,6 +20,7 @@ import type { ProjectHome as ProjectHomeData } from '../../types'
  * waits on Azure is a home page nobody keeps open.
  */
 export function ProjectHome({ projectId }: { projectId: string }) {
+  const t = useT()
   const { data, isLoading } = useQuery({
     queryKey: ['home', projectId],
     queryFn: () => homeApi.get(projectId),
@@ -26,7 +28,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
   })
 
   if (isLoading) {
-    return <p className="py-10 text-center text-[13px] text-text-muted">Reading the system…</p>
+    return <p className="py-10 text-center text-[13px] text-text-muted">{t('home.loading')}</p>
   }
   if (!data) return null
 
@@ -46,39 +48,39 @@ export function ProjectHome({ projectId }: { projectId: string }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Block
           icon={Network}
-          title="System"
-          question="What is this made of?"
+          title={t('home.system')}
+          question={t('home.system.q')}
           footer={
             data.system.scanned_at
-              ? `Scanned ${new Date(data.system.scanned_at).toLocaleString()}`
-              : 'Never scanned'
+              ? t('home.scannedAt', { when: new Date(data.system.scanned_at).toLocaleString() })
+              : t('home.neverScanned')
           }
         >
           <Stats
             items={[
-              { label: 'repositories', value: data.system.repositories, to: `/projects/${projectId}/repositories` },
-              { label: 'services', value: data.system.services, to: `/projects/${projectId}/services` },
-              { label: 'entities', value: data.system.entities, to: `/projects/${projectId}/architecture` },
-              { label: 'relationships', value: data.system.relationships },
+              { label: t('home.stat.repositories'), value: data.system.repositories, to: `/projects/${projectId}/repositories` },
+              { label: t('home.stat.services'), value: data.system.services, to: `/projects/${projectId}/services` },
+              { label: t('home.stat.entities'), value: data.system.entities, to: `/projects/${projectId}/architecture` },
+              { label: t('home.stat.relationships'), value: data.system.relationships },
             ]}
           />
         </Block>
 
         <Block
           icon={Layers}
-          title="Changes"
-          question="What is moving?"
+          title={t('home.changes')}
+          question={t('home.changes.q')}
           footer={
             <Link to={`/projects/${projectId}/pull-requests`} className="text-accent">
-              Open pull requests are read live on their own screen →
+              {t('home.prsLiveElsewhere')}
             </Link>
           }
         >
           <Stats
             items={[
-              { label: 'active changes', value: data.changes.active, to: `/projects/${projectId}/change-sets` },
-              { label: 'linked pull requests', value: data.changes.linked_pull_requests },
-              { label: 'agent runs going', value: data.attention.running_tasks, to: `/projects/${projectId}/tasks` },
+              { label: t('home.stat.activeChanges'), value: data.changes.active, to: `/projects/${projectId}/change-sets` },
+              { label: t('home.stat.linkedPrs'), value: data.changes.linked_pull_requests },
+              { label: t('home.stat.runningTasks'), value: data.attention.running_tasks, to: `/projects/${projectId}/tasks` },
             ]}
           />
           {data.changes.recent.length > 0 && (
@@ -93,9 +95,9 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                   <Link to={`/change-sets/${change.id}`} className="min-w-0 flex-1 truncate text-text-secondary hover:text-accent">
                     {change.title}
                   </Link>
-                  <span className="text-[11px] text-text-muted">{change.repositories} repos</span>
+                  <span className="text-[11px] text-text-muted">{t('home.repositoriesChanged', { count: change.repositories })}</span>
                   {change.stale && (
-                    <span className="text-[11px] text-amber-700">snapshot moved</span>
+                    <span className="text-[11px] text-amber-700">{t('home.snapshotMoved')}</span>
                   )}
                 </li>
               ))}
@@ -103,7 +105,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
           )}
         </Block>
 
-        <Block icon={Rocket} title="Delivery" question="What is running, and what are we shipping?">
+        <Block icon={Rocket} title={t('home.delivery')} question={t('home.delivery.q')}>
           <ul className="space-y-1">
             {data.delivery.environments.map((environment) => (
               <li key={environment.label} className="flex flex-wrap items-center gap-2 text-[12.5px]">
@@ -113,10 +115,10 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                 >
                   {environment.label}
                 </Link>
-                <span className="text-text-muted">{environment.services} services</span>
+                <span className="text-text-muted">{t('home.env.services', { count: environment.services })}</span>
                 {environment.drifted > 0 && (
                   <span className="text-amber-700" title="Running a commit on the branch the scan reads, but not the one it read">
-                    {environment.drifted} on other commits
+                    {t('home.env.otherCommits', { count: environment.drifted })}
                   </span>
                 )}
                 {/* Not a warning. The scan reads one branch per repository, and
@@ -126,9 +128,9 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                     unresolvable service among twenty-two is a different story. */}
                 {environment.not_read > 0 && (
                   <span className="text-text-muted">
-                    {environment.not_read} not read
+                    {t('home.env.notRead', { count: environment.not_read })}
                     {environment.not_read === environment.services && environment.branches.length === 1
-                      ? ` (built from ${environment.branches[0]})`
+                      ? ` (${t('home.env.builtFrom', { branch: environment.branches[0] })})`
                       : ''}
                   </span>
                 )}
@@ -136,7 +138,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                   // One environment running many BOM versions is not obviously
                   // wrong, but it is worth knowing before anyone says "test is
                   // on 0.1.x".
-                  <span className="text-text-muted">{environment.bom_versions.length} BOM versions</span>
+                  <span className="text-text-muted">{t('home.env.bomVersions', { count: environment.bom_versions.length })}</span>
                 )}
               </li>
             ))}
@@ -160,19 +162,19 @@ export function ProjectHome({ projectId }: { projectId: string }) {
 
         <Block
           icon={Bot}
-          title="Automation"
-          question="How is the agent work going?"
+          title={t('home.automation')}
+          question={t('home.automation.q')}
           footer={
             <Link to={`/projects/${projectId}/tasks`} className="text-accent">
-              Every run, with its logs →
+              {t('home.everyRun')}
             </Link>
           }
         >
           <Stats
             items={[
-              { label: 'runs completed', value: data.automation.completed },
-              { label: 'failed', value: data.automation.failed },
-              { label: 'running now', value: data.automation.active },
+              { label: t('home.stat.runsCompleted'), value: data.automation.completed },
+              { label: t('home.stat.failed'), value: data.automation.failed },
+              { label: t('home.stat.runningNow'), value: data.automation.active },
             ]}
           />
           {data.automation.avg_duration_seconds != null && (
@@ -184,9 +186,9 @@ export function ProjectHome({ projectId }: { projectId: string }) {
           <Activity daily={data.automation.daily} />
         </Block>
 
-        <Block icon={AlertTriangle} title="Attention" question="What is wrong?">
+        <Block icon={AlertTriangle} title={t('home.attention')} question={t('home.attention.q')}>
           {data.attention.findings.length === 0 && blockers.length === 0 ? (
-            <p className="text-[13px] text-text-muted">Nothing inconsistent found in this snapshot.</p>
+            <p className="text-[13px] text-text-muted">{t('home.attention.clear')}</p>
           ) : (
             <ul className="space-y-1">
               {data.attention.findings.map((finding) => (
@@ -213,8 +215,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
       </div>
 
       <p className="text-[11.5px] text-text-muted">
-        <EvidenceBadge value="FACT" /> Every number here is counted from the published snapshot and
-        recorded state — none of it is estimated.
+        <EvidenceBadge value="FACT" /> {t('home.factNote')}
       </p>
     </div>
   )
@@ -238,14 +239,15 @@ function NeverScanned({ projectId, repositories }: { projectId: string; reposito
     onError: () => toast.error('Failed to start scan'),
   })
 
+  const t = useT()
   return (
     <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center">
       <Radar size={20} className="mx-auto mb-3 text-text-muted" />
-      <h3 className="text-[15px] font-semibold text-text-primary">This system has not been read yet</h3>
+      <h3 className="text-[15px] font-semibold text-text-primary">{t('home.neverRead.title')}</h3>
       <p className="mx-auto mt-1 max-w-md text-[13px] text-text-secondary">
         {repositories > 0
-          ? `${repositories} repositories are connected. Scanning reads their build files and configuration and builds the snapshot every other section works from.`
-          : 'Connect repositories first — there is nothing to read yet.'}
+          ? t('home.neverRead.withRepos', { count: repositories })
+          : t('home.neverRead.withoutRepos')}
       </p>
       {repositories > 0 && (
         <button
@@ -253,7 +255,7 @@ function NeverScanned({ projectId, repositories }: { projectId: string; reposito
           disabled={scan.isPending}
           className="mt-4 rounded-md bg-accent px-4 py-2 text-[13px] font-medium text-white disabled:opacity-60"
         >
-          {scan.isPending ? 'Starting…' : 'Scan the system'}
+          {scan.isPending ? t('home.neverRead.scanning') : t('home.neverRead.scan')}
         </button>
       )}
       {repositories === 0 && (
@@ -261,7 +263,7 @@ function NeverScanned({ projectId, repositories }: { projectId: string; reposito
           to={`/projects/${projectId}/repositories`}
           className="mt-4 inline-block rounded-md border border-border px-4 py-2 text-[13px] font-medium text-text-primary"
         >
-          Add repositories
+          {t('home.neverRead.addRepos')}
         </Link>
       )}
     </div>
@@ -280,6 +282,7 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
   const blocker = data.attention.release_blockers[0]
   const high = data.attention.findings.find((f) => f.severity === 'high')
 
+  const t = useT()
   return (
     <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
       <ShieldAlert size={16} className="mt-0.5 flex-shrink-0 text-amber-700" />
@@ -289,8 +292,12 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
             <Link to={`/projects/${projectId}/releases`} className="font-semibold underline">
               {blocker.release}
             </Link>{' '}
-            is not ready to go out: {blocker.status === 'UNKNOWN' ? 'not enough evidence' : 'blocked'},
-            risk {blocker.risk}.
+            {t('home.notReady', {
+              release: '',
+              reason:
+                blocker.status === 'UNKNOWN' ? t('home.notEnoughEvidence') : t('home.blocked'),
+              risk: blocker.risk,
+            })}
           </p>
         )}
         {high && (
@@ -298,11 +305,11 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
             <Link to={`/projects/${projectId}/findings`} className="font-semibold underline">
               {high.title}
             </Link>{' '}
-            — {high.count} of them, and no single repository shows it.
+            — {t('home.highFinding', { count: high.count })}
           </p>
         )}
         <p className="mt-0.5 text-[11px] opacity-80">
-          Class: POLICY — produced by the rule engine and the findings checks, not by a model.
+          {t('home.policyNote')}
         </p>
       </div>
     </div>
