@@ -1272,6 +1272,24 @@ export interface ProjectHome {
       reasons: string[]
     }>
   }
+  automation: {
+    total: number
+    completed: number
+    failed: number
+    active: number
+    avg_duration_seconds: number | null
+    daily: Array<{ date: string; done: number; failed: number }>
+    time_saved_hours: number | null
+    cost_saved_usd: number | null
+    /** What the saving rests on. `assumed` means nobody configured its inputs. */
+    savings_basis: {
+      class: string
+      baseline_minutes_source: string
+      hourly_rate_usd: number
+      hourly_rate_source: string
+      assumed: boolean
+    } | null
+  }
   attention: {
     findings: Array<{ kind: string; title: string; severity: string; count: number }>
     release_blockers: Array<{ release: string; status: string; risk: string }>

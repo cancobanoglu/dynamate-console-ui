@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Layers, Network, Radar, Rocket, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, Bot, Layers, Network, Radar, Rocket, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { homeApi, systemApi } from '../../lib/api'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
@@ -158,6 +158,33 @@ export function ProjectHome({ projectId }: { projectId: string }) {
           )}
         </Block>
 
+        <Block
+          icon={Bot}
+          title="Automation"
+          question="How is the agent work going?"
+          footer={
+            <Link to={`/projects/${projectId}/tasks`} className="text-accent">
+              Every run, with its logs →
+            </Link>
+          }
+        >
+          <Stats
+            items={[
+              { label: 'runs completed', value: data.automation.completed },
+              { label: 'failed', value: data.automation.failed },
+              { label: 'running now', value: data.automation.active },
+            ]}
+          />
+          {data.automation.avg_duration_seconds != null && (
+            <p className="mt-2 text-[12px] text-text-secondary">
+              Average run {formatDuration(data.automation.avg_duration_seconds)}
+              {data.automation.total > 0 && ` · ${data.automation.total} in the last 14 days`}
+            </p>
+          )}
+          <Activity daily={data.automation.daily} />
+          <Savings automation={data.automation} />
+        </Block>
+
         <Block icon={AlertTriangle} title="Attention" question="What is wrong?">
           {data.attention.findings.length === 0 && blockers.length === 0 ? (
             <p className="text-[13px] text-text-muted">Nothing inconsistent found in this snapshot.</p>
@@ -281,6 +308,67 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
       </div>
     </div>
   )
+}
+
+/** Fourteen days of runs, as bars. Nothing to read when nothing ran. */
+function Activity({ daily }: { daily: ProjectHomeData['automation']['daily'] }) {
+  const peak = Math.max(1, ...daily.map((d) => d.done + d.failed))
+  if (daily.every((d) => d.done + d.failed === 0)) return null
+  return (
+    <div className="mt-3 flex h-10 items-end gap-[3px]" aria-hidden>
+      {daily.map((day) => (
+        <div
+          key={day.date}
+          className="flex-1"
+          title={`${day.date}: ${day.done} done, ${day.failed} failed`}
+        >
+          {day.failed > 0 && (
+            <div className="w-full bg-red-400" style={{ height: `${(day.failed / peak) * 34}px` }} />
+          )}
+          <div
+            className="w-full bg-accent"
+            style={{ height: `${(day.done / peak) * 34}px`, minHeight: day.done ? 2 : 0 }}
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Time and money saved — an assumption, and shown as one.
+ *
+ * With nothing configured it is the completed-run count times a hard-coded two
+ * hours times a default fifty dollars an hour. It sat unlabelled next to counts
+ * the platform had actually measured, which is the one thing this product is
+ * supposed not to do.
+ */
+function Savings({ automation }: { automation: ProjectHomeData['automation'] }) {
+  const basis = automation.savings_basis
+  if (!basis || automation.time_saved_hours == null) return null
+  return (
+    <p className="mt-2 text-[11.5px] text-text-muted">
+      <EvidenceBadge value={basis.class} className="mr-1.5" />
+      {automation.time_saved_hours.toFixed(1)}h
+      {automation.cost_saved_usd != null && ` · $${automation.cost_saved_usd.toFixed(0)}`} saved
+      {basis.assumed ? (
+        <>
+          {' '}— assuming each run replaces 2 hours of work at $
+          {basis.hourly_rate_usd}/h. Nothing here is measured; set a baseline per agent to
+          make it mean something.
+        </>
+      ) : (
+        <> at ${basis.hourly_rate_usd}/h, from the configured per-agent baselines.</>
+      )}
+    </p>
+  )
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return rest ? `${minutes}m ${rest}s` : `${minutes}m`
 }
 
 function Block({
