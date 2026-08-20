@@ -34,6 +34,7 @@ import type {
   ImpactReport,
   LivePullRequest,
   LivePullRequests,
+  PullRequestDetail,
   ServiceCatalogue,
   SystemFindings,
   SystemEntity,
@@ -359,6 +360,11 @@ export const livePullRequestsApi = {
   list: (projectId: string) =>
     api
       .get<LivePullRequests>(`/v1/projects/${projectId}/pull-requests/live`)
+      .then((r) => r.data),
+  /** Everything a reviewer would otherwise assemble from five screens. */
+  detail: (projectId: string, number: number) =>
+    api
+      .get<PullRequestDetail>(`/v1/projects/${projectId}/pull-requests/${number}/detail`)
       .then((r) => r.data),
   /** Hand a pull request to a review agent, with the graph evidence attached. */
   review: (projectId: string, pr: LivePullRequest & { agent_slug?: string }) =>

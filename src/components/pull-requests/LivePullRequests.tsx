@@ -210,8 +210,18 @@ function PullRequestRow({ pr, projectId }: { pr: LivePullRequest; projectId: str
   })
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 last:border-b-0">
-      <span className="font-mono text-[12px] text-text-muted">!{pr.number}</span>
-      <span className="min-w-0 flex-1 truncate text-[12.5px] text-text-primary">{pr.title}</span>
+      <Link
+        to={`/projects/${projectId}/pull-requests/${pr.number}`}
+        className="font-mono text-[12px] text-text-muted hover:text-accent"
+      >
+        !{pr.number}
+      </Link>
+      <Link
+        to={`/projects/${projectId}/pull-requests/${pr.number}`}
+        className="min-w-0 flex-1 truncate text-[12.5px] text-text-primary hover:text-accent"
+      >
+        {pr.title}
+      </Link>
       <span className="font-mono text-[11px] text-text-muted">
         {pr.source_branch} → {pr.target_branch}
       </span>

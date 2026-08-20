@@ -1097,3 +1097,40 @@ export interface SystemFindings {
   total: number
   repositories_failed: Array<{ slug?: string; repo_url?: string; error?: string }>
 }
+
+/** Whether a pull request's own build passed. */
+export interface DevVerification {
+  status: string
+  verified: boolean
+  build_id?: number
+  definition?: string
+  finished_at?: string | null
+  url?: string
+  detail?: string
+  class: string
+}
+
+export interface PullRequestDetail {
+  class: string
+  pull_request: LivePullRequest
+  dev_verification: DevVerification
+  changed_files: string[]
+  impact: {
+    primary?: Array<Record<string, unknown>>
+    direct_consumers?: Array<Record<string, unknown>>
+    transitive_consumers?: Array<Record<string, unknown>>
+    applications?: Array<Record<string, unknown>>
+    environments?: Array<Record<string, unknown>>
+    coverage_note?: string | null
+  } | null
+  policy: {
+    risk?: string
+    ai_may_approve?: boolean
+    blockers?: Array<{ code?: string; message?: string }>
+    signals?: string[]
+    tests?: Record<string, Array<Record<string, unknown>>>
+  } | null
+  change_set: { id: string; title: string; work_item_ref?: string | null; status: string } | null
+  review_task: { id: string; status: string; title: string; result?: unknown } | null
+  snapshot_id: string | null
+}

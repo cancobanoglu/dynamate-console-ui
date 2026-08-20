@@ -1,0 +1,261 @@
+import { Link, useParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  Bot, CheckCircle2, ExternalLink, FileCode2, HelpCircle, Layers, Rocket, ShieldAlert, XCircle,
+} from 'lucide-react'
+import { livePullRequestsApi } from '../../lib/api'
+import { TabSection } from '../../components/ui/TabSection'
+import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
+import { cn } from '../../lib/utils'
+import type { PullRequestDetail } from '../../types'
+
+/**
+ * One pull request, with the system around it.
+ *
+ * The list could say what is in flight; nothing could say what any of it meant.
+ * Deciding whether to merge meant opening the provider for the diff, the build
+ * page for whether it compiles, the map for what depends on it and the
+ * environments screen for what is running. This answers all four at once.
+ *
+ * Evidence classes stay apart: what the graph and the build report are FACT,
+ * what the rule engine concludes is POLICY, and an agent's reading is neither.
+ */
+export function PullRequestDetailPage() {
+  const { projectId, number } = useParams<{ projectId: string; number: string }>()
+  const queryClient = useQueryClient()
+  const prNumber = Number(number)
+
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['pull-request-detail', projectId, prNumber],
+    queryFn: () => livePullRequestsApi.detail(projectId!, prNumber),
+    retry: false,
+  })
+
+  const review = useMutation({
+    mutationFn: () => livePullRequestsApi.review(projectId!, data!.pull_request),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['pull-request-detail', projectId, prNumber] })
+      toast.success(`Review queued — ${result.changed_files} changed files, evidence attached`)
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? 'Could not start the review'),
+  })
+
+  if (isLoading) {
+    return <p className="p-8 text-center text-[13px] text-text-muted">Reading the pull request…</p>
+  }
+  if (isError || !data) {
+    return (
+      <div className="p-8 text-center">
+        <p className="text-[13px] text-text-muted">
+          {(error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
+            'This pull request could not be read.'}
+        </p>
+        <Link to={`/projects/${projectId}/pull-requests`} className="mt-2 inline-block text-[13px] text-accent">
+          Back to pull requests
+        </Link>
+      </div>
+    )
+  }
+
+  const pr = data.pull_request
+  const impact = data.impact
+  const policy = data.policy
+
+  return (
+    <div className="space-y-4 p-4 sm:p-6">
+      <div>
+        <Link to={`/projects/${projectId}/pull-requests`} className="text-[12px] text-text-muted hover:text-accent">
+          ← Pull requests
+        </Link>
+        <h1 className="mt-1 text-[22px] font-semibold leading-tight text-text-primary">
+          <span className="font-mono text-text-muted">!{pr.number}</span> {pr.title}
+        </h1>
+        <p className="mt-0.5 font-mono text-[12px] text-text-muted">
+          {pr.repository_slug ?? pr.repository_name} · {pr.source_branch} → {pr.target_branch} · {pr.author}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <DevBadge verification={data.dev_verification} />
+        {policy?.risk && (
+          <span
+            className={cn(
+              'rounded-full border px-2.5 py-1 text-[12px] font-medium',
+              policy.risk === 'HIGH'
+                ? 'border-red-200 bg-red-50 text-red-700'
+                : policy.risk === 'MEDIUM'
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-border bg-surface-muted text-text-secondary'
+            )}
+          >
+            risk {policy.risk}
+          </span>
+        )}
+        {pr.merge_status && pr.merge_status !== 'succeeded' && (
+          <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[12px] text-amber-800">
+            {pr.merge_status}
+          </span>
+        )}
+        {data.change_set ? (
+          <Link
+            to={`/change-sets/${data.change_set.id}`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-[12px] text-text-secondary hover:text-accent"
+          >
+            <Layers size={12} />
+            {data.change_set.work_item_ref ?? data.change_set.title}
+          </Link>
+        ) : (
+          <span className="rounded-full border border-dashed border-border px-2.5 py-1 text-[12px] text-text-muted">
+            no change set
+          </span>
+        )}
+        <button className="btn btn-secondary btn-sm" onClick={() => review.mutate()} disabled={review.isPending}>
+          <Bot size={12} />
+          {review.isPending ? 'Queuing…' : data.review_task ? 'Review again' : 'Review'}
+        </button>
+        {pr.web_url && (
+          <a href={pr.web_url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-[12px] font-medium text-accent">
+            <ExternalLink size={11} />
+            Open on Azure DevOps
+          </a>
+        )}
+      </div>
+
+      {data.review_task && (
+        <div className="rounded-lg border border-border bg-surface px-3 py-2.5 text-[13px]">
+          <Link to={`/tasks/${data.review_task.id}`} className="font-medium text-accent">
+            {data.review_task.title}
+          </Link>
+          <span className="ml-2 text-[12px] text-text-muted">{data.review_task.status}</span>
+        </div>
+      )}
+
+      <TabSection title="What this changes" description="Mapped from the changed files onto the published snapshot">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px] text-text-muted">
+          <span><span className="font-mono text-text-primary">{data.changed_files.length}</span> files</span>
+          <span><span className="font-mono text-text-primary">{impact?.primary?.length ?? 0}</span> components</span>
+          <span><span className="font-mono text-text-primary">{impact?.direct_consumers?.length ?? 0}</span> direct consumers</span>
+          <span><span className="font-mono text-text-primary">{impact?.transitive_consumers?.length ?? 0}</span> transitive</span>
+          <EvidenceBadge value="FACT" />
+        </div>
+
+        <ChipList label="Components" items={(impact?.primary ?? []).map((e) => String(e.name))} accent />
+        <ChipList label="Direct consumers" items={(impact?.direct_consumers ?? []).map((e) => String(e.name))} />
+        {(impact?.applications?.length ?? 0) > 0 && (
+          <ChipList label="Deployables" items={(impact!.applications ?? []).map((a) => String(a.name))} />
+        )}
+
+        {data.changed_files.length > 0 && (
+          <details className="mt-3">
+            <summary className="cursor-pointer text-[12px] text-text-secondary">Changed files</summary>
+            <ul className="mt-1.5 space-y-0.5">
+              {data.changed_files.map((file) => (
+                <li key={file} className="flex items-center gap-1.5 font-mono text-[11.5px] text-text-muted">
+                  <FileCode2 size={10} />
+                  {file}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        {impact?.coverage_note && (
+          <p className="mt-3 rounded border border-border bg-surface-muted px-2.5 py-2 text-[11.5px] text-text-muted">
+            {impact.coverage_note}
+          </p>
+        )}
+      </TabSection>
+
+      {(impact?.environments?.length ?? 0) > 0 && (
+        <TabSection
+          title="Environments running the affected code"
+          description="A reviewer who knows uat is running this reads the diff differently"
+        >
+          <ul className="space-y-1">
+            {(impact!.environments ?? []).map((environment, index) => (
+              <li key={index} className="flex flex-wrap items-center gap-2 rounded border border-border bg-bg px-2.5 py-1.5 text-[12px]">
+                <Rocket size={11} className="text-text-muted" />
+                <span className="font-medium text-text-primary">{String(environment.release)}</span>
+                <span className="text-text-secondary">{String(environment.service_key)}</span>
+                <span className="font-mono text-[11px] text-text-muted">{String(environment.image ?? 'unknown')}</span>
+                {environment.in_current_snapshot === false && (
+                  <span className="text-[11px] text-amber-700">running a commit this snapshot did not scan</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </TabSection>
+      )}
+
+      {policy && (
+        <TabSection title="Policy" description="Rule engine, not a judgement call">
+          <div className="space-y-2">
+            {(policy.blockers ?? []).map((blocker, index) => (
+              <p key={index} className="flex items-start gap-1.5 text-[13px] text-amber-800">
+                <ShieldAlert size={12} className="mt-0.5 flex-shrink-0" />
+                {blocker.message}
+              </p>
+            ))}
+            {(policy.signals ?? []).length > 0 && (
+              <p className="text-[12px] text-text-muted">{(policy.signals ?? []).join(' · ')}</p>
+            )}
+            {policy.ai_may_approve === false && (
+              <p className="text-[12px] text-text-muted">
+                Policy reserves sign-off on this change for a person.
+              </p>
+            )}
+          </div>
+        </TabSection>
+      )}
+    </div>
+  )
+}
+
+function DevBadge({ verification }: { verification: PullRequestDetail['dev_verification'] }) {
+  // "unknown" and "failed" mean very different things to someone deciding
+  // whether to merge, so they never share a colour.
+  const style = verification.verified
+    ? { className: 'border-accent/30 bg-accent-light text-accent', icon: CheckCircle2, label: 'Build passed' }
+    : verification.status === 'unknown'
+      ? { className: 'border-border bg-surface-muted text-text-muted', icon: HelpCircle, label: 'No build found' }
+      : { className: 'border-red-200 bg-red-50 text-red-700', icon: XCircle, label: `Build ${verification.status}` }
+  const Icon = style.icon
+  const content = (
+    <span
+      className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium', style.className)}
+      title={verification.detail ?? verification.definition}
+    >
+      <Icon size={12} />
+      {style.label}
+    </span>
+  )
+  return verification.url ? (
+    <a href={verification.url} target="_blank" rel="noopener noreferrer">{content}</a>
+  ) : (
+    content
+  )
+}
+
+function ChipList({ label, items, accent }: { label: string; items: string[]; accent?: boolean }) {
+  if (items.length === 0) return null
+  return (
+    <div className="mt-3">
+      <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">{label}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((item) => (
+          <span
+            key={item}
+            className={cn(
+              'rounded border px-1.5 py-0.5 font-mono text-[11px]',
+              accent ? 'border-accent/40 bg-accent-light text-accent' : 'border-border bg-bg text-text-secondary'
+            )}
+          >
+            {item}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}

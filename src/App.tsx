@@ -28,6 +28,7 @@ import {
   ProjectSettingsSection,
 } from './pages/projects/ProjectWorkspace'
 import { RepositoryDetail } from './pages/repositories/RepositoryDetail'
+import { PullRequestDetailPage } from './pages/pull-requests/PullRequestDetailPage'
 import { ChangeSetDetail } from './pages/changesets/ChangeSetDetail'
 import { ReleaseWorkspacePage } from './pages/releases/ReleaseWorkspacePage'
 import { ConnectionsPage } from './pages/connections/ConnectionsPage'
@@ -65,6 +66,7 @@ export default function App() {
               <Route path="repositories" element={<ProjectRepositoriesSection />} />
               <Route path="repositories/:repositoryId" element={<RepositoryDetail />} />
               <Route path="pull-requests" element={<ProjectPullRequestsSection />} />
+              <Route path="pull-requests/:number" element={<PullRequestDetailPage />} />
               <Route path="change-sets" element={<ProjectChangeSetsSection />} />
               <Route path="environments" element={<ProjectReleasesSection />} />
               <Route path="ask" element={<ProjectAskRedirect />} />
