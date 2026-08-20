@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm'
 import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Radar, Sparkles, Trash2, X } from 'lucide-react'
+import { ExternalLink, Radar, Sparkles, Trash2, X } from 'lucide-react'
 import { copilotApi } from '../../lib/api'
 import { useAskAnchor, type AskAnchor } from './askAnchorContext'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
@@ -654,7 +654,23 @@ function CitationList({ citations }: { citations: CopilotCitation[] }) {
             <li key={item.id} className="text-[11px]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <EvidenceBadge value={item.class} />
-                <code className="text-text-secondary">{item.citation ?? item.path ?? '—'}</code>
+                {/* A citation exists to be checked, so where the provider has a
+                    page for it — the file at that commit, the build, the pull
+                    request — the citation is the way there. */}
+                {item.url ? (
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                    title="Azure DevOps'ta aç"
+                  >
+                    <code>{item.citation ?? item.path ?? '—'}</code>
+                    <ExternalLink size={9} className="flex-shrink-0 opacity-70" />
+                  </a>
+                ) : (
+                  <code className="text-text-secondary">{item.citation ?? item.path ?? '—'}</code>
+                )}
                 {typeof sha === 'string' && (
                   <span className="text-text-muted">@ {sha.slice(0, 7)}</span>
                 )}

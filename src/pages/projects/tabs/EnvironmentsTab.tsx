@@ -202,12 +202,39 @@ function EnvironmentCard({
               {environment.services.map((service) => (
                 <tr key={service.service_key} className="border-t border-border">
                   <td className="px-3 py-1.5 text-text-primary">{service.service_key}</td>
-                  <td className="font-mono text-[11px] text-text-secondary">{service.image ?? '—'}</td>
+                  <td className="font-mono text-[11px] text-text-secondary">
+                    {/* The image tag carries the build id; the build is where its
+                        run, its logs and its commit all are. */}
+                    {service.build_url && service.image ? (
+                      <a
+                        href={service.build_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                        title="Build'i Azure DevOps'ta aç"
+                      >
+                        {service.image}
+                      </a>
+                    ) : (
+                      (service.image ?? '—')
+                    )}
+                  </td>
                   <td
                     className={cn('font-mono text-[11px]', RELATION[relationOf(service)].className)}
                     title={RELATION[relationOf(service)].title}
                   >
-                    {service.short_sha ?? '—'}
+                    {service.commit_url && service.short_sha ? (
+                      <a
+                        href={service.commit_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                      >
+                        {service.short_sha}
+                      </a>
+                    ) : (
+                      (service.short_sha ?? '—')
+                    )}
                   </td>
                   <td className="font-mono text-[11px] text-text-muted">
                     {service.source_branch ?? '—'}

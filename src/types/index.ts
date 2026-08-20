@@ -705,6 +705,8 @@ export interface CopilotCitation {
   excerpt?: string | null
   /** "path:start-end", ready to display. */
   citation?: string | null
+  /** Where this can be opened on the provider — a file, a commit, a build, a PR. */
+  url?: string | null
   extractor?: string
   metadata?: Record<string, unknown>
 }
@@ -986,6 +988,8 @@ export interface DeployedVersion {
   in_current_snapshot: boolean | null
   source_branch: string | null
   snapshot_relation: SnapshotRelation | null
+  commit_url?: string | null
+  build_url?: string | null
   notes: string[]
   class: string
 }
@@ -1199,6 +1203,9 @@ export interface EnvironmentService {
   in_current_snapshot: boolean | null
   source_branch: string | null
   snapshot_relation: SnapshotRelation | null
+  /** Where this commit and this build can be opened on the provider. */
+  commit_url?: string | null
+  build_url?: string | null
   notes: string[]
 }
 
