@@ -31,6 +31,7 @@ import type {
   SlackChannelOption,
   CurrentSystem,
   SystemScan,
+  EnvironmentsResponse,
   ImpactReport,
   LivePullRequest,
   LivePullRequests,
@@ -395,6 +396,11 @@ export const systemApi = {
   /** What the scan found wrong — derived from the snapshot, not from its stats. */
   findings: (projectId: string) =>
     api.get<SystemFindings>(`/v1/projects/${projectId}/system/findings`).then((r) => r.data),
+  /** What each environment is running, from the deployment manifests. */
+  environments: (projectId: string) =>
+    api
+      .get<EnvironmentsResponse>(`/v1/projects/${projectId}/system/deployments`)
+      .then((r) => r.data),
   /** Re-read deployment history from the git provider's pipelines. */
   syncDeployments: (projectId: string) =>
     api.post(`/v1/projects/${projectId}/system/deployments/sync`).then((r) => r.data),

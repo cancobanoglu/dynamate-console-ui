@@ -1134,3 +1134,36 @@ export interface PullRequestDetail {
   review_task: { id: string; status: string; title: string; result?: unknown } | null
   snapshot_id: string | null
 }
+
+/** One service running in one environment. */
+export interface EnvironmentService {
+  service_key: string
+  image: string | null
+  commit_sha: string | null
+  short_sha: string | null
+  bom_version: string | null
+  build_id: number | null
+  deployed_at: string | null
+  in_current_snapshot: boolean | null
+  notes: string[]
+}
+
+export interface EnvironmentState {
+  id: string
+  name: string
+  tenant: string | null
+  label: string
+  source_repository: string | null
+  source_path: string | null
+  synced_at: string | null
+  service_count: number
+  /** How much of this environment runs code the published snapshot never scanned. */
+  not_in_snapshot: number
+  services: EnvironmentService[]
+  class: string
+}
+
+export interface EnvironmentsResponse {
+  class: string
+  environments: EnvironmentState[]
+}

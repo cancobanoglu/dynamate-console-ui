@@ -72,7 +72,7 @@ import { ServiceCatalogue } from '../../components/catalogue/ServiceCatalogue'
 import { ImpactAnalysis } from '../../components/impact/ImpactAnalysis'
 import { PullRequestsTab } from './tabs/PullRequestsTab'
 import { ChangeSetsTab } from './tabs/ChangeSetsTab'
-import { ReleasesTab } from './tabs/ReleasesTab'
+import { EnvironmentsTab } from './tabs/EnvironmentsTab'
 import type {
   Project,
   ProjectUpdateRequest,
@@ -616,7 +616,7 @@ export function ProjectChangeSetsSection() {
 
 export function ProjectReleasesSection() {
   const { project } = useProjectWorkspace()
-  return <ReleasesTab projectId={project.id} />
+  return <EnvironmentsTab projectId={project.id} />
 }
 
 export function ProjectAskRedirect() {
