@@ -1187,3 +1187,51 @@ export interface ReleaseDrift {
   unchanged: number
   as_of: string
 }
+
+/** What is happening in this system right now. */
+export interface ProjectHome {
+  class: string
+  system: {
+    repositories: number
+    services: number
+    entities: number
+    relationships: number
+    scanned_at: string | null
+    status: string
+    stale: boolean
+  }
+  changes: {
+    active: number
+    linked_pull_requests: number
+    recent: Array<{
+      id: string
+      title: string
+      work_item_ref: string | null
+      status: string
+      repositories: number
+      stale: boolean
+    }>
+  }
+  delivery: {
+    environments: Array<{
+      label: string
+      services: number
+      not_in_snapshot: number
+      bom_versions: string[]
+    }>
+    releases: Array<{
+      id: string
+      name: string
+      candidate: string | null
+      environment: string | null
+      status: string
+      risk: string
+      reasons: string[]
+    }>
+  }
+  attention: {
+    findings: Array<{ kind: string; title: string; severity: string; count: number }>
+    release_blockers: Array<{ release: string; status: string; risk: string }>
+    running_tasks: number
+  }
+}

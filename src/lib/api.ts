@@ -34,6 +34,7 @@ import type {
   EnvironmentsResponse,
   ReleaseDrift,
   ImpactReport,
+  ProjectHome,
   LivePullRequest,
   LivePullRequests,
   PullRequestDetail,
@@ -376,6 +377,12 @@ export const livePullRequestsApi = {
         pr
       )
       .then((r) => r.data),
+}
+
+export const homeApi = {
+  /** One call: what is happening in this system right now. */
+  get: (projectId: string) =>
+    api.get<ProjectHome>(`/v1/projects/${projectId}/home`).then((r) => r.data),
 }
 
 export const systemApi = {
