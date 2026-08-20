@@ -70,10 +70,15 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
     }
     return [...unique.values()]
   }, [items])
-  // A deployment whose commit the snapshot did not scan means the map describes
-  // different code from what is running — the single most useful thing this
-  // join produces, so it is counted rather than left to be noticed.
-  const drifted = deployedEntries.filter((d) => d.in_current_snapshot === false).length
+  // A deployment running a different commit of the branch we read means the map
+  // describes different code from what is running — the single most useful thing
+  // this join produces, so it is counted rather than left to be noticed. A
+  // deployment built from a branch we do not read is not counted here: nothing
+  // is known about it, which is a gap in coverage rather than a difference.
+  const drifted = deployedEntries.filter((d) => d.snapshot_relation === 'other_commit').length
+  const unread = deployedEntries.filter(
+    (d) => d.in_current_snapshot === false && d.snapshot_relation !== 'other_commit'
+  ).length
 
   if (isLoading) {
     return <p className="py-10 text-center text-[13px] text-text-muted">Reading the catalogue…</p>
@@ -161,8 +166,11 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
             <span className="font-mono text-text-primary">{deployedEntries.length}</span> deployments known
             {drifted > 0 && (
               <span className="text-amber-700">
-                · {drifted} running code this snapshot did not scan
+                · {drifted} on a different commit from the one scanned
               </span>
+            )}
+            {unread > 0 && (
+              <span className="text-text-muted">· {unread} this snapshot cannot speak for</span>
             )}
           </span>
         )}
@@ -298,7 +306,7 @@ function DeployedCell({ deployed }: { deployed: Record<string, DeployedVersion> 
             'rounded border px-1.5 py-0.5 font-mono text-[11px]',
             version.in_current_snapshot
               ? 'border-accent/30 bg-accent-light text-accent'
-              : version.in_current_snapshot === false
+              : version.snapshot_relation === 'other_commit'
                 ? 'border-amber-300 bg-amber-50 text-amber-800'
                 : 'border-border bg-bg text-text-muted'
           )}
@@ -417,13 +425,20 @@ function ServiceDetail({
                   <p
                     className={cn(
                       'font-mono text-[10.5px]',
-                      version.in_current_snapshot ? 'text-accent' : 'text-amber-700'
+                      version.in_current_snapshot
+                        ? 'text-accent'
+                        : version.snapshot_relation === 'other_commit'
+                          ? 'text-amber-700'
+                          : 'text-text-muted'
                     )}
                   >
                     commit {version.short_sha}
+                    {version.source_branch ? ` on ${version.source_branch}` : ''}
                     {version.in_current_snapshot
                       ? ' — scanned by this snapshot'
-                      : ' — not in this snapshot'}
+                      : version.snapshot_relation === 'other_commit'
+                        ? ' — a different commit from the one scanned'
+                        : ' — this snapshot does not read that branch'}
                   </p>
                 )}
                 {version.notes?.map((note) => (

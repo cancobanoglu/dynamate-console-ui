@@ -929,6 +929,20 @@ export interface CatalogueEntry {
   class: string
 }
 
+/**
+ * How a deployed commit stands to the published snapshot.
+ *
+ * `other_branch` is not drift: the environment is built from a line the scan
+ * does not read, so nothing is known about that code either way. Showing it as
+ * divergence invents a problem and hides a real gap in coverage.
+ */
+export type SnapshotRelation =
+  | 'scanned'
+  | 'other_commit'
+  | 'other_branch'
+  | 'repository_not_scanned'
+  | 'unknown'
+
 export interface DeployedVersion {
   environment: string | null
   image: string | null
@@ -938,6 +952,8 @@ export interface DeployedVersion {
   deployed_at: string | null
   /** Whether the deployed commit is one the current snapshot scanned. */
   in_current_snapshot: boolean | null
+  source_branch: string | null
+  snapshot_relation: SnapshotRelation | null
   notes: string[]
   class: string
 }
@@ -1149,6 +1165,8 @@ export interface EnvironmentService {
   build_id: number | null
   deployed_at: string | null
   in_current_snapshot: boolean | null
+  source_branch: string | null
+  snapshot_relation: SnapshotRelation | null
   notes: string[]
 }
 
@@ -1161,8 +1179,13 @@ export interface EnvironmentState {
   source_path: string | null
   synced_at: string | null
   service_count: number
-  /** How much of this environment runs code the published snapshot never scanned. */
+  /** Running a commit on the scanned line that is not the scanned commit. */
+  drifted: number
+  /** Running something the snapshot cannot speak for at all. */
+  not_read: number
   not_in_snapshot: number
+  /** The lines this environment is actually built from. */
+  branches: string[]
   services: EnvironmentService[]
   class: string
 }
@@ -1216,7 +1239,9 @@ export interface ProjectHome {
     environments: Array<{
       label: string
       services: number
-      not_in_snapshot: number
+      drifted: number
+      not_read: number
+      branches: string[]
       bom_versions: string[]
     }>
     releases: Array<{

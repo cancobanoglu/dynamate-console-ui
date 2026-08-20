@@ -114,8 +114,23 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                   {environment.label}
                 </Link>
                 <span className="text-text-muted">{environment.services} services</span>
-                {environment.not_in_snapshot > 0 && (
-                  <span className="text-amber-700">{environment.not_in_snapshot} not in snapshot</span>
+                {environment.drifted > 0 && (
+                  <span className="text-amber-700" title="Running a commit on the branch the scan reads, but not the one it read">
+                    {environment.drifted} on other commits
+                  </span>
+                )}
+                {/* Not a warning. The scan reads one branch per repository, and
+                    this environment is built from another one, so there is
+                    nothing to compare rather than something wrong. The branch is
+                    named only when it explains the whole environment — one
+                    unresolvable service among twenty-two is a different story. */}
+                {environment.not_read > 0 && (
+                  <span className="text-text-muted">
+                    {environment.not_read} not read
+                    {environment.not_read === environment.services && environment.branches.length === 1
+                      ? ` (built from ${environment.branches[0]})`
+                      : ''}
+                  </span>
                 )}
                 {environment.bom_versions.length > 1 && (
                   // One environment running many BOM versions is not obviously

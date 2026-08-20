@@ -7,7 +7,7 @@ import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
 import { cn } from '../../../lib/utils'
-import type { EnvironmentState } from '../../../types'
+import type { EnvironmentService, EnvironmentState } from '../../../types'
 
 /**
  * What is running where.
@@ -85,6 +85,39 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
   )
 }
 
+/**
+ * Three answers, not two.
+ *
+ * A commit the snapshot did not scan used to be coloured as though the
+ * environment had drifted. Only one of these cases is drift; the others are the
+ * scan not having read that code, which is a gap in what we know rather than a
+ * problem with the environment.
+ */
+const RELATION = {
+  scanned: { className: 'text-accent', title: 'This snapshot scanned that commit' },
+  other_commit: {
+    className: 'text-amber-700',
+    title:
+      'A commit on the branch this snapshot reads, but not the one it read — the analysis describes different code',
+  },
+  other_branch: {
+    className: 'text-text-muted',
+    title: 'Built from a branch this snapshot does not read, so nothing is known about this code',
+  },
+  repository_not_scanned: {
+    className: 'text-text-muted',
+    title: 'This snapshot did not scan that repository',
+  },
+  unknown: { className: 'text-text-muted', title: 'No commit could be resolved for this deployment' },
+} as const
+
+function relationOf(service: EnvironmentService): keyof typeof RELATION {
+  if (service.snapshot_relation && service.snapshot_relation in RELATION) {
+    return service.snapshot_relation as keyof typeof RELATION
+  }
+  return service.in_current_snapshot ? 'scanned' : 'unknown'
+}
+
 function EnvironmentCard({
   environment,
   open,
@@ -94,7 +127,6 @@ function EnvironmentCard({
   open: boolean
   onToggle: () => void
 }) {
-  const drift = environment.not_in_snapshot
   return (
     <div className="rounded-lg border border-border bg-surface">
       <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left" onClick={onToggle} aria-expanded={open}>
@@ -112,12 +144,33 @@ function EnvironmentCard({
         <span className="text-[12px] text-text-muted">
           {environment.service_count} service{environment.service_count === 1 ? '' : 's'}
         </span>
-        {drift > 0 && (
-          // The number worth seeing per environment: how much of it is running
-          // code the published snapshot never scanned, so every impact answer
-          // about it is about different code.
-          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800">
-            {drift} not in snapshot
+        {environment.drifted > 0 && (
+          // Running a commit on the branch we read, but not the one we read —
+          // so every impact answer about this environment is about older code.
+          <span
+            className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800"
+            title="Running a commit on the branch the scan reads, but not the one it read"
+          >
+            {environment.drifted} on other commits
+          </span>
+        )}
+        {environment.not_read > 0 && (
+          // Not a warning. Nothing is known about this code either way, and
+          // dressing that up as divergence would hide the actual gap.
+          <span
+            className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[11px] text-text-secondary"
+            title={
+              environment.branches.length > 0
+                ? `Built from ${environment.branches.join(', ')}; the scan reads each repository's default branch`
+                : 'The scan has not read this code'
+            }
+          >
+            {environment.not_read} not read
+          </span>
+        )}
+        {environment.branches.length > 0 && (
+          <span className="font-mono text-[11px] text-text-muted">
+            {environment.branches.join(', ')}
           </span>
         )}
         <EvidenceBadge value="FACT" />
@@ -136,6 +189,7 @@ function EnvironmentCard({
                 <th className="px-3 py-1.5">Service</th>
                 <th>Running</th>
                 <th>Commit</th>
+                <th>Branch</th>
                 <th>BOM</th>
               </tr>
             </thead>
@@ -145,17 +199,13 @@ function EnvironmentCard({
                   <td className="px-3 py-1.5 text-text-primary">{service.service_key}</td>
                   <td className="font-mono text-[11px] text-text-secondary">{service.image ?? '—'}</td>
                   <td
-                    className={cn(
-                      'font-mono text-[11px]',
-                      service.in_current_snapshot ? 'text-accent' : 'text-amber-700'
-                    )}
-                    title={
-                      service.in_current_snapshot
-                        ? 'This snapshot scanned that commit'
-                        : 'This snapshot did not scan that commit'
-                    }
+                    className={cn('font-mono text-[11px]', RELATION[relationOf(service)].className)}
+                    title={RELATION[relationOf(service)].title}
                   >
                     {service.short_sha ?? '—'}
+                  </td>
+                  <td className="font-mono text-[11px] text-text-muted">
+                    {service.source_branch ?? '—'}
                   </td>
                   <td className="font-mono text-[11px] text-text-muted">
                     {service.bom_version ?? '—'}
