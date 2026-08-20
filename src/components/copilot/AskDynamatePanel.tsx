@@ -9,7 +9,14 @@ import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { cn } from '../../lib/utils'
 import type { CopilotAnswer, CopilotCitation, CopilotThreadMessage } from '../../types'
 
-/** Keep in sync with `lg:pr-[400px]` on project/release workspaces. */
+/**
+ * A card that floats over the page, not a drawer that pushes it aside.
+ *
+ * As a drawer this cost every screen behind it 400px and reflowed the content
+ * the question was about — asking "what does this table say" moved the table.
+ * Floating, the page stays exactly where it was, which is the whole point of
+ * being able to ask about what you are looking at.
+ */
 export const ASK_PANEL_WIDTH_PX = 400
 
 type CopilotMessage = CopilotThreadMessage
@@ -111,15 +118,24 @@ export function AskDynamatePanel({
 
   return createPortal(
     <>
+      {/* Only on small screens, where a floating card cannot avoid covering the
+          page anyway. On desktop there is deliberately no scrim: the page stays
+          live so you can scroll to the thing you are asking about. */}
       <button
         type="button"
         aria-label="Close Ask Dynamate"
         onClick={onClose}
-        className="fixed inset-0 z-30 bg-[#0F0F0E]/40 backdrop-blur-[1px] lg:hidden"
+        className="fixed inset-0 z-30 bg-[#0F0F0E]/40 backdrop-blur-[1px] sm:hidden"
       />
       <aside
-        className="fixed top-0 right-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden border-l border-border bg-surface lg:z-30"
-        style={{ maxWidth: ASK_PANEL_WIDTH_PX }}
+        className={cn(
+          'fixed z-40 flex flex-col overflow-hidden bg-surface',
+          // Phone: a sheet from the bottom, rounded at the top only.
+          'inset-x-0 bottom-0 top-14 rounded-t-2xl border border-border shadow-2xl',
+          // Anywhere with room: a card sitting above the page, clear of every edge.
+          'sm:inset-x-auto sm:right-5 sm:bottom-5 sm:top-auto sm:rounded-2xl',
+          'sm:h-[min(660px,calc(100dvh-6rem))] sm:w-[min(400px,calc(100vw-2.5rem))]'
+        )}
         aria-label="Ask Dynamate"
       >
         <header className="flex-shrink-0 border-b border-border px-4 py-3">

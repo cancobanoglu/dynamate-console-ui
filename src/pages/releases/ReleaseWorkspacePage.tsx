@@ -52,7 +52,7 @@ export function ReleaseWorkspacePage() {
   const { release, readiness } = data
 
   return (
-    <div className={cn('min-h-screen', askOpen && projectId && 'lg:pr-[400px]')}>
+    <div className="min-h-screen">
       <div className="px-4 py-5 sm:px-6 lg:px-8">
         <Link to={-1 as never} className="mb-3 inline-flex items-center gap-1 text-[13px] text-text-muted">
           <ArrowLeft size={14} /> Back

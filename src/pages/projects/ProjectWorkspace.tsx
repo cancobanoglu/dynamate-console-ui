@@ -316,7 +316,7 @@ function ProjectWorkspaceView({
   }
 
   return (
-    <div className={cn('min-h-screen', askOpen && 'lg:pr-[400px]')}>
+    <div className="min-h-screen">
       <div className="px-4 py-5 sm:px-6 lg:pl-8 lg:pr-6">
         <Link
           to="/projects"
