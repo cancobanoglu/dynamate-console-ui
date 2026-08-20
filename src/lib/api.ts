@@ -49,6 +49,7 @@ import type {
   ReadinessResult,
   CopilotAnswer,
   CopilotStreamEvent,
+  WorkspaceSettings,
   CopilotConversationSummary,
   CopilotThreadMessage,
   PullRequestSummary,
@@ -378,6 +379,17 @@ export const livePullRequestsApi = {
         pr
       )
       .then((r) => r.data),
+}
+
+export const workspaceApi = {
+  /** The inputs behind every "saved" figure — a workspace decision, not a project one. */
+  getSettings: () => api.get<WorkspaceSettings>('/v1/workspace/settings').then((r) => r.data),
+
+  updateSettings: (
+    data: Partial<
+      Pick<WorkspaceSettings, 'default_manual_baseline_minutes' | 'developer_hourly_rate_usd'>
+    >
+  ) => api.put<WorkspaceSettings>('/v1/workspace/settings', data).then((r) => r.data),
 }
 
 export const homeApi = {

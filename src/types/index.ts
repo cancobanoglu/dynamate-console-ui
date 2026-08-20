@@ -750,6 +750,16 @@ export interface CopilotThreadMessage {
  * `done` carries exactly what the non-streaming endpoint returns, so a client
  * that only cares about the answer can ignore everything before it.
  */
+/** Settings that belong to the workspace, not to one project. */
+export interface WorkspaceSettings {
+  id: string
+  name: string
+  slug: string
+  /** Used for any agent with no baseline of its own. */
+  default_manual_baseline_minutes: number | null
+  developer_hourly_rate_usd: number | null
+}
+
 export type CopilotStreamEvent =
   | { type: 'status'; phase: 'grounding' | 'thinking'; step?: number }
   | { type: 'context'; anchor: string; title: string }
