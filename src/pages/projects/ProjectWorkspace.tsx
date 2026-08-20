@@ -159,7 +159,11 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Automation',
     items: [
       { key: 'agents', label: 'Agents', icon: Bot, hint: 'Which automations exist' },
-      { key: 'tasks', label: 'Runs', icon: History, hint: 'What the AI has done' },
+      // Named for what the page it opens calls itself. The IA proposal said
+      // "Runs"; the sidebar then said one thing and the heading another, and
+      // someone looking for Task History could not find it and had no reason to
+      // click Runs to discover it was there.
+      { key: 'tasks', label: 'Task History', icon: History, hint: 'Everything agents have run for this project' },
     ],
   },
   {
@@ -286,6 +290,11 @@ function ProjectWorkspaceView({
     queryFn: () => systemApi.current(project.id),
     staleTime: 30_000,
   })
+  const { data: projectTasks } = useQuery({
+    queryKey: ['tasks', project.id, 'count'],
+    queryFn: () => tasksApi.listByProject(project.id, { limit: 1 }),
+    staleTime: 30_000,
+  })
 
   if (askFromUrl) {
     window.sessionStorage.setItem(`dynamate.ask.open.${project.id}`, 'true')
@@ -310,6 +319,7 @@ function ProjectWorkspaceView({
     services: catalogue?.total,
     findings: findings?.total,
     architecture: currentSystem?.entity_count,
+    tasks: projectTasks?.total,
   }
 
   return (

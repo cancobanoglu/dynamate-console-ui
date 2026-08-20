@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Bot, ChevronDown, ChevronRight, ExternalLink, GitPullRequest, Loader2, RefreshCw, Target } from 'lucide-react'
+import { Bot, ChevronDown, ChevronRight, ExternalLink, GitPullRequest, Loader2, RefreshCw, Search, Target } from 'lucide-react'
 import { livePullRequestsApi } from '../../lib/api'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
@@ -21,9 +21,14 @@ import type { LivePullRequest, PullRequestGroup } from '../../types'
  * reads; the thirteen that span more than one repository are the changes that
  * need looking at whole, and they sort to the top.
  */
+/** Enough that a screenful is a screenful, not so few that paging is constant. */
+const GROUPS_PER_PAGE = 15
+
 export function LivePullRequests({ projectId }: { projectId: string }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [onlyMultiRepo, setOnlyMultiRepo] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [page, setPage] = useState(0)
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['pull-requests', projectId, 'live'],
@@ -32,10 +37,29 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
     staleTime: 30_000,
   })
 
+  // Filtered across everything the group holds, not just its title: people look
+  // for a work item, a repository or an author, and a pull request number is
+  // often the only thing they have.
   const groups = useMemo(() => {
     const all = data?.groups ?? []
-    return onlyMultiRepo ? all.filter((g) => g.repositories.length > 1) : all
-  }, [data, onlyMultiRepo])
+    const scoped = onlyMultiRepo ? all.filter((g) => g.repositories.length > 1) : all
+    const needle = filter.trim().toLowerCase()
+    if (!needle) return scoped
+    return scoped.filter((group) =>
+      [
+        group.work_item ?? '',
+        ...group.repositories,
+        ...group.authors,
+        ...group.pull_requests.map((pr) => `${pr.number} ${pr.title} ${pr.source_branch}`),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(needle)
+    )
+  }, [data, onlyMultiRepo, filter])
+
+  const pageCount = Math.max(1, Math.ceil(groups.length / GROUPS_PER_PAGE))
+  const pageGroups = groups.slice(page * GROUPS_PER_PAGE, (page + 1) * GROUPS_PER_PAGE)
 
   const multiRepoCount = (data?.groups ?? []).filter((g) => g.repositories.length > 1).length
 
@@ -60,6 +84,19 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-3">
+      <div className="relative">
+        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+        <input
+          className="input pl-9"
+          placeholder="Filter by work item, repository, author or pull request…"
+          value={filter}
+          onChange={(event) => {
+            setFilter(event.target.value)
+            setPage(0)
+          }}
+        />
+      </div>
+
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-[12px] text-text-muted">
           <span className="font-mono text-text-primary">{data.total}</span> open ·{' '}
@@ -93,7 +130,7 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
       )}
 
       <div className="space-y-2">
-        {groups.map((group) => {
+        {pageGroups.map((group) => {
           const key = group.work_item ?? '__ungrouped'
           return (
             <GroupCard
@@ -113,6 +150,40 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
           )
         })}
       </div>
+
+      {groups.length === 0 && (
+        <p className="py-6 text-center text-[13px] text-text-muted">
+          Nothing matches “{filter.trim()}”.
+        </p>
+      )}
+
+      {pageCount > 1 && (
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-[12px] text-text-muted">
+            Changes {page * GROUPS_PER_PAGE + 1}–
+            {Math.min((page + 1) * GROUPS_PER_PAGE, groups.length)} of {groups.length}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              className="btn btn-secondary btn-sm"
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
+              Previous
+            </button>
+            <span className="text-[12px] text-text-muted">
+              {page + 1} / {pageCount}
+            </span>
+            <button
+              className="btn btn-secondary btn-sm"
+              disabled={page >= pageCount - 1}
+              onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
