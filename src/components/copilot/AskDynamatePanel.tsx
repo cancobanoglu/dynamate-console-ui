@@ -91,6 +91,14 @@ export function AskDynamatePanel({
   const [conversationId, setConversationId] = useState<string>()
   const [messages, setMessages] = useState<CopilotMessage[]>([])
   const [latest, setLatest] = useState<CopilotAnswer>()
+  //: The turn in flight: what was asked, what has been said so far, and which
+  //: tools have been reached for. Held apart from `messages`, which only ever
+  //: holds turns the server has committed.
+  const [pending, setPending] = useState<{
+    question: string
+    answer: string
+    activity: string[]
+  } | null>(null)
   const threadEnd = useRef<HTMLDivElement>(null)
 
   const citations = latest?.citations ?? []
@@ -99,23 +107,54 @@ export function AskDynamatePanel({
 
   useEffect(() => {
     threadEnd.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, open])
+  }, [messages, open, pending?.answer, pending?.activity.length])
 
   const ask = useMutation({
-    mutationFn: (text: string) =>
-      copilotApi.ask(projectId, {
-        question: text,
-        conversation_id: conversationId,
-        scope_type: scopeType,
-        scope_id: scopeId,
-      }),
-    onSuccess: (data) => {
-      setConversationId(data.conversation_id)
-      setMessages(data.messages ?? [])
-      setLatest(data)
+    mutationFn: async (text: string) => {
+      // Cleared here rather than on success: the thread shows the question the
+      // moment it is asked, and leaving it in the box reads like nothing
+      // happened.
       setQuestion('')
+      setPending({ question: text, answer: '', activity: [] })
+      await copilotApi.askStream(
+        projectId,
+        {
+          question: text,
+          conversation_id: conversationId,
+          scope_type: scopeType,
+          scope_id: scopeId,
+        },
+        (event) => {
+          switch (event.type) {
+            case 'context':
+              setPending((p) => p && { ...p, activity: [...p.activity, `Reading ${event.title}`] })
+              break
+            case 'tool':
+              setPending((p) => p && { ...p, activity: [...p.activity, event.name] })
+              break
+            case 'answer_delta':
+              setPending((p) => p && { ...p, answer: p.answer + event.text })
+              break
+            case 'done':
+              setConversationId(event.conversation_id)
+              setMessages(event.messages ?? [])
+              setLatest(event)
+              setPending(null)
+              break
+            case 'error':
+              setPending(null)
+              toast.error(event.message)
+              break
+          }
+        }
+      )
     },
-    onError: () => toast.error('Copilot could not answer'),
+    // A stream that dies mid-answer leaves the partial text on screen with
+    // nothing to say why, so it is cleared and the failure is stated.
+    onError: () => {
+      setPending(null)
+      toast.error('Copilot could not answer')
+    },
   })
 
   const scanned = snapshotStatus === 'completed' || snapshotStatus === 'fresh' || snapshotStatus === 'stale'
@@ -237,7 +276,7 @@ export function AskDynamatePanel({
           </div>
         )}
 
-        {messages.length === 0 ? (
+        {messages.length === 0 && !pending ? (
           <div className="space-y-2">
             <p className="text-[12px] text-text-muted">
               Evidence-grounded answers only. Try a question the snapshot can answer:
@@ -260,6 +299,7 @@ export function AskDynamatePanel({
             {messages.map((message, index) => (
               <ThreadMessage key={`${message.role}-${index}`} message={message} />
             ))}
+            {pending && <PendingTurn turn={pending} />}
             {unanswered.length > 0 && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
                 <p className="mb-1 font-semibold">Not covered by this snapshot</p>
@@ -384,6 +424,50 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The turn being answered right now.
+ *
+ * A question used to sit in silence for up to a minute while the loop ran
+ * several tool turns — long enough that people assume it has broken. Naming the
+ * tool being reached for is also the honest thing to show: it says the answer is
+ * being read out of the system rather than recalled.
+ */
+function PendingTurn({
+  turn,
+}: {
+  turn: { question: string; answer: string; activity: string[] }
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="ml-auto w-fit max-w-[85%] rounded-lg bg-accent-light px-3 py-2 text-[12.5px] text-text-primary">
+        {turn.question}
+      </div>
+      {turn.activity.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {turn.activity.map((item, index) => (
+            <span
+              key={`${item}-${index}`}
+              className="rounded-full border border-border bg-bg px-2 py-0.5 font-mono text-[10px] text-text-muted"
+            >
+              {item}
+            </span>
+          ))}
+        </div>
+      )}
+      {turn.answer ? (
+        <div className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-text-primary">
+          {turn.answer}
+          <span className="ml-0.5 inline-block h-3 w-[2px] animate-pulse bg-accent align-middle" />
+        </div>
+      ) : (
+        <p className="text-[12px] text-text-muted">
+          {turn.activity.length > 0 ? 'Reading the system…' : 'Thinking…'}
+        </p>
       )}
     </div>
   )

@@ -48,6 +48,7 @@ import type {
   ReleaseRecord,
   ReadinessResult,
   CopilotAnswer,
+  CopilotStreamEvent,
   CopilotConversationSummary,
   CopilotThreadMessage,
   PullRequestSummary,
@@ -527,6 +528,56 @@ export const releasesApi = {
 export const copilotApi = {
   ask: (projectId: string, data: { question: string; conversation_id?: string; scope_type?: string; scope_id?: string }) =>
     api.post<CopilotAnswer>(`/v1/projects/${projectId}/copilot/ask`, data).then((r) => r.data),
+
+  /**
+   * The same answer, delivered while it is being worked out.
+   *
+   * fetch rather than EventSource: EventSource can only issue GET, and the
+   * question, the thread and the anchor belong in a body. `onEvent` sees every
+   * event in order and the promise resolves once the stream closes.
+   */
+  askStream: async (
+    projectId: string,
+    data: { question: string; conversation_id?: string; scope_type?: string; scope_id?: string },
+    onEvent: (event: CopilotStreamEvent) => void,
+    signal?: AbortSignal
+  ): Promise<void> => {
+    const response = await fetch(`${API_BASE}/v1/projects/${projectId}/copilot/ask/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      signal,
+    })
+    if (!response.ok || !response.body) {
+      const detail = await response.text().catch(() => '')
+      throw new Error(detail || `Copilot stream failed (${response.status})`)
+    }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      // Events are separated by a blank line and can arrive split across
+      // chunks, so only whole ones are taken and the remainder is kept.
+      let boundary = buffer.indexOf('\n\n')
+      while (boundary !== -1) {
+        const frame = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + 2)
+        const payload = frame.replace(/^data: ?/, '')
+        if (payload) {
+          try {
+            onEvent(JSON.parse(payload) as CopilotStreamEvent)
+          } catch {
+            // A frame we cannot read is not a reason to drop the rest.
+          }
+        }
+        boundary = buffer.indexOf('\n\n')
+      }
+    }
+  },
 
   listConversations: (projectId: string, params?: { limit?: number; offset?: number }) =>
     api

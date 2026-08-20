@@ -740,6 +740,21 @@ export interface CopilotThreadMessage {
   created_at?: string
 }
 
+/**
+ * What the copilot reports while it is working.
+ *
+ * `done` carries exactly what the non-streaming endpoint returns, so a client
+ * that only cares about the answer can ignore everything before it.
+ */
+export type CopilotStreamEvent =
+  | { type: 'status'; phase: 'grounding' | 'thinking'; step?: number }
+  | { type: 'context'; anchor: string; title: string }
+  | { type: 'tool'; name: string }
+  | { type: 'tool_result'; name: string; ok: boolean }
+  | { type: 'answer_delta'; text: string }
+  | ({ type: 'done' } & CopilotAnswer)
+  | { type: 'error'; message: string }
+
 export interface CopilotAnswer {
   conversation_id: string
   snapshot_id?: string | null
