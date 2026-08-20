@@ -22,6 +22,7 @@ import {
   ProjectPullRequestsSection,
   ProjectChangeSetsSection,
   ProjectReleasesSection,
+  ProjectReleasesListSection,
   ProjectAskRedirect,
   ProjectAgentsSection,
   ProjectTasksSection,
@@ -69,6 +70,7 @@ export default function App() {
               <Route path="pull-requests/:number" element={<PullRequestDetailPage />} />
               <Route path="change-sets" element={<ProjectChangeSetsSection />} />
               <Route path="environments" element={<ProjectReleasesSection />} />
+              <Route path="releases" element={<ProjectReleasesListSection />} />
               <Route path="ask" element={<ProjectAskRedirect />} />
               <Route path="agents" element={<ProjectAgentsSection />} />
               <Route path="tasks" element={<ProjectTasksSection />} />

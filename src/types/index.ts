@@ -685,6 +685,10 @@ export interface ReadinessResult {
   risk?: string
   blockers?: Array<Record<string, unknown>>
   reasons?: string[]
+  artifact_count?: number
+  customer_count?: number
+  /** Cut from commits the published snapshot had not scanned. */
+  unscanned_services?: string[]
   class?: string
   note?: string
 }
@@ -1166,4 +1170,20 @@ export interface EnvironmentState {
 export interface EnvironmentsResponse {
   class: string
   environments: EnvironmentState[]
+}
+
+
+export interface ReleaseDrift {
+  class: string
+  release: string
+  environment?: string
+  moved: Array<{
+    service: string
+    from: { image: string | null; commit_sha: string | null; bom_version: string | null }
+    to: { image: string | null; commit_sha: string | null; bom_version: string | null }
+  }>
+  added: Array<{ service: string; image: string | null }>
+  removed: Array<{ service: string; image: string | null }>
+  unchanged: number
+  as_of: string
 }

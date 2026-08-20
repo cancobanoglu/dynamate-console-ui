@@ -32,6 +32,7 @@ import type {
   CurrentSystem,
   SystemScan,
   EnvironmentsResponse,
+  ReleaseDrift,
   ImpactReport,
   LivePullRequest,
   LivePullRequests,
@@ -505,6 +506,11 @@ export const releasesApi = {
   create: (projectId: string, data: { name: string; candidate?: string; environment?: string; manifest?: unknown; path?: string }) =>
     api.post<ReleaseRecord>(`/v1/projects/${projectId}/releases`, data).then((r) => r.data),
   get: (id: string) => api.get<ReleaseRecord>(`/v1/releases/${id}`).then((r) => r.data),
+  /** Freeze what an environment is running into a named release. */
+  cut: (projectId: string, data: { environment_id: string; name: string; candidate?: string }) =>
+    api.post<ReleaseRecord>(`/v1/projects/${projectId}/releases/cut`, data).then((r) => r.data),
+  /** What the environment has moved on to since this release was cut. */
+  drift: (id: string) => api.get<ReleaseDrift>(`/v1/releases/${id}/drift`).then((r) => r.data),
   readiness: (id: string) => api.get<ReadinessResult>(`/v1/releases/${id}/readiness`).then((r) => r.data),
   diff: (leftId: string, rightId: string) => api.get(`/v1/releases/${leftId}/diff/${rightId}`).then((r) => r.data),
   workspace: (id: string) =>

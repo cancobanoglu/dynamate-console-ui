@@ -34,6 +34,7 @@ import {
   Network,
   GitPullRequest,
   Layers,
+  Package,
   Rocket,
   Sparkles,
   Bot,
@@ -73,6 +74,7 @@ import { ImpactAnalysis } from '../../components/impact/ImpactAnalysis'
 import { PullRequestsTab } from './tabs/PullRequestsTab'
 import { ChangeSetsTab } from './tabs/ChangeSetsTab'
 import { EnvironmentsTab } from './tabs/EnvironmentsTab'
+import { ReleasesTab } from './tabs/ReleasesTab'
 import type {
   Project,
   ProjectUpdateRequest,
@@ -106,6 +108,7 @@ type SectionKey =
   | 'pull-requests'
   | 'change-sets'
   | 'environments'
+  | 'releases'
   | 'agents'
   | 'tasks'
   | 'settings'
@@ -153,6 +156,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Delivery',
     items: [
       { key: 'environments', label: 'Environments', icon: Rocket, hint: 'What is running where' },
+      { key: 'releases', label: 'Releases', icon: Package, hint: 'What we are shipping, and what we shipped' },
     ],
   },
   {
@@ -632,6 +636,11 @@ export function ProjectAgentsSection() {
 export function ProjectTasksSection() {
   const { project, openNewTask } = useProjectWorkspace()
   return <ProjectTasksTab projectId={project.id} onCreateTask={openNewTask} />
+}
+
+export function ProjectReleasesListSection() {
+  const { project } = useProjectWorkspace()
+  return <ReleasesTab projectId={project.id} />
 }
 
 export function ProjectSettingsSection() {
