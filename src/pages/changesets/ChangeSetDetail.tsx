@@ -1,7 +1,8 @@
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowLeft, CheckCircle2, ExternalLink, XCircle } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, CheckCircle2, ExternalLink, HelpCircle, Radar, XCircle } from 'lucide-react'
 import { changeSetsApi } from '../../lib/api'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { TabSection } from '../../components/ui/TabSection'
@@ -9,7 +10,7 @@ import { EvidenceList } from '../../components/evidence/EvidenceList'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
-import type { ChangeLifecycle, LifecycleTimelineEntry } from '../../types'
+import type { ChangeLifecycle, DevObservationReport, LifecycleTimelineEntry } from '../../types'
 
 /**
  * One change, with its whole lifecycle around it.
@@ -28,6 +29,23 @@ export function ChangeSetDetail() {
     queryKey: ['change-set', id],
     queryFn: () => changeSetsApi.get(id!),
     enabled: !!id,
+  })
+  const [observation, setObservation] = useState<DevObservationReport | null>(null)
+  const observe = useMutation({
+    mutationFn: () => changeSetsApi.observeDev(id!),
+    onSuccess: (report) => {
+      setObservation(report)
+      // Direct hits may have written observer verifications; the strip and
+      // the DEV chips read from the change payload, so refetch it.
+      queryClient.invalidateQueries({ queryKey: ['change-set', id] })
+      const total = report.transitive?.items.length ?? 0
+      const yes = report.transitive?.items.filter((i) => i.includes_change === true).length ?? 0
+      if (total > 0) toast.success(t('change.observe.summary', { yes: String(yes), total: String(total) }))
+      else if (report.recorded > 0) toast.success(t('change.observe.recorded', { n: String(report.recorded) }))
+      else toast.info(t('change.observe.empty'))
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('change.observe.error')),
   })
   const approve = useMutation({
     mutationFn: () => changeSetsApi.approve(id!),
@@ -71,7 +89,19 @@ export function ChangeSetDetail() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="min-w-0 space-y-4">
-          <TabSection title={t('change.repositories')}>
+          <TabSection
+            title={t('change.repositories')}
+            actions={
+              <button
+                className="btn btn-secondary btn-sm"
+                disabled={observe.isPending}
+                onClick={() => observe.mutate()}
+              >
+                <Radar size={12} />
+                {observe.isPending ? t('change.observe.running') : t('change.observe')}
+              </button>
+            }
+          >
             <ul className="space-y-2 text-[13px]">
               {data.items.map((item) => {
                 const build = item.pull_request
@@ -149,6 +179,8 @@ export function ChangeSetDetail() {
               </p>
             )}
           </TabSection>
+
+          {observation && <ObservationPanel report={observation} />}
 
           <TabSection title={t('change.dependencyOrder')}>
             <ol className="space-y-3">
@@ -284,6 +316,104 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
       </div>
       <p className="mt-2 text-[11px] text-text-muted">{t('change.lifecycle.note')}</p>
     </div>
+  )
+}
+
+/**
+ * The observation report, with its two honesty levels kept visibly apart.
+ *
+ * Direct rows carry FACT — the provider diffed real commits. Consumer rows
+ * carry INFERENCE and say so in the badge: build-time ordering is convention,
+ * not proof, and drawing them alike would launder a guess into evidence.
+ */
+function ObservationPanel({ report }: { report: DevObservationReport }) {
+  const t = useT()
+  const transitive = report.transitive
+  const mark = (value: boolean | null) =>
+    value === true ? (
+      <CheckCircle2 size={12} className="flex-shrink-0 text-green-700" />
+    ) : value === false ? (
+      <XCircle size={12} className="flex-shrink-0 text-red-700" />
+    ) : (
+      <HelpCircle size={12} className="flex-shrink-0 text-text-muted" />
+    )
+
+  return (
+    <TabSection title={t('change.observe.title')}>
+      {report.direct.length > 0 && (
+        <div className="mb-3">
+          <div className="mb-1.5 flex items-center gap-2">
+            <p className="text-[11px] uppercase tracking-wide text-text-muted">
+              {t('change.observe.direct')}
+            </p>
+            <EvidenceBadge value="FACT" />
+          </div>
+          <ul className="space-y-1">
+            {report.direct.map((row, index) => (
+              <li key={index} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
+                {mark(row.included)}
+                <span className="font-medium text-text-primary">{row.repository ?? row.service_key}</span>
+                {row.pull_request && <span className="font-mono text-[11px] text-accent">!{row.pull_request}</span>}
+                <span className="text-text-muted">{row.why}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {transitive && transitive.items.length > 0 && (
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <p className="text-[11px] uppercase tracking-wide text-text-muted">
+              {t('change.observe.transitive')}
+            </p>
+            <EvidenceBadge value="INFERENCE" />
+            {transitive.anchored_to && transitive.anchored_to.length > 0 && transitive.build_branch && (
+              <span className="text-[11px] text-text-muted">
+                {t('change.observe.anchor', {
+                  n: transitive.anchored_to.join(', !'),
+                  branch: transitive.build_branch,
+                })}
+                {transitive.merged_at && (
+                  <span className="ml-1 font-mono">{new Date(transitive.merged_at).toLocaleString()}</span>
+                )}
+              </span>
+            )}
+          </div>
+          <ul className="space-y-1">
+            {transitive.items.map((item) => (
+              <li key={item.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
+                {mark(item.includes_change)}
+                <span className="font-medium text-text-primary">{item.service_key}</span>
+                {item.build_finished_at && (
+                  <span className="font-mono text-[11px] text-text-muted">
+                    {new Date(item.build_finished_at).toLocaleString()}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 truncate text-text-muted" title={item.why}>
+                  {item.why}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11.5px] text-text-muted">{transitive.why}</p>
+        </div>
+      )}
+
+      {report.direct.length === 0 && (!transitive || transitive.items.length === 0) && (
+        <p className="text-[12.5px] text-text-muted">{t('change.observe.empty')}</p>
+      )}
+
+      {report.unknowns.length > 0 && (
+        <ul className="mt-2 space-y-0.5">
+          {report.unknowns.map((u, index) => (
+            <li key={index} className="text-[11.5px] text-amber-700">
+              {u.what}: {u.why}
+            </li>
+          ))}
+        </ul>
+      )}
+    </TabSection>
   )
 }
 

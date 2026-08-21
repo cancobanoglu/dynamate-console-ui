@@ -527,6 +527,11 @@ export const workItemsApi = {
 }
 
 export const changeSetsApi = {
+  /** Observe what of this change is actually running on DEV. */
+  observeDev: (id: string) =>
+    api
+      .post<import('../types').DevObservationReport>(`/v1/change-sets/${id}/observe-dev`)
+      .then((r) => r.data),
   list: (projectId: string) =>
     api.get<PaginatedList<ChangeSet>>(`/v1/projects/${projectId}/change-sets`).then((r) => r.data),
   create: (

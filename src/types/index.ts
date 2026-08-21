@@ -798,6 +798,46 @@ export interface ChangeSetDetailPayload extends ChangeSet {
   verifications?: Record<string, VerificationRecord>
 }
 
+/** What of a change is actually on DEV — direct diffs are FACT, consumer
+ * build-time ordering is INFERENCE, and the two never mix. */
+export interface DevObservationReport {
+  class: string
+  environment: string
+  direct: Array<{
+    pull_request: number | null
+    target_branch?: string | null
+    repository?: string | null
+    service_key?: string
+    deployed_sha?: string | null
+    build_id?: number | null
+    included: boolean | null
+    why: string
+    class: string
+  }>
+  transitive: {
+    class: string
+    seeds: string[]
+    build_branch?: string | null
+    merged_at?: string | null
+    anchored_to?: number[]
+    consumers_on_environment: number
+    looked_up: number
+    lookup_cap: number
+    items: Array<{
+      service_key: string
+      build_id?: number | null
+      deployed_sha?: string | null
+      includes_change: boolean | null
+      build_finished_at?: string
+      why: string
+    }>
+    why: string
+  } | null
+  recorded: number
+  unknowns: Array<{ what: string; why: string }>
+  note: string
+}
+
 export interface WorkspaceSettings {
   id: string
   name: string
