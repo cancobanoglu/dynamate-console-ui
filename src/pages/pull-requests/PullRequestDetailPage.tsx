@@ -7,8 +7,9 @@ import {
 import { livePullRequestsApi } from '../../lib/api'
 import { TabSection } from '../../components/ui/TabSection'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
+import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
-import type { PullRequestDetail } from '../../types'
+import type { PullRequestDetail, VerificationRecord } from '../../types'
 
 /**
  * One pull request, with the system around it.
@@ -78,7 +79,7 @@ export function PullRequestDetailPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <DevBadge verification={data.dev_verification} />
+        <CiBadge build={data.ci_build} />
         {policy?.risk && (
           <span
             className={cn(
@@ -131,6 +132,8 @@ export function PullRequestDetailPage() {
           <span className="ml-2 text-[12px] text-text-muted">{data.review_task.status}</span>
         </div>
       )}
+
+      <VerificationPanel projectId={projectId!} number={prNumber} verifications={data.verifications ?? []} />
 
       <TabSection title="What this changes" description="Mapped from the changed files onto the published snapshot">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px] text-text-muted">
@@ -213,28 +216,123 @@ export function PullRequestDetailPage() {
   )
 }
 
-function DevBadge({ verification }: { verification: PullRequestDetail['dev_verification'] }) {
+function CiBadge({ build }: { build: PullRequestDetail['ci_build'] }) {
   // "unknown" and "failed" mean very different things to someone deciding
   // whether to merge, so they never share a colour.
-  const style = verification.verified
+  const style = build.verified
     ? { className: 'border-accent/30 bg-accent-light text-accent', icon: CheckCircle2, label: 'Build passed' }
-    : verification.status === 'unknown'
+    : build.status === 'unknown'
       ? { className: 'border-border bg-surface-muted text-text-muted', icon: HelpCircle, label: 'No build found' }
-      : { className: 'border-red-200 bg-red-50 text-red-700', icon: XCircle, label: `Build ${verification.status}` }
+      : { className: 'border-red-200 bg-red-50 text-red-700', icon: XCircle, label: `Build ${build.status}` }
   const Icon = style.icon
   const content = (
     <span
       className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium', style.className)}
-      title={verification.detail ?? verification.definition}
+      title={build.detail ?? build.definition}
     >
       <Icon size={12} />
       {style.label}
     </span>
   )
-  return verification.url ? (
-    <a href={verification.url} target="_blank" rel="noopener noreferrer">{content}</a>
+  return build.url ? (
+    <a href={build.url} target="_blank" rel="noopener noreferrer">{content}</a>
   ) : (
     content
+  )
+}
+
+/**
+ * DEV verification, bound to the commit it was about (§19).
+ *
+ * The buttons record a claim about the pull request's *current* head — push a
+ * new commit and every claim below goes stale on its own, with no one having
+ * to remember to revoke anything. That mechanic, not the list, is the feature.
+ */
+function VerificationPanel({
+  projectId,
+  number,
+  verifications,
+}: {
+  projectId: string
+  number: number
+  verifications: VerificationRecord[]
+}) {
+  const t = useT()
+  const queryClient = useQueryClient()
+  const record = useMutation({
+    mutationFn: (status: string) =>
+      livePullRequestsApi.recordVerification(projectId, number, { status }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['pull-request-detail', projectId, number] })
+      toast.success(t('pr.verification.recorded', { sha: result.sha.slice(0, 10) }))
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('pr.verification.error')),
+  })
+
+  const statusLabel = (value: string) =>
+    t(`pr.verification.status.${value}` as Parameters<typeof t>[0])
+
+  return (
+    <TabSection title={t('pr.verification.title')} description={t('pr.verification.description')}>
+      {verifications.length === 0 ? (
+        <p className="text-[12.5px] text-text-muted">{t('pr.verification.none')}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {verifications.map((row) => (
+            <li
+              key={row.id}
+              className={cn(
+                'flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]',
+                row.stale && 'opacity-70'
+              )}
+            >
+              <span
+                className={cn(
+                  'rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                  row.stale
+                    ? 'border-amber-300 bg-amber-50 text-amber-800'
+                    : row.status === 'verified'
+                      ? 'border-accent/30 bg-accent-light text-accent'
+                      : row.status === 'failed'
+                        ? 'border-red-200 bg-red-50 text-red-700'
+                        : 'border-border bg-surface-muted text-text-secondary'
+                )}
+              >
+                {statusLabel(row.effective_status)}
+              </span>
+              <span className="font-mono text-[11px] text-text-muted">{row.sha.slice(0, 10)}</span>
+              <span className="text-text-secondary">{row.environment}</span>
+              {row.stale && (
+                <span className="text-[11px] text-amber-700">{t('pr.verification.staleNote')}</span>
+              )}
+              {row.verified_by && <span className="text-[11px] text-text-muted">· {row.verified_by}</span>}
+              {row.updated_at && (
+                <span className="ml-auto font-mono text-[10.5px] text-text-muted">
+                  {new Date(row.updated_at).toLocaleString()}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <button className="btn btn-secondary btn-sm" disabled={record.isPending} onClick={() => record.mutate('deployed')}>
+          {t('pr.verification.markDeployed')}
+        </button>
+        <button className="btn btn-secondary btn-sm" disabled={record.isPending} onClick={() => record.mutate('smoke_passed')}>
+          {t('pr.verification.markSmoke')}
+        </button>
+        <button className="btn btn-secondary btn-sm" disabled={record.isPending} onClick={() => record.mutate('verified')}>
+          <CheckCircle2 size={12} />
+          {t('pr.verification.markVerified')}
+        </button>
+        <button className="btn btn-secondary btn-sm" disabled={record.isPending} onClick={() => record.mutate('failed')}>
+          <XCircle size={12} />
+          {t('pr.verification.markFailed')}
+        </button>
+      </div>
+    </TabSection>
   )
 }
 

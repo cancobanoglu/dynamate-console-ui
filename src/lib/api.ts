@@ -373,6 +373,18 @@ export const livePullRequestsApi = {
     api
       .get<PullRequestDetail>(`/v1/projects/${projectId}/pull-requests/${number}/detail`)
       .then((r) => r.data),
+  /** Record that this pull request's current commit was seen working on DEV. */
+  recordVerification: (
+    projectId: string,
+    number: number,
+    body: { status: string; note?: string; sha?: string }
+  ) =>
+    api
+      .post<import('../types').VerificationRecord>(
+        `/v1/projects/${projectId}/pull-requests/${number}/verifications`,
+        body
+      )
+      .then((r) => r.data),
   /** Hand a pull request to a review agent, with the graph evidence attached. */
   review: (projectId: string, pr: LivePullRequest & { agent_slug?: string }) =>
     api

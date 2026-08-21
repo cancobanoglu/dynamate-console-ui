@@ -761,6 +761,8 @@ export interface ChangeLifecycle {
   class: string
   state: string
   reached: Array<{ state: string; at: string | null; evidence: string }>
+  /** The full §46 road in order, so the strip and the computation cannot disagree. */
+  road?: Array<{ state: string; observable: boolean; phase?: string | null }>
   not_yet_observable: Array<{ state: string; arrives: string }>
   note: string
 }
@@ -792,6 +794,8 @@ export interface ChangeSetDetailPayload extends ChangeSet {
     reason?: string
     by_pull_request?: Record<string, { status?: string | null; url?: string | null }>
   }
+  /** DEV verification per pull request number — the latest word about its current head. */
+  verifications?: Record<string, VerificationRecord>
 }
 
 export interface WorkspaceSettings {
@@ -1195,8 +1199,9 @@ export interface SystemFindings {
   repositories_failed: Array<{ slug?: string; repo_url?: string; error?: string }>
 }
 
-/** Whether a pull request's own build passed. */
-export interface DevVerification {
+/** Whether a pull request's own build passed. CI, honestly named — it says
+ * nothing about DEV; that is what VerificationRecord is for. */
+export interface CiBuild {
   status: string
   verified: boolean
   build_id?: number
@@ -1207,10 +1212,26 @@ export interface DevVerification {
   class: string
 }
 
+/** A claim that one exact commit was seen working (or not) on an environment.
+ * `stale` is computed against the pull request's current head, never stored. */
+export interface VerificationRecord {
+  id: string
+  environment: string
+  sha: string
+  status: string
+  effective_status: string
+  stale: boolean | null
+  verified_by: string | null
+  note: string | null
+  updated_at: string | null
+  class: string
+}
+
 export interface PullRequestDetail {
   class: string
   pull_request: LivePullRequest
-  dev_verification: DevVerification
+  ci_build: CiBuild
+  verifications: VerificationRecord[]
   changed_files: string[]
   impact: {
     primary?: Array<Record<string, unknown>>

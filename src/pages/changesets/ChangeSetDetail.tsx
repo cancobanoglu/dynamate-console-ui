@@ -77,6 +77,9 @@ export function ChangeSetDetail() {
                 const build = item.pull_request
                   ? ci?.by_pull_request?.[String(item.pull_request.number)]
                   : undefined
+                const devWord = item.pull_request
+                  ? data.verifications?.[String(item.pull_request.number)]
+                  : undefined
                 return (
                   <li
                     key={item.id}
@@ -107,6 +110,28 @@ export function ChangeSetDetail() {
                       {build?.status === 'failed' && (
                         <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-red-700">
                           <XCircle size={11} /> CI
+                        </span>
+                      )}
+                      {devWord && (
+                        <span
+                          className={cn(
+                            'ml-2 inline-flex items-center gap-1 text-[11px]',
+                            devWord.effective_status === 'verified'
+                              ? 'text-green-700'
+                              : devWord.effective_status === 'failed'
+                                ? 'text-red-700'
+                                : devWord.effective_status === 'stale'
+                                  ? 'text-amber-700'
+                                  : 'text-text-muted'
+                          )}
+                          title={t('change.dev.title', { sha: devWord.sha.slice(0, 10) })}
+                        >
+                          {devWord.effective_status === 'verified' ? (
+                            <CheckCircle2 size={11} />
+                          ) : devWord.effective_status === 'failed' ? (
+                            <XCircle size={11} />
+                          ) : null}
+                          DEV
                         </span>
                       )}
                     </div>
@@ -209,12 +234,16 @@ export function ChangeSetDetail() {
 function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
   const t = useT()
   const reachedStates = new Set(lifecycle.reached.map((step) => step.state))
-  const road: Array<{ state: string; phase?: string }> = [
-    ...['draft', 'analyzed', 'planned', 'in_development', 'pr_open', 'merged'].map((state) => ({
-      state,
-    })),
-    ...lifecycle.not_yet_observable.map((entry) => ({ state: entry.state, phase: entry.arrives })),
-  ]
+  const road: Array<{ state: string; phase?: string | null }> =
+    lifecycle.road?.map((stop) => ({
+      state: stop.state,
+      phase: stop.observable ? undefined : stop.phase,
+    })) ?? [
+      ...['draft', 'analyzed', 'planned', 'in_development', 'pr_open', 'merged'].map((state) => ({
+        state,
+      })),
+      ...lifecycle.not_yet_observable.map((entry) => ({ state: entry.state, phase: entry.arrives })),
+    ]
   const stateLabel = (state: string) =>
     t(`change.state.${state}` as Parameters<typeof t>[0])
 
