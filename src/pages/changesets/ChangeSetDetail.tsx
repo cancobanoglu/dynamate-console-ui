@@ -37,7 +37,7 @@ export function ChangeSetDetail() {
   })
   const [observation, setObservation] = useState<DevObservationReport | null>(null)
   const observe = useMutation({
-    mutationFn: () => changeSetsApi.observeDev(id!),
+    mutationFn: (environment: string) => changeSetsApi.observe(id!, environment),
     onSuccess: (report) => {
       setObservation(report)
       // Direct hits may have written observer verifications; the strip and
@@ -67,6 +67,16 @@ export function ChangeSetDetail() {
     },
     onError: (err: { response?: { data?: { detail?: string } } }) =>
       toast.error(err?.response?.data?.detail ?? t('change.rfd.error')),
+  })
+  const verifyOnTest = useMutation({
+    mutationFn: (status: string) =>
+      changeSetsApi.verify(id!, { environment: 'test', status }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['change-set', id] })
+      toast.success(t('change.verify.recorded', { n: String(result.recorded) }))
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('change.verify.error')),
   })
   const approve = useMutation({
     mutationFn: () => changeSetsApi.approve(id!),
@@ -125,14 +135,21 @@ export function ChangeSetDetail() {
           <TabSection
             title={t('change.repositories')}
             actions={
-              <button
-                className="btn btn-secondary btn-sm"
-                disabled={observe.isPending}
-                onClick={() => observe.mutate()}
-              >
-                <Radar size={12} />
-                {observe.isPending ? t('change.observe.running') : t('change.observe')}
-              </button>
+              <div className="flex gap-1.5">
+                {(['dev', 'test'] as const).map((environment) => (
+                  <button
+                    key={environment}
+                    className="btn btn-secondary btn-sm"
+                    disabled={observe.isPending}
+                    onClick={() => observe.mutate(environment)}
+                  >
+                    <Radar size={12} />
+                    {observe.isPending
+                      ? t('change.observe.running')
+                      : t('change.observe.env', { env: environment.toUpperCase() })}
+                  </button>
+                ))}
+              </div>
             }
           >
             <ul className="space-y-2 text-[13px]">
@@ -285,6 +302,30 @@ export function ChangeSetDetail() {
               <p className="text-[12.5px] text-text-muted">{t('change.workItem.none')}</p>
             )}
           </TabSection>
+
+          {data.lifecycle?.reached.some((step) => step.state === 'merged') && (
+            <TabSection title={t('change.verify.title')}>
+              <p className="mb-2 text-[11.5px] text-text-muted">{t('change.verify.note')}</p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  className="btn btn-secondary btn-sm"
+                  disabled={verifyOnTest.isPending}
+                  onClick={() => verifyOnTest.mutate('verified')}
+                >
+                  <CheckCircle2 size={12} />
+                  {t('change.verify.pass')}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  disabled={verifyOnTest.isPending}
+                  onClick={() => verifyOnTest.mutate('failed')}
+                >
+                  <XCircle size={12} />
+                  {t('change.verify.fail')}
+                </button>
+              </div>
+            </TabSection>
+          )}
 
           {data.timeline && data.timeline.length > 0 && (
             <TabSection title={t('change.timeline')}>
@@ -478,7 +519,9 @@ function ObservationPanel({ report }: { report: DevObservationReport }) {
     )
 
   return (
-    <TabSection title={t('change.observe.title')}>
+    <TabSection
+      title={t('change.observe.titleFor', { env: (report.environment || 'dev').toUpperCase() })}
+    >
       {report.direct.length > 0 && (
         <div className="mb-3">
           <div className="mb-1.5 flex items-center gap-2">

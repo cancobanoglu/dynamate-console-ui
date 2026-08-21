@@ -530,10 +530,18 @@ export const changeSetsApi = {
   /** Stage this change's DEV deployment behind a human checkpoint. */
   readyForDev: (id: string) =>
     api.post(`/v1/change-sets/${id}/ready-for-dev`).then((r) => r.data),
-  /** Observe what of this change is actually running on DEV. */
-  observeDev: (id: string) =>
+  /** Observe what of this change is actually running in an environment. */
+  observe: (id: string, environment: string) =>
     api
-      .post<import('../types').DevObservationReport>(`/v1/change-sets/${id}/observe-dev`)
+      .post<import('../types').DevObservationReport>(`/v1/change-sets/${id}/observe`, {
+        environment,
+      })
+      .then((r) => r.data),
+  /** A person's word about the whole change on an environment — bound per
+   * primary pull request at its current commit. */
+  verify: (id: string, body: { environment: string; status: string; note?: string }) =>
+    api
+      .post<{ recorded: number }>(`/v1/change-sets/${id}/verify`, body)
       .then((r) => r.data),
   list: (projectId: string) =>
     api.get<PaginatedList<ChangeSet>>(`/v1/projects/${projectId}/change-sets`).then((r) => r.data),
