@@ -527,6 +527,9 @@ export const workItemsApi = {
 }
 
 export const changeSetsApi = {
+  /** Stage this change's DEV deployment behind a human checkpoint. */
+  readyForDev: (id: string) =>
+    api.post(`/v1/change-sets/${id}/ready-for-dev`).then((r) => r.data),
   /** Observe what of this change is actually running on DEV. */
   observeDev: (id: string) =>
     api

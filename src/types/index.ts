@@ -796,6 +796,38 @@ export interface ChangeSetDetailPayload extends ChangeSet {
   }
   /** DEV verification per pull request number — the latest word about its current head. */
   verifications?: Record<string, VerificationRecord>
+  ready_for_dev?: ReadyForDevState | null
+}
+
+/** The latest Ready-for-DEV operation on a change: the AI proposes, a person
+ * approves at a checkpoint, and only then anything runs (§16, §53). */
+export interface ReadyForDevState {
+  task_id: string
+  status: string
+  resolution?: string | null
+  proposal?: {
+    environment?: string
+    basis?: string | null
+    class?: string
+    services: Array<{
+      service_key: string
+      definition_id: number
+      definition_name: string
+      source_branch: string
+    }>
+    skipped?: string[]
+    why?: string
+  } | null
+  queued?: Array<{ service_key: string; build_id: number; url: string }> | null
+  failed?: Array<{ service_key: string; error: string }> | null
+  checkpoint?: {
+    id: string
+    status: string
+    question: string
+    context?: string | null
+    answer?: string | null
+    answered_by?: string | null
+  } | null
 }
 
 /** What of a change is actually on DEV — direct diffs are FACT, consumer

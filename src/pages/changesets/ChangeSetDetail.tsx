@@ -2,15 +2,20 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useState } from 'react'
-import { ArrowLeft, CheckCircle2, ExternalLink, HelpCircle, Radar, XCircle } from 'lucide-react'
-import { changeSetsApi } from '../../lib/api'
+import { ArrowLeft, CheckCircle2, ExternalLink, HelpCircle, Radar, Rocket, XCircle } from 'lucide-react'
+import { changeSetsApi, checkpointsApi } from '../../lib/api'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { TabSection } from '../../components/ui/TabSection'
 import { EvidenceList } from '../../components/evidence/EvidenceList'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
-import type { ChangeLifecycle, DevObservationReport, LifecycleTimelineEntry } from '../../types'
+import type {
+  ChangeLifecycle,
+  DevObservationReport,
+  LifecycleTimelineEntry,
+  ReadyForDevState,
+} from '../../types'
 
 /**
  * One change, with its whole lifecycle around it.
@@ -47,6 +52,22 @@ export function ChangeSetDetail() {
     onError: (err: { response?: { data?: { detail?: string } } }) =>
       toast.error(err?.response?.data?.detail ?? t('change.observe.error')),
   })
+  const readyForDev = useMutation({
+    mutationFn: () => changeSetsApi.readyForDev(id!),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['change-set', id] }),
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('change.rfd.error')),
+  })
+  const answerCheckpoint = useMutation({
+    mutationFn: ({ checkpointId, answer }: { checkpointId: string; answer: string }) =>
+      checkpointsApi.answer(checkpointId, answer),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['change-set', id] })
+      toast.success(t('change.rfd.answered'))
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('change.rfd.error')),
+  })
   const approve = useMutation({
     mutationFn: () => changeSetsApi.approve(id!),
     onSuccess: () => {
@@ -70,13 +91,25 @@ export function ChangeSetDetail() {
         title={data.title}
         subtitle={data.objective || ''}
         actions={
-          <button
-            className="btn btn-primary"
-            disabled={data.status === 'blocked' || approve.isPending}
-            onClick={() => approve.mutate()}
-          >
-            {t('change.approve')}
-          </button>
+          <div className="flex items-center gap-2">
+            {data.ready_for_dev?.status !== 'waiting_human' && (
+              <button
+                className="btn btn-secondary"
+                disabled={readyForDev.isPending}
+                onClick={() => readyForDev.mutate()}
+              >
+                <Rocket size={13} />
+                {readyForDev.isPending ? t('change.rfd.requesting') : t('change.rfd')}
+              </button>
+            )}
+            <button
+              className="btn btn-primary"
+              disabled={data.status === 'blocked' || approve.isPending}
+              onClick={() => approve.mutate()}
+            >
+              {t('change.approve')}
+            </button>
+          </div>
         }
       />
       {data.stale && (
@@ -204,6 +237,14 @@ export function ChangeSetDetail() {
         </div>
 
         <div className="space-y-4">
+          {data.ready_for_dev && (
+            <ReadyForDevPanel
+              state={data.ready_for_dev}
+              busy={answerCheckpoint.isPending}
+              onAnswer={(checkpointId, answer) => answerCheckpoint.mutate({ checkpointId, answer })}
+            />
+          )}
+
           <TabSection title={t('change.workItem')}>
             {workItem ? (
               <div className="space-y-1.5 text-[13px]">
@@ -316,6 +357,104 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
       </div>
       <p className="mt-2 text-[11px] text-text-muted">{t('change.lifecycle.note')}</p>
     </div>
+  )
+}
+
+/**
+ * Ready for DEV, exactly as §53 wants it: the platform proposes, a person
+ * disposes. The pending state shows precisely what would run — service by
+ * service, pipeline by pipeline — because approving a deploy one cannot see
+ * is not approval, it is ritual.
+ */
+function ReadyForDevPanel({
+  state,
+  busy,
+  onAnswer,
+}: {
+  state: ReadyForDevState
+  busy: boolean
+  onAnswer: (checkpointId: string, answer: string) => void
+}) {
+  const t = useT()
+  const proposal = state.proposal
+  const pending = state.status === 'waiting_human' && state.checkpoint?.status === 'pending'
+  const basisKey = proposal?.basis === 'direct' ? 'change.rfd.basis.direct' : 'change.rfd.basis.consumers'
+
+  return (
+    <TabSection
+      title={t('change.rfd.title')}
+      actions={proposal?.class ? <EvidenceBadge value={proposal.class as 'FACT'} /> : undefined}
+    >
+      {proposal && (
+        <div className="mb-2">
+          <p className="mb-1.5 text-[11.5px] text-text-muted">{t(basisKey as Parameters<typeof t>[0])}</p>
+          <ul className="space-y-1">
+            {proposal.services.map((service) => (
+              <li key={service.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
+                <span className="font-medium text-text-primary">{service.service_key}</span>
+                <span className="font-mono text-[10.5px] text-text-muted">
+                  #{service.definition_id} · {service.source_branch.replace('refs/heads/', '')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {pending && state.checkpoint && (
+        <div>
+          <p className="mb-2 text-[12px] text-amber-800">{t('change.rfd.pending')}</p>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={busy}
+              onClick={() => onAnswer(state.checkpoint!.id, 'approve')}
+            >
+              <Rocket size={12} />
+              {t('change.rfd.approve')}
+            </button>
+            <button
+              className="btn btn-secondary btn-sm"
+              disabled={busy}
+              onClick={() => onAnswer(state.checkpoint!.id, 'decline')}
+            >
+              {t('change.rfd.decline')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.resolution === 'declined' && (
+        <p className="text-[12px] text-text-muted">{t('change.rfd.declined')}</p>
+      )}
+
+      {state.queued && state.queued.length > 0 && (
+        <div className="mt-1">
+          <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">{t('change.rfd.queued')}</p>
+          <ul className="space-y-0.5">
+            {state.queued.map((run) => (
+              <li key={run.build_id} className="text-[12px]">
+                <a href={run.url} target="_blank" rel="noreferrer" className="text-accent">
+                  {run.service_key} · build {run.build_id}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {state.failed && state.failed.length > 0 && (
+        <div className="mt-1">
+          <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">{t('change.rfd.failedList')}</p>
+          <ul className="space-y-0.5">
+            {state.failed.map((f) => (
+              <li key={f.service_key} className="text-[12px] text-red-700">
+                {f.service_key}: {f.error}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </TabSection>
   )
 }
 
