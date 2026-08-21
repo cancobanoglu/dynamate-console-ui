@@ -9,7 +9,7 @@ import { TabSection } from '../../components/ui/TabSection'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
-import type { PullRequestDetail, VerificationRecord } from '../../types'
+import type { MergeGate, PullRequestDetail, VerificationRecord } from '../../types'
 
 /**
  * One pull request, with the system around it.
@@ -80,6 +80,7 @@ export function PullRequestDetailPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         <CiBadge build={data.ci_build} />
+        {data.merge_gate && <GateChip gate={data.merge_gate} />}
         {policy?.risk && (
           <span
             className={cn(
@@ -132,6 +133,8 @@ export function PullRequestDetailPage() {
           <span className="ml-2 text-[12px] text-text-muted">{data.review_task.status}</span>
         </div>
       )}
+
+      {data.merge_gate && <MergeGatePanel gate={data.merge_gate} />}
 
       <VerificationPanel projectId={projectId!} number={prNumber} verifications={data.verifications ?? []} />
 
@@ -238,6 +241,68 @@ function CiBadge({ build }: { build: PullRequestDetail['ci_build'] }) {
     <a href={build.url} target="_blank" rel="noopener noreferrer">{content}</a>
   ) : (
     content
+  )
+}
+
+function GateChip({ gate }: { gate: MergeGate }) {
+  const t = useT()
+  const ready = gate.verdict === 'READY'
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold',
+        ready
+          ? 'border-green-300 bg-green-50 text-green-800'
+          : 'border-amber-300 bg-amber-50 text-amber-800'
+      )}
+      title={gate.reasons.join(' · ') || gate.note}
+    >
+      {ready ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}
+      {ready ? t('pr.gate.ready') : t('pr.gate.notReady')}
+    </span>
+  )
+}
+
+/**
+ * §22 as a panel: the verdict, then every item with its own evidence class.
+ *
+ * Three states, three looks — a failed check and a check that never ran are
+ * different answers, and painting them alike would make missing evidence read
+ * as either safety or danger, both wrongly.
+ */
+function MergeGatePanel({ gate }: { gate: MergeGate }) {
+  const t = useT()
+  const itemLabel = (key: string) => t(`pr.gate.item.${key}` as Parameters<typeof t>[0])
+  return (
+    <TabSection
+      title={t('pr.gate.title')}
+      description={t('pr.gate.description')}
+      actions={<EvidenceBadge value="POLICY" />}
+    >
+      <ul className="grid gap-1 sm:grid-cols-2">
+        {gate.items.map((item) => (
+          <li
+            key={item.key}
+            className="flex items-start gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]"
+          >
+            {item.status === 'pass' ? (
+              <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-green-700" />
+            ) : item.status === 'fail' ? (
+              <XCircle size={13} className="mt-0.5 flex-shrink-0 text-red-700" />
+            ) : (
+              <HelpCircle size={13} className="mt-0.5 flex-shrink-0 text-text-muted" />
+            )}
+            <div className="min-w-0">
+              <span className="font-medium text-text-primary">{itemLabel(item.key)}</span>
+              {!item.required && (
+                <span className="ml-1.5 text-[10.5px] text-text-muted">{t('pr.gate.advisory')}</span>
+              )}
+              <p className="text-[11.5px] text-text-muted">{item.detail}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </TabSection>
   )
 }
 

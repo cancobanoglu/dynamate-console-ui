@@ -1171,7 +1171,7 @@ export interface LivePullRequest {
   merge_status: string
   head_sha: string
   web_url: string
-  reviewers: string[]
+  reviewers: Array<{ name: string; vote: number }>
   class: string
 }
 
@@ -1267,11 +1267,27 @@ export interface VerificationRecord {
   class: string
 }
 
+/** §22 as an advisor: one POLICY verdict with its reasons. Blocks nothing. */
+export interface MergeGate {
+  class: string
+  verdict: 'READY' | 'NOT_READY'
+  items: Array<{
+    key: string
+    status: 'pass' | 'fail' | 'unknown'
+    class: string
+    detail: string
+    required: boolean
+  }>
+  reasons: string[]
+  note: string
+}
+
 export interface PullRequestDetail {
   class: string
   pull_request: LivePullRequest
   ci_build: CiBuild
   verifications: VerificationRecord[]
+  merge_gate?: MergeGate
   changed_files: string[]
   impact: {
     primary?: Array<Record<string, unknown>>
