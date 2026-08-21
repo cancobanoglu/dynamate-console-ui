@@ -49,6 +49,8 @@ import type {
   ReadinessResult,
   CopilotAnswer,
   CopilotStreamEvent,
+  ChangeSetDetailPayload,
+  WorkItemSummary,
   WorkspaceSettings,
   CopilotConversationSummary,
   CopilotThreadMessage,
@@ -496,6 +498,22 @@ export const pullRequestsApi = {
   get: (id: string) => api.get(`/v1/pull-requests/${id}`).then((r) => r.data),
 }
 
+export const workItemsApi = {
+  list: (projectId: string) =>
+    api
+      .get<{ items: WorkItemSummary[]; total: number }>(`/v1/projects/${projectId}/work-items`)
+      .then((r) => r.data),
+
+  /** Fetch one key from the configured issue tracker (JIRA first). */
+  importFromTracker: (projectId: string, key: string) =>
+    api
+      .post<WorkItemSummary>(`/v1/projects/${projectId}/work-items/import`, { key })
+      .then((r) => r.data),
+
+  createManual: (projectId: string, data: { external_id: string; title: string; description?: string }) =>
+    api.post<WorkItemSummary>(`/v1/projects/${projectId}/work-items`, data).then((r) => r.data),
+}
+
 export const changeSetsApi = {
   list: (projectId: string) =>
     api.get<PaginatedList<ChangeSet>>(`/v1/projects/${projectId}/change-sets`).then((r) => r.data),
@@ -516,7 +534,7 @@ export const changeSetsApi = {
         `/v1/change-sets/${id}/link-pull-requests`
       )
       .then((r) => r.data),
-  get: (id: string) => api.get<ChangeSet>(`/v1/change-sets/${id}`).then((r) => r.data),
+  get: (id: string) => api.get<ChangeSetDetailPayload>(`/v1/change-sets/${id}`).then((r) => r.data),
   approve: (id: string) => api.post<ChangeSet>(`/v1/change-sets/${id}/approve`).then((r) => r.data),
 }
 

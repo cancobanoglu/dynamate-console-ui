@@ -27,6 +27,7 @@ import {
   GitBranch,
   ExternalLink,
   Pencil,
+  FileCode2,
   Info,
   LayoutDashboard,
   Network,
@@ -259,6 +260,7 @@ function ProjectWorkspaceView({
   snapshotStatus: string
   snapshotCompletedAt?: string | null
 }) {
+  const t = useT()
   const [searchParams] = useSearchParams()
   const [newTaskOpen, setNewTaskOpen] = useState(false)
   const askFromUrl = searchParams.get('ask') === '1'
@@ -317,7 +319,6 @@ function ProjectWorkspaceView({
     tasks: projectTasks?.total,
   }
 
-  const t = useT()
   return (
     <AskAnchorProvider>
     <div className="min-h-screen">
@@ -790,8 +791,27 @@ function useDebounced<T>(value: T, delayMs: number): T {
   return settled
 }
 
+/** The role that decides where deployment state is read from. */
+const MANIFEST_ROLE = 'deployment_manifests'
+
 function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
+  const roleMutation = useMutation({
+    mutationFn: ({ id, roles }: { id: string; roles: string[] }) =>
+      repositoriesApi.update(id, { roles }),
+    onSuccess: (repo) => {
+      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
+      // The environments screen reads from whatever is marked, so its answer
+      // changes the moment this does.
+      queryClient.invalidateQueries({ queryKey: ['environments', projectId] })
+      toast.success(
+        repo.roles?.includes(MANIFEST_ROLE)
+          ? t('repositories.role.marked', { repository: repo.slug })
+          : t('repositories.role.unmarked', { repository: repo.slug })
+      )
+    },
+    onError: () => toast.error(t('repositories.role.failed')),
+  })
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editing, setEditing] = useState<Repository | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null)
@@ -999,6 +1019,15 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                         {repo.tech_stack}
                       </span>
                     )}
+                    {repo.roles?.includes(MANIFEST_ROLE) && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] font-medium text-accent"
+                        title={t('repositories.role.manifests.hint')}
+                      >
+                        <FileCode2 size={10} />
+                        {t('repositories.role.manifests')}
+                      </span>
+                    )}
                   </div>
                   <a
                     href={repo.repo_url}
@@ -1011,6 +1040,28 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                   </a>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
+                  {/* The one decision that changes what the platform reads, made
+                      where the repositories are — not in a settings field that
+                      names a repository by string. */}
+                  <button
+                    className={cn(
+                      'btn btn-sm',
+                      repo.roles?.includes(MANIFEST_ROLE) ? 'btn-primary' : 'btn-secondary'
+                    )}
+                    title={t('repositories.role.manifests.hint')}
+                    disabled={roleMutation.isPending}
+                    onClick={() =>
+                      roleMutation.mutate({
+                        id: repo.id,
+                        roles: repo.roles?.includes(MANIFEST_ROLE)
+                          ? (repo.roles ?? []).filter((role) => role !== MANIFEST_ROLE)
+                          : [...(repo.roles ?? []), MANIFEST_ROLE],
+                      })
+                    }
+                  >
+                    <FileCode2 size={12} />
+                    {t('repositories.role.manifests')}
+                  </button>
                   <button
                     className="btn btn-secondary btn-sm"
                     onClick={() => openEdit(repo)}

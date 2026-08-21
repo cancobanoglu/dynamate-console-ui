@@ -205,6 +205,8 @@ export interface Repository {
   conventions_md?: string | null
   is_active: boolean
   created_at: string
+  /** What this repository does for the platform beyond holding code. */
+  roles?: string[]
 }
 
 export interface RepositoryCreateRequest {
@@ -223,6 +225,7 @@ export interface RepositoryUpdateRequest {
   tech_stack?: string | null
   conventions_md?: string | null
   is_active?: boolean
+  roles?: string[]
 }
 
 export interface Project {
@@ -753,6 +756,44 @@ export interface CopilotThreadMessage {
  * that only cares about the answer can ignore everything before it.
  */
 /** Settings that belong to the workspace, not to one project. */
+/** Where a change stands, computed from recorded evidence — never stored. */
+export interface ChangeLifecycle {
+  class: string
+  state: string
+  reached: Array<{ state: string; at: string | null; evidence: string }>
+  not_yet_observable: Array<{ state: string; arrives: string }>
+  note: string
+}
+
+export interface LifecycleTimelineEntry {
+  kind: string
+  actor: string | null
+  occurred_at: string
+  evidence: Record<string, unknown>
+}
+
+export interface WorkItemSummary {
+  id: string
+  provider: string
+  external_id: string
+  title: string
+  description: string | null
+  status: string | null
+  url: string | null
+  assignee: string | null
+}
+
+export interface ChangeSetDetailPayload extends ChangeSet {
+  lifecycle?: ChangeLifecycle
+  timeline?: LifecycleTimelineEntry[]
+  work_item?: WorkItemSummary | null
+  ci?: {
+    available: boolean
+    reason?: string
+    by_pull_request?: Record<string, { status?: string | null; url?: string | null }>
+  }
+}
+
 export interface WorkspaceSettings {
   id: string
   name: string
