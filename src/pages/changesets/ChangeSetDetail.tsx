@@ -339,31 +339,54 @@ export function ChangeSetDetail() {
 }
 
 /**
- * The lifecycle, drawn as the road it is.
+ * The lifecycle as a phased rail: seven phases, one dot per state, and the
+ * evidence behind each dot one hover away.
  *
- * Reached states are solid; the ones with no evidence source yet are greyed
- * with the phase that will light them — the machine stopping at "merged" must
- * read as "we cannot see past here yet", never as "the lifecycle ends here".
+ * The flat 18-pill strip was honest but unreadable — finding "where are we"
+ * meant scanning every pill. Grouping by phase gives the eye landmarks, and
+ * the hover card answers the next question ("since when? on what evidence?")
+ * without leaving the page. Greyed dashed dots still name the phase that will
+ * make them observable — the rail must never read as ending at "merged".
  */
+const RAIL_PHASES: Array<{ key: string; states: string[] }> = [
+  { key: 'planning', states: ['draft', 'analyzed', 'planned'] },
+  { key: 'development', states: ['in_development', 'pr_open'] },
+  { key: 'dev', states: ['ready_for_dev', 'dev_deployed', 'dev_verified'] },
+  { key: 'mainline', states: ['ready_for_merge', 'merged'] },
+  { key: 'test', states: ['in_test', 'test_passed'] },
+  { key: 'release', states: ['in_rc', 'in_uat', 'uat_approved', 'released'] },
+  { key: 'customer', states: ['delivered', 'running'] },
+]
+
 function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
   const t = useT()
-  const reachedStates = new Set(lifecycle.reached.map((step) => step.state))
-  const road: Array<{ state: string; phase?: string | null }> =
-    lifecycle.road?.map((stop) => ({
-      state: stop.state,
-      phase: stop.observable ? undefined : stop.phase,
-    })) ?? [
-      ...['draft', 'analyzed', 'planned', 'in_development', 'pr_open', 'merged'].map((state) => ({
-        state,
-      })),
-      ...lifecycle.not_yet_observable.map((entry) => ({ state: entry.state, phase: entry.arrives })),
-    ]
+  const reachedBy = new Map(lifecycle.reached.map((step) => [step.state, step]))
+  const road = lifecycle.road ?? []
+  const roadBy = new Map(road.map((stop) => [stop.state, stop]))
   const stateLabel = (state: string) =>
     t(`change.state.${state}` as Parameters<typeof t>[0])
+  const currentReached = reachedBy.get(lifecycle.state)
+
+  const phases = RAIL_PHASES.map((phase) => ({
+    ...phase,
+    stops: phase.states
+      .filter((state) => roadBy.has(state))
+      .map((state) => {
+        const stop = roadBy.get(state)!
+        const reached = reachedBy.get(state)
+        return {
+          state,
+          observable: stop.observable,
+          phase: stop.phase,
+          reached,
+          current: state === lifecycle.state,
+        }
+      }),
+  })).filter((phase) => phase.stops.length > 0)
 
   return (
     <div className="mb-4 rounded-lg border border-border bg-surface px-4 py-3">
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2">
         <span className="text-[12px] font-semibold uppercase tracking-wide text-text-muted">
           {t('change.lifecycle')}
         </span>
@@ -372,31 +395,103 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
         </span>
         <EvidenceBadge value="POLICY" />
       </div>
-      <div className="flex flex-wrap items-center gap-1">
-        {road.map((stop, index) => {
-          const reached = reachedStates.has(stop.state)
-          const current = stop.state === lifecycle.state
+
+      <div className="flex flex-wrap gap-x-5 gap-y-4">
+        {phases.map((phase) => {
+          const phaseReached = phase.stops.some((stop) => stop.reached)
           return (
-            <span key={stop.state} className="flex items-center gap-1">
-              {index > 0 && <span className="text-[10px] text-text-muted">→</span>}
-              <span
+            <div key={phase.key} className="min-w-0">
+              <p
                 className={cn(
-                  'rounded px-1.5 py-0.5 text-[10.5px]',
-                  current
-                    ? 'bg-accent font-semibold text-white'
-                    : reached
-                      ? 'bg-accent-light text-accent'
-                      : 'bg-surface-muted text-text-muted'
+                  'mb-2 text-[10px] font-semibold uppercase tracking-wider',
+                  phaseReached ? 'text-text-secondary' : 'text-text-muted/70'
                 )}
-                title={stop.phase ? t('change.arrives', { phase: stop.phase }) : undefined}
               >
-                {stateLabel(stop.state)}
-              </span>
-            </span>
+                {t(`change.phase.${phase.key}` as Parameters<typeof t>[0])}
+              </p>
+              <div className="flex items-center">
+                {phase.stops.map((stop, index) => (
+                  <div key={stop.state} className="flex items-center">
+                    {index > 0 && (
+                      <span
+                        className={cn(
+                          'h-px w-4',
+                          stop.reached ? 'bg-accent/60' : 'bg-border'
+                        )}
+                      />
+                    )}
+                    <div className="group relative -m-1.5 flex cursor-default flex-col items-center p-1.5">
+                      <span
+                        className={cn(
+                          'block rounded-full transition-transform group-hover:scale-125',
+                          stop.current
+                            ? 'h-3.5 w-3.5 bg-accent ring-2 ring-accent/30'
+                            : stop.reached
+                              ? 'h-2.5 w-2.5 bg-accent'
+                              : stop.observable
+                                ? 'h-2.5 w-2.5 border-[1.5px] border-border bg-surface'
+                                : 'h-2.5 w-2.5 border border-dashed border-border bg-surface-muted opacity-70'
+                        )}
+                      />
+                      {stop.current && (
+                        <span className="absolute top-full mt-1 whitespace-nowrap text-[9.5px] font-semibold text-accent">
+                          {stateLabel(stop.state)}
+                        </span>
+                      )}
+
+                      {/* The evidence, one hover away. */}
+                      <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-60 -translate-x-1/2 rounded-lg border border-border bg-surface p-2.5 text-left shadow-lg group-hover:block">
+                        <p className="text-[12px] font-semibold text-text-primary">
+                          {stateLabel(stop.state)}
+                          {stop.current && (
+                            <span className="ml-1.5 rounded-full bg-accent-light px-1.5 py-0.5 text-[9.5px] font-medium text-accent">
+                              {t('change.rail.current')}
+                            </span>
+                          )}
+                        </p>
+                        {stop.reached ? (
+                          <>
+                            {stop.reached.at && (
+                              <p className="mt-0.5 font-mono text-[10.5px] text-text-muted">
+                                ✓ {new Date(stop.reached.at).toLocaleString()}
+                              </p>
+                            )}
+                            <p className="mt-0.5 text-[11px] text-text-secondary">
+                              {stop.reached.evidence}
+                            </p>
+                          </>
+                        ) : stop.observable ? (
+                          <p className="mt-0.5 text-[11px] text-text-muted">
+                            {t('change.rail.noEvidence')}
+                          </p>
+                        ) : (
+                          <p className="mt-0.5 text-[11px] text-text-muted">
+                            {t('change.rail.notObservable', { phase: stop.phase ?? '?' })}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           )
         })}
       </div>
-      <p className="mt-2 text-[11px] text-text-muted">{t('change.lifecycle.note')}</p>
+
+      <p className="mt-4 text-[11px] text-text-muted">
+        {currentReached?.evidence && (
+          <span className="mr-2 text-text-secondary">
+            {stateLabel(lifecycle.state)} — {currentReached.evidence}
+            {currentReached.at && (
+              <span className="ml-1 font-mono">
+                · {new Date(currentReached.at).toLocaleString()}
+              </span>
+            )}
+          </span>
+        )}
+        {t('change.lifecycle.note')}
+      </p>
     </div>
   )
 }
