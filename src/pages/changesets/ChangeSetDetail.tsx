@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useState } from 'react'
-import { ArrowLeft, CheckCircle2, ExternalLink, HelpCircle, Radar, Rocket, XCircle } from 'lucide-react'
+import { ArrowLeft, Bot, CheckCircle2, ExternalLink, HelpCircle, Radar, Rocket, XCircle } from 'lucide-react'
 import { changeSetsApi, checkpointsApi } from '../../lib/api'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { TabSection } from '../../components/ui/TabSection'
@@ -67,6 +67,15 @@ export function ChangeSetDetail() {
     },
     onError: (err: { response?: { data?: { detail?: string } } }) =>
       toast.error(err?.response?.data?.detail ?? t('change.rfd.error')),
+  })
+  const startDevelopment = useMutation({
+    mutationFn: (itemId: string) => changeSetsApi.startDevelopment(id!, itemId),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['change-set', id] })
+      toast.success(t('change.item.started', { agent: result.agent }))
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('change.item.startError')),
   })
   const verifyOnTest = useMutation({
     mutationFn: (status: string) =>
@@ -215,7 +224,21 @@ export function ChangeSetDetail() {
                         </span>
                       )}
                     </div>
-                    <span className="whitespace-nowrap text-text-muted">
+                    <span className="flex items-center gap-2 whitespace-nowrap text-text-muted">
+                      {item.task_id ? (
+                        <Link to={`/tasks/${item.task_id}`} className="inline-flex items-center gap-1 text-accent">
+                          <Bot size={11} /> {t('change.item.task')}
+                        </Link>
+                      ) : (
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          disabled={startDevelopment.isPending}
+                          onClick={() => startDevelopment.mutate(item.id)}
+                        >
+                          <Bot size={11} />
+                          {t('change.item.startAgent')}
+                        </button>
+                      )}
                       {item.status}
                       {item.pinned_sha ? ` · ${item.pinned_sha.slice(0, 10)}` : ''}
                     </span>

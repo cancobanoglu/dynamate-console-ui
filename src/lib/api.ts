@@ -527,6 +527,14 @@ export const workItemsApi = {
 }
 
 export const changeSetsApi = {
+  /** Hand one repository of this change to a coding agent. */
+  startDevelopment: (id: string, itemId: string, body?: { agent_slug?: string }) =>
+    api
+      .post<{ task_id: string; agent: string }>(
+        `/v1/change-sets/${id}/items/${itemId}/start-development`,
+        body ?? {}
+      )
+      .then((r) => r.data),
   /** Stage this change's DEV deployment behind a human checkpoint. */
   readyForDev: (id: string) =>
     api.post(`/v1/change-sets/${id}/ready-for-dev`).then((r) => r.data),
