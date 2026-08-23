@@ -524,6 +524,27 @@ export const workItemsApi = {
 
   createManual: (projectId: string, data: { external_id: string; title: string; description?: string }) =>
     api.post<WorkItemSummary>(`/v1/projects/${projectId}/work-items`, data).then((r) => r.data),
+
+  /** Poll the tracker for recent movement; JQL comes from config or is derived. */
+  sync: (projectId: string) =>
+    api
+      .post<{
+        jql: string
+        jql_source: string
+        fetched: number
+        created: number
+        updated: number
+        status_changes: Array<{ key: string; from: string | null; to: string | null }>
+      }>(`/v1/projects/${projectId}/work-items/sync`)
+      .then((r) => r.data),
+
+  /** Which repositories this work item probably touches — proposed, not decided. */
+  suggestChange: (projectId: string, workItemId: string) =>
+    api
+      .post<import('../types').SuggestChangeReport>(
+        `/v1/projects/${projectId}/work-items/${workItemId}/suggest-change`
+      )
+      .then((r) => r.data),
 }
 
 export const changeSetsApi = {

@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { GitPullRequest, Layers, Link2, Target } from 'lucide-react'
-import { changeSetsApi, workItemsApi } from '../../../lib/api'
+import { changeSetsApi } from '../../../lib/api'
+import { WorkItemsPanel } from '../../../components/work-items/WorkItemsPanel'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
@@ -21,21 +21,6 @@ import { useT } from '../../../i18n/context'
  * made from an impact report, and this lists what exists.
  */
 export function ChangeSetsTab({ projectId }: { projectId: string }) {
-  const [importKey, setImportKey] = useState('')
-  const queryClientForImport = useQueryClient()
-  const importItem = useMutation({
-    mutationFn: (key: string) => workItemsApi.importFromTracker(projectId, key),
-    onSuccess: (item) => {
-      setImportKey('')
-      queryClientForImport.invalidateQueries({ queryKey: ['change-sets', projectId] })
-      toast.success(t('workItems.imported', { key: item.external_id }))
-    },
-    // The backend's sentence says what to configure; swallowing it into a
-    // generic toast would hide the one actionable part.
-    onError: (error: { response?: { data?: { detail?: string } } }) =>
-      toast.error(error?.response?.data?.detail ?? 'Import failed'),
-  })
-
   const queryClient = useQueryClient()
 
   const { data, isLoading } = useQuery({
@@ -50,35 +35,15 @@ export function ChangeSetsTab({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       <SectionPrerequisites projectId={projectId} />
 
+      {/* §8: the lifecycle begins in the tracker. Cards flow in by sync, the
+          candidates get their repositories proposed, and a change is one
+          confirmation away. */}
+      <WorkItemsPanel projectId={projectId} />
+
       <TabSection
         title={t('changeSets.title')}
         description={t('changeSets.subtitle')}
       >
-      {/* §8: the lifecycle begins with a key. Typing it here fetches the work
-          item from the tracker and adopts every change already carrying it. */}
-      <form
-        className="mb-4 flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const key = importKey.trim()
-          if (key && !importItem.isPending) importItem.mutate(key)
-        }}
-      >
-        <input
-          className="input max-w-xs"
-          placeholder={t('workItems.importKey')}
-          value={importKey}
-          onChange={(event) => setImportKey(event.target.value)}
-        />
-        <button
-          type="submit"
-          className="btn btn-secondary"
-          disabled={!importKey.trim() || importItem.isPending}
-        >
-          {importItem.isPending ? t('workItems.importing') : t('workItems.import')}
-        </button>
-      </form>
-
         {isLoading ? (
           <p className="py-8 text-center text-[13px] text-text-muted">Loading…</p>
         ) : items.length === 0 ? (

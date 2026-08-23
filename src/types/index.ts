@@ -792,6 +792,26 @@ export interface WorkItemSummary {
   status: string | null
   url: string | null
   assignee: string | null
+  priority?: string | null
+  synced_at?: string | null
+  change_set_ids?: string[]
+}
+
+/** Two proposers (words and meaning), one decider (the graph). */
+export interface SuggestChangeReport {
+  class: string
+  work_item: string
+  proposals?: Array<{ source: string; value: string; score?: number }>
+  semantic_note?: string | null
+  resolved_seeds?: string[]
+  repositories: Array<{
+    repository_id: string | null
+    slug: string | null
+    depth: number
+    modules?: string[]
+  }>
+  applications?: Array<{ name: string | null; repository_id: string | null }>
+  why: string
 }
 
 export interface ChangeSetDetailPayload extends ChangeSet {
