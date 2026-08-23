@@ -404,6 +404,7 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'change.event.pull_request_merged': 'Pull request merge edildi',
   'change.event.pull_request_closed': 'Pull request merge edilmeden kapatıldı',
   'change.dev.title': '{sha} için DEV doğrulaması',
+  'pr.filter.everyone': 'Herkes',
   'pr.gate.title': 'Merge kap\u0131s\u0131',
   'pr.gate.description': 'Yaln\u0131z dan\u0131\u015fman \u2014 hi\u00e7bir \u015feyi engellemez. Eksik kan\u0131t asla ge\u00e7er say\u0131lmaz.',
   'pr.gate.ready': 'HAZIR',

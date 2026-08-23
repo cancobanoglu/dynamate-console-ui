@@ -402,6 +402,7 @@ export const en = {
   'change.event.pull_request_merged': 'Pull request merged',
   'change.event.pull_request_closed': 'Pull request closed without merging',
   'change.dev.title': 'DEV verification for {sha}',
+  'pr.filter.everyone': 'Everyone',
   'pr.gate.title': 'Merge gate',
   'pr.gate.description': 'Advisor only \u2014 it blocks nothing. Missing evidence never counts as passing.',
   'pr.gate.ready': 'READY',

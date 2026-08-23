@@ -5,6 +5,7 @@ import { Bot, ChevronDown, ChevronRight, ExternalLink, GitPullRequest, Loader2, 
 import { livePullRequestsApi } from '../../lib/api'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
+import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
@@ -25,9 +26,11 @@ import type { LivePullRequest, PullRequestGroup } from '../../types'
 const GROUPS_PER_PAGE = 15
 
 export function LivePullRequests({ projectId }: { projectId: string }) {
+  const t = useT()
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [onlyMultiRepo, setOnlyMultiRepo] = useState(false)
   const [filter, setFilter] = useState('')
+  const [author, setAuthor] = useState('')
   const [page, setPage] = useState(0)
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
@@ -40,9 +43,20 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
   // Filtered across everything the group holds, not just its title: people look
   // for a work item, a repository or an author, and a pull request number is
   // often the only thing they have.
+  // Who has how many open pull requests — the dropdown is also a small
+  // answer on its own before anything is selected.
+  const authors = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const group of data?.groups ?? [])
+      for (const pr of group.pull_requests)
+        if (pr.author) counts.set(pr.author, (counts.get(pr.author) ?? 0) + 1)
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])
+  }, [data])
+
   const groups = useMemo(() => {
     const all = data?.groups ?? []
-    const scoped = onlyMultiRepo ? all.filter((g) => g.repositories.length > 1) : all
+    let scoped = onlyMultiRepo ? all.filter((g) => g.repositories.length > 1) : all
+    if (author) scoped = scoped.filter((g) => g.pull_requests.some((pr) => pr.author === author))
     const needle = filter.trim().toLowerCase()
     if (!needle) return scoped
     return scoped.filter((group) =>
@@ -56,7 +70,7 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
         .toLowerCase()
         .includes(needle)
     )
-  }, [data, onlyMultiRepo, filter])
+  }, [data, onlyMultiRepo, author, filter])
 
   const pageCount = Math.max(1, Math.ceil(groups.length / GROUPS_PER_PAGE))
   const pageGroups = groups.slice(page * GROUPS_PER_PAGE, (page + 1) * GROUPS_PER_PAGE)
@@ -103,6 +117,24 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
           <span className="font-mono text-text-primary">{data.groups.length}</span> changes ·{' '}
           <span className="font-mono text-text-primary">{multiRepoCount}</span> span more than one repository
         </span>
+        <select
+          className={cn(
+            'rounded-md border bg-surface px-2 py-1 text-[12px]',
+            author ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary'
+          )}
+          value={author}
+          onChange={(event) => {
+            setAuthor(event.target.value)
+            setPage(0)
+          }}
+        >
+          <option value="">{t('pr.filter.everyone')}</option>
+          {authors.map(([name, count]) => (
+            <option key={name} value={name}>
+              {name} ({count})
+            </option>
+          ))}
+        </select>
         <label
           className={cn(
             'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-[12px]',
@@ -137,6 +169,7 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
               key={key}
               group={group}
               projectId={projectId}
+              author={author}
               open={expanded.has(key)}
               onToggle={() =>
                 setExpanded((current) => {
@@ -191,16 +224,23 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
 function GroupCard({
   group,
   projectId,
+  author,
   open,
   onToggle,
 }: {
   group: PullRequestGroup
   projectId: string
+  author: string
   open: boolean
   onToggle: () => void
 }) {
   const spansRepositories = group.repositories.length > 1
-  const title = group.pull_requests[0]?.title ?? ''
+  // The person filter narrows the rows too — a group opened under a person's
+  // name must not answer with someone else's pull requests.
+  const shown = author
+    ? group.pull_requests.filter((pr) => pr.author === author)
+    : group.pull_requests
+  const title = shown[0]?.title ?? group.pull_requests[0]?.title ?? ''
   return (
     <div
       className={cn(
@@ -229,7 +269,10 @@ function GroupCard({
               </span>
             )}
             <span className="text-[12px] text-text-muted">
-              {group.pull_requests.length} PR{group.pull_requests.length === 1 ? '' : 's'} ·{' '}
+              {author && shown.length !== group.pull_requests.length
+                ? `${shown.length} / ${group.pull_requests.length}`
+                : group.pull_requests.length}{' '}
+              PR{group.pull_requests.length === 1 ? '' : 's'} ·{' '}
               {group.repositories.length} repositor{group.repositories.length === 1 ? 'y' : 'ies'}
             </span>
           </div>
@@ -255,7 +298,7 @@ function GroupCard({
 
       {open && (
         <ul className="border-t border-border">
-          {group.pull_requests.map((pr) => (
+          {shown.map((pr) => (
             <PullRequestRow
               key={`${pr.repository_name}#${pr.number}`}
               pr={pr}
