@@ -115,6 +115,7 @@ export function ChangeSetDetail() {
               <button
                 className="btn btn-secondary"
                 disabled={readyForDev.isPending}
+                title={t('change.rfd.tip')}
                 onClick={() => readyForDev.mutate()}
               >
                 <Rocket size={13} />
@@ -124,6 +125,7 @@ export function ChangeSetDetail() {
             <button
               className="btn btn-primary"
               disabled={data.status === 'blocked' || approve.isPending}
+              title={t('change.approve.tip')}
               onClick={() => approve.mutate()}
             >
               {t('change.approve')}
@@ -150,6 +152,7 @@ export function ChangeSetDetail() {
                     key={environment}
                     className="btn btn-secondary btn-sm"
                     disabled={observe.isPending}
+                    title={t('change.observe.tip', { env: environment.toUpperCase() })}
                     onClick={() => observe.mutate(environment)}
                   >
                     <Radar size={12} />
@@ -439,25 +442,25 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
                       <span
                         className={cn(
                           'h-px w-4',
-                          stop.reached ? 'bg-accent/60' : 'bg-border'
+                          stop.reached ? 'bg-emerald-500/50' : 'bg-border'
                         )}
                       />
                     )}
-                    <div className="group relative -m-1.5 flex cursor-default flex-col items-center p-1.5">
+                    <div className="group relative -m-1.5 flex cursor-default items-center p-1.5">
                       <span
                         className={cn(
                           'block rounded-full transition-transform group-hover:scale-125',
                           stop.current
-                            ? 'h-3.5 w-3.5 bg-accent ring-2 ring-accent/30'
+                            ? 'h-3.5 w-3.5 bg-emerald-500 ring-2 ring-emerald-500/30'
                             : stop.reached
-                              ? 'h-2.5 w-2.5 bg-accent'
+                              ? 'h-2.5 w-2.5 bg-emerald-500'
                               : stop.observable
                                 ? 'h-2.5 w-2.5 border-[1.5px] border-border bg-surface'
-                                : 'h-2.5 w-2.5 border border-dashed border-border bg-surface-muted opacity-70'
+                                : 'h-2.5 w-2.5 border border-dashed border-border bg-surface-muted opacity-60'
                         )}
                       />
                       {stop.current && (
-                        <span className="absolute top-full mt-1 whitespace-nowrap text-[9.5px] font-semibold text-accent">
+                        <span className="ml-1.5 whitespace-nowrap rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600">
                           {stateLabel(stop.state)}
                         </span>
                       )}
