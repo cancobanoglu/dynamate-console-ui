@@ -126,7 +126,6 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
 
 function WorkItemRow({ item, projectId }: { item: WorkItemSummary; projectId: string }) {
   const t = useT()
-  const queryClient = useQueryClient()
   const [report, setReport] = useState<SuggestChangeReport | null>(null)
 
   const suggest = useMutation({
@@ -134,30 +133,6 @@ function WorkItemRow({ item, projectId }: { item: WorkItemSummary; projectId: st
     onSuccess: setReport,
     onError: (error: { response?: { data?: { detail?: string } } }) =>
       toast.error(error?.response?.data?.detail ?? t('workItems.syncError')),
-  })
-
-  const create = useMutation({
-    mutationFn: () => {
-      const repositories = (report?.repositories ?? [])
-        .filter((entry) => entry.repository_id)
-        .map((entry) => entry.repository_id as string)
-      return changeSetsApi.create(projectId, {
-        title: `${item.external_id} ${item.title}`.slice(0, 140),
-        objective: item.description?.slice(0, 300) ?? undefined,
-        work_item_ref: item.external_id,
-        repository_ids: repositories,
-        entity_keys: report?.resolved_seeds ?? [],
-      })
-    },
-    onSuccess: (change) => {
-      queryClient.invalidateQueries({ queryKey: ['change-sets', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['work-items', projectId] })
-      setReport(null)
-      toast.success(t('workItems.created', { key: item.external_id }))
-      window.location.href = `/change-sets/${change.id}`
-    },
-    onError: (error: { response?: { data?: { detail?: string } } }) =>
-      toast.error(error?.response?.data?.detail ?? t('workItems.createError')),
   })
 
   const linked = item.change_set_ids ?? []
@@ -201,52 +176,170 @@ function WorkItemRow({ item, projectId }: { item: WorkItemSummary; projectId: st
       </div>
 
       {report && (
-        <div className="mt-2 rounded-md border border-border bg-bg px-2.5 py-2">
-          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-            <EvidenceBadge value="INFERENCE" />
-            {(report.proposals ?? []).slice(0, 6).map((proposal, index) => (
-              <span
-                key={index}
-                className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10.5px] text-text-secondary"
-                title={proposal.source}
-              >
-                {proposal.source === 'semantic' ? '≈' : '»'} {proposal.value.split(':').pop()}
-                {proposal.score != null && ` ${proposal.score.toFixed(2)}`}
-              </span>
-            ))}
-          </div>
-          {report.repositories.length === 0 ? (
-            <p className="text-[12px] text-text-muted">{t('workItems.noRepos')}</p>
-          ) : (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {report.repositories.map((entry) => (
-                <span
-                  key={entry.slug ?? entry.repository_id ?? ''}
-                  className={cn(
-                    'rounded border px-1.5 py-0.5 font-mono text-[11px]',
-                    entry.depth === 0
-                      ? 'border-accent/40 bg-accent-light text-accent'
-                      : 'border-border bg-surface text-text-secondary'
-                  )}
-                >
-                  {entry.slug}
-                </span>
-              ))}
-              <button
-                className="btn btn-primary btn-sm ml-auto"
-                disabled={create.isPending}
-                onClick={() => create.mutate()}
-              >
-                <Layers size={11} />
-                {create.isPending ? t('workItems.creating') : t('workItems.createChange')}
-              </button>
-            </div>
-          )}
-          {report.semantic_note && (
-            <p className="mt-1.5 text-[11px] text-amber-700">{report.semantic_note}</p>
-          )}
-        </div>
+        <SuggestChangeModal
+          item={item}
+          report={report}
+          projectId={projectId}
+          onClose={() => setReport(null)}
+        />
       )}
     </li>
+  )
+}
+
+/**
+ * The proposal, as a decision screen rather than a crowded row.
+ *
+ * Targets come preselected, consumers start unticked, and every chip is a
+ * toggle — only the selection becomes the change. The proposer chips carry
+ * their scores so a person can see *why* something was suggested before
+ * trusting it.
+ */
+function SuggestChangeModal({
+  item,
+  report,
+  projectId,
+  onClose,
+}: {
+  item: WorkItemSummary
+  report: SuggestChangeReport
+  projectId: string
+  onClose: () => void
+}) {
+  const t = useT()
+  const queryClient = useQueryClient()
+  const [selected, setSelected] = useState<Set<string>>(
+    () =>
+      new Set(
+        report.repositories
+          .filter((entry) => entry.preselect && entry.repository_id)
+          .map((entry) => entry.repository_id as string)
+      )
+  )
+
+  const create = useMutation({
+    mutationFn: () =>
+      changeSetsApi.create(projectId, {
+        title: `${item.external_id} ${item.title}`.slice(0, 140),
+        objective: item.description?.slice(0, 300) ?? undefined,
+        work_item_ref: item.external_id,
+        repository_ids: [...selected],
+        entity_keys: report.resolved_seeds ?? [],
+      }),
+    onSuccess: (change) => {
+      queryClient.invalidateQueries({ queryKey: ['change-sets', projectId] })
+      queryClient.invalidateQueries({ queryKey: ['work-items', projectId] })
+      toast.success(t('workItems.created', { key: item.external_id }))
+      window.location.href = `/change-sets/${change.id}`
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? t('workItems.createError')),
+  })
+
+  const toggle = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+
+  const targets = report.repositories.filter((entry) => entry.role !== 'consumer')
+  const consumers = report.repositories.filter((entry) => entry.role === 'consumer')
+
+  const chip = (entry: SuggestChangeReport['repositories'][number]) => {
+    const id = entry.repository_id
+    if (!id) return null
+    const active = selected.has(id)
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => toggle(id)}
+        className={cn(
+          'rounded-md border px-2 py-1 font-mono text-[11.5px] transition-colors',
+          active
+            ? 'border-accent bg-accent-light text-accent'
+            : 'border-border bg-surface text-text-muted hover:text-text-secondary'
+        )}
+        title={(entry.proposed_by ?? []).join(' + ') || undefined}
+      >
+        {active ? '✓ ' : ''}
+        {entry.slug}
+        {entry.proposed_by && entry.proposed_by.length > 1 && ' ∗'}
+      </button>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-xl rounded-xl border border-border bg-surface p-4 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-1 flex items-center gap-2">
+          <span className="font-mono text-[13px] font-semibold text-text-primary">
+            {item.external_id}
+          </span>
+          <span className="text-[13px] font-medium text-text-primary">
+            {t('workItems.modal.title')}
+          </span>
+        </div>
+        <p className="mb-3 truncate text-[12px] text-text-muted">{item.title}</p>
+
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <EvidenceBadge value="INFERENCE" />
+          {(report.proposals ?? []).slice(0, 6).map((proposal, index) => (
+            <span
+              key={index}
+              className="rounded border border-border bg-bg px-1.5 py-0.5 font-mono text-[10.5px] text-text-secondary"
+              title={proposal.source}
+            >
+              {proposal.source === 'semantic' ? '≈' : '»'} {proposal.value.split(':').pop()}
+              {proposal.score != null && ` ${proposal.score.toFixed(2)}`}
+            </span>
+          ))}
+        </div>
+
+        {targets.length === 0 && consumers.length === 0 ? (
+          <p className="text-[12.5px] text-text-muted">{t('workItems.noRepos')}</p>
+        ) : (
+          <>
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              {t('workItems.modal.targets')}
+            </p>
+            <div className="mb-3 flex flex-wrap gap-1.5">{targets.map(chip)}</div>
+            {consumers.length > 0 && (
+              <>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                  {t('workItems.modal.consumers')}
+                </p>
+                <div className="mb-3 flex flex-wrap gap-1.5">{consumers.map(chip)}</div>
+              </>
+            )}
+          </>
+        )}
+
+        {report.semantic_note && (
+          <p className="mb-2 text-[11px] text-amber-700">{report.semantic_note}</p>
+        )}
+        <p className="mb-3 text-[11.5px] text-text-muted">{t('workItems.modal.hint')}</p>
+
+        <div className="flex items-center justify-end gap-2">
+          <button className="btn btn-secondary btn-sm" onClick={onClose}>
+            {t('workItems.modal.cancel')}
+          </button>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={selected.size === 0 || create.isPending}
+            title={selected.size === 0 ? t('workItems.modal.none') : undefined}
+            onClick={() => create.mutate()}
+          >
+            <Layers size={11} />
+            {create.isPending ? t('workItems.creating') : t('workItems.createChange')}
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }

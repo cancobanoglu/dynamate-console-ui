@@ -212,6 +212,13 @@ export interface Repository {
   default_branch: string
   tech_stack?: string | null
   conventions_md?: string | null
+  /** The team's own words on what this repository is for — leads the embedding. */
+  description?: string | null
+  /** Generated from scanned evidence; never hand-typed. */
+  summary?: string | null
+  summarized_at?: string | null
+  /** Whether the semantic index holds this repository. */
+  indexed?: boolean
   is_active: boolean
   created_at: string
   /** What this repository does for the platform beyond holding code. */
@@ -235,6 +242,7 @@ export interface RepositoryUpdateRequest {
   conventions_md?: string | null
   is_active?: boolean
   roles?: string[]
+  description?: string | null
 }
 
 export interface Project {
@@ -808,6 +816,9 @@ export interface SuggestChangeReport {
     repository_id: string | null
     slug: string | null
     depth: number
+    role?: 'target' | 'consumer'
+    preselect?: boolean
+    proposed_by?: string[]
     modules?: string[]
   }>
   applications?: Array<{ name: string | null; repository_id: string | null }>

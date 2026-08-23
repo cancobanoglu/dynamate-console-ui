@@ -234,6 +234,10 @@ export const repositoriesApi = {
   update: (id: string, data: RepositoryUpdateRequest) =>
     api.put<Repository>(`/v1/repositories/${id}`, data).then((r) => r.data),
 
+  /** Regenerate summary + embedding — the person's description included. */
+  reindex: (id: string) =>
+    api.post<Repository>(`/v1/repositories/${id}/reindex`).then((r) => r.data),
+
   delete: (id: string) =>
     api.delete<void>(`/v1/repositories/${id}`).then((r) => r.data),
 
