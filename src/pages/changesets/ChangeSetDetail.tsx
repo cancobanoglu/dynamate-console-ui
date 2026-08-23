@@ -8,6 +8,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { TabSection } from '../../components/ui/TabSection'
 import { EvidenceList } from '../../components/evidence/EvidenceList'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type {
@@ -36,6 +37,7 @@ export function ChangeSetDetail() {
     enabled: !!id,
   })
   const [observation, setObservation] = useState<DevObservationReport | null>(null)
+  const [confirmStart, setConfirmStart] = useState<{ id: string; slug: string } | null>(null)
   const observe = useMutation({
     mutationFn: (environment: string) => changeSetsApi.observe(id!, environment),
     onSuccess: (report) => {
@@ -141,6 +143,17 @@ export function ChangeSetDetail() {
 
       {data.lifecycle && <LifecycleStrip lifecycle={data.lifecycle} />}
 
+      <ConfirmDialog
+        open={confirmStart !== null}
+        body={t('confirm.startAgent.body', { repo: confirmStart?.slug ?? '' })}
+        busy={startDevelopment.isPending}
+        onConfirm={() => {
+          if (confirmStart) startDevelopment.mutate(confirmStart.id)
+          setConfirmStart(null)
+        }}
+        onCancel={() => setConfirmStart(null)}
+      />
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="min-w-0 space-y-4">
           <TabSection
@@ -236,7 +249,12 @@ export function ChangeSetDetail() {
                         <button
                           className="btn btn-secondary btn-sm"
                           disabled={startDevelopment.isPending}
-                          onClick={() => startDevelopment.mutate(item.id)}
+                          onClick={() =>
+                            setConfirmStart({
+                              id: item.id,
+                              slug: item.repository_slug ?? item.repository_id,
+                            })
+                          }
                         >
                           <Bot size={11} />
                           {t('change.item.startAgent')}
@@ -538,6 +556,7 @@ function ReadyForDevPanel({
   onAnswer: (checkpointId: string, answer: string) => void
 }) {
   const t = useT()
+  const [confirming, setConfirming] = useState(false)
   const proposal = state.proposal
   const pending = state.status === 'waiting_human' && state.checkpoint?.status === 'pending'
   const basisKey = proposal?.basis === 'direct' ? 'change.rfd.basis.direct' : 'change.rfd.basis.consumers'
@@ -570,11 +589,21 @@ function ReadyForDevPanel({
             <button
               className="btn btn-primary btn-sm"
               disabled={busy}
-              onClick={() => onAnswer(state.checkpoint!.id, 'approve')}
+              onClick={() => setConfirming(true)}
             >
               <Rocket size={12} />
               {t('change.rfd.approve')}
             </button>
+            <ConfirmDialog
+              open={confirming}
+              body={t('confirm.rfd.body', { n: String(proposal?.services.length ?? 0) })}
+              busy={busy}
+              onConfirm={() => {
+                setConfirming(false)
+                onAnswer(state.checkpoint!.id, 'approve')
+              }}
+              onCancel={() => setConfirming(false)}
+            />
             <button
               className="btn btn-secondary btn-sm"
               disabled={busy}

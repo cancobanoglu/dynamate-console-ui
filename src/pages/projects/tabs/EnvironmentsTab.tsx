@@ -7,6 +7,7 @@ import { useProvideAskAnchor } from '../../../components/copilot/askAnchorContex
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
+import { ManifestPanel } from '../../../components/environments/ManifestPanel'
 import { useT } from '../../../i18n/context'
 import { cn } from '../../../lib/utils'
 import type { EnvironmentService, EnvironmentState } from '../../../types'
@@ -105,6 +106,7 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
         <div className="space-y-2">
           {environments.map((environment) => (
             <EnvironmentCard
+              projectId={projectId}
               key={environment.id}
               environment={environment}
               open={open.has(environment.id)}
@@ -153,10 +155,12 @@ function relationOf(service: EnvironmentService): keyof typeof RELATION {
 
 function EnvironmentCard({
   environment,
+  projectId,
   open,
   onToggle,
 }: {
   environment: EnvironmentState
+  projectId: string
   open: boolean
   onToggle: () => void
 }) {
@@ -179,6 +183,13 @@ function EnvironmentCard({
         <span className="text-[12px] text-text-muted">
           {t('environments.services', { count: environment.service_count })}
         </span>
+        {environment.source_path && (
+          <ManifestPanel
+            projectId={projectId}
+            environmentId={environment.id}
+            label={environment.label}
+          />
+        )}
         {environment.drifted > 0 && (
           // Running a commit on the branch we read, but not the one we read —
           // so every impact answer about this environment is about older code.

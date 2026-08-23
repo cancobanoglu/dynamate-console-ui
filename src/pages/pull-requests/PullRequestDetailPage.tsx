@@ -7,6 +7,8 @@ import {
 import { livePullRequestsApi } from '../../lib/api'
 import { TabSection } from '../../components/ui/TabSection'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
+import { useState } from 'react'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { MergeGate, PullRequestDetail, VerificationRecord } from '../../types'
@@ -23,6 +25,8 @@ import type { MergeGate, PullRequestDetail, VerificationRecord } from '../../typ
  * what the rule engine concludes is POLICY, and an agent's reading is neither.
  */
 export function PullRequestDetailPage() {
+  const t = useT()
+  const [confirmReview, setConfirmReview] = useState(false)
   const { projectId, number } = useParams<{ projectId: string; number: string }>()
   const queryClient = useQueryClient()
   const prNumber = Number(number)
@@ -113,10 +117,20 @@ export function PullRequestDetailPage() {
             no change set
           </span>
         )}
-        <button className="btn btn-secondary btn-sm" onClick={() => review.mutate()} disabled={review.isPending}>
+        <button className="btn btn-secondary btn-sm" onClick={() => setConfirmReview(true)} disabled={review.isPending}>
           <Bot size={12} />
           {review.isPending ? 'Queuing…' : data.review_task ? 'Review again' : 'Review'}
         </button>
+        <ConfirmDialog
+          open={confirmReview}
+          body={t('confirm.review.body', { n: String(pr.number) })}
+          busy={review.isPending}
+          onConfirm={() => {
+            setConfirmReview(false)
+            review.mutate()
+          }}
+          onCancel={() => setConfirmReview(false)}
+        />
         {pr.web_url && (
           <a href={pr.web_url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-[12px] font-medium text-accent">
             <ExternalLink size={11} />

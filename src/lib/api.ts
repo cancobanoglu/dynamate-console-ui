@@ -440,6 +440,13 @@ export const systemApi = {
     api
       .get<EnvironmentsResponse>(`/v1/projects/${projectId}/system/deployments`)
       .then((r) => r.data),
+  /** The manifest file an environment was read from — read live, read-only. */
+  environmentManifest: (projectId: string, environmentId: string) =>
+    api
+      .get<import('../types').EnvironmentManifest>(
+        `/v1/projects/${projectId}/system/environments/${environmentId}/manifest`
+      )
+      .then((r) => r.data),
   /** Re-read deployment history from the git provider's pipelines. */
   syncDeployments: (projectId: string) =>
     api.post(`/v1/projects/${projectId}/system/deployments/sync`).then((r) => r.data),

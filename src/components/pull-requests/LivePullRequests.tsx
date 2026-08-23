@@ -5,6 +5,7 @@ import { Bot, ChevronDown, ChevronRight, ExternalLink, GitPullRequest, Loader2, 
 import { livePullRequestsApi } from '../../lib/api'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import { toast } from 'sonner'
@@ -312,7 +313,9 @@ function GroupCard({
 }
 
 function PullRequestRow({ pr, projectId }: { pr: LivePullRequest; projectId: string }) {
+  const t = useT()
   const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
   const review = useMutation({
     mutationFn: () => livePullRequestsApi.review(projectId, pr),
     onSuccess: (result) => {
@@ -353,9 +356,19 @@ function PullRequestRow({ pr, projectId }: { pr: LivePullRequest; projectId: str
           {pr.merge_status}
         </span>
       )}
+      <ConfirmDialog
+        open={confirming}
+        body={t('confirm.review.body', { n: String(pr.number) })}
+        busy={review.isPending}
+        onConfirm={() => {
+          setConfirming(false)
+          review.mutate()
+        }}
+        onCancel={() => setConfirming(false)}
+      />
       <button
         className="btn btn-secondary btn-sm"
-        onClick={() => review.mutate()}
+        onClick={() => setConfirming(true)}
         disabled={review.isPending || !pr.repository_id}
         title={
           pr.repository_id

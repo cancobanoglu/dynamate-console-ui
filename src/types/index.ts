@@ -1399,6 +1399,20 @@ export interface EnvironmentService {
   notes: string[]
 }
 
+/** The manifest file an environment was read from — the file itself, live. */
+export interface EnvironmentManifest {
+  class: string
+  environment: string
+  repository: string
+  path: string
+  ref: string
+  commit: string | null
+  url: string
+  content: string
+  truncated: boolean
+  synced_at: string | null
+}
+
 export interface EnvironmentState {
   id: string
   name: string
