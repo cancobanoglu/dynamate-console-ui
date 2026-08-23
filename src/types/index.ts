@@ -89,6 +89,15 @@ export interface TaskContext {
 
 export type TaskResult = ReviewResult | Record<string, unknown>
 
+/** What a task's run actually changed, captured against the base branch
+ * before the workspace was cleaned away. */
+export interface TaskChanges {
+  base: string
+  stat: string
+  diff: string
+  truncated: boolean
+}
+
 export interface Task {
   id: string
   title: string

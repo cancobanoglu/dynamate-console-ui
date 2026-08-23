@@ -28,7 +28,8 @@ import { RelativeTime } from '../../components/ui/RelativeTime'
 import { LogStream } from '../../components/ui/LogStream'
 import { absoluteTime } from '../../lib/utils'
 import { cn } from '../../lib/utils'
-import type { Task } from '../../types'
+import type { Task, TaskChanges } from '../../types'
+import { TaskChangesPanel } from '../../components/tasks/TaskChangesPanel'
 import { ReviewResultPanel } from '../../components/reviews/ReviewResultPanel'
 import type { TaskExternalRefSlack, Checkpoint } from '../../types'
 
@@ -322,7 +323,14 @@ function MetadataColumn({ task }: { task: Task }) {
 
       <div>
         <p className="form-label mb-1">Status</p>
-        <StatusBadge status={task.status} />
+        <div className="flex items-center gap-2">
+          <StatusBadge status={task.status} />
+          {(task.result as Record<string, unknown> | null)?.changes ? (
+            <TaskChangesPanel
+              changes={(task.result as Record<string, unknown>).changes as TaskChanges}
+            />
+          ) : null}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
