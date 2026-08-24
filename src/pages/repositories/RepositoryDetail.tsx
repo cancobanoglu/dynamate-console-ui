@@ -53,6 +53,7 @@ export function RepositoryDetail() {
         title={repo?.name ?? 'Repository'}
         subtitle={`${repo?.slug ?? ''} · ${provider}${sha ? ` · ${sha.slice(0, 12)}` : ''}`}
       />
+      <div className="space-y-4">
       <StaleScanBanner status={current?.status} projectId={projectId} />
 
       {repo && <SemanticsSection repo={repo} />}
@@ -77,6 +78,7 @@ export function RepositoryDetail() {
           </ul>
         )}
       </TabSection>
+      </div>
     </div>
   )
 }
