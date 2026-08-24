@@ -618,6 +618,13 @@ export const releasesApi = {
   /** What the environment has moved on to since this release was cut. */
   drift: (id: string) => api.get<ReleaseDrift>(`/v1/releases/${id}/drift`).then((r) => r.data),
   readiness: (id: string) => api.get<ReadinessResult>(`/v1/releases/${id}/readiness`).then((r) => r.data),
+  /** Which changes this release ships, each with its computed state. */
+  scope: (id: string) =>
+    api.get<import('../types').ReleaseScope>(`/v1/releases/${id}/scope`).then((r) => r.data),
+  updateScope: (id: string, body: { add?: string[]; remove?: string[] }) =>
+    api
+      .post<import('../types').ReleaseScope>(`/v1/releases/${id}/scope`, body)
+      .then((r) => r.data),
   diff: (leftId: string, rightId: string) => api.get(`/v1/releases/${leftId}/diff/${rightId}`).then((r) => r.data),
   workspace: (id: string) =>
     api.get<{ release: ReleaseRecord; readiness: ReadinessResult; can_mutate: boolean }>(`/v1/releases/${id}/workspace`).then((r) => r.data),

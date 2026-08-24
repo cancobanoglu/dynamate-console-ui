@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Bot, Layers, Network, Radar, Rocket, ShieldAlert } from 'lucide-react'
@@ -83,6 +84,9 @@ export function ProjectHome({ projectId }: { projectId: string }) {
               { label: t('home.stat.runningTasks'), value: data.attention.running_tasks, to: `/projects/${projectId}/tasks` },
             ]}
           />
+          {data.changes.pipeline && Object.keys(data.changes.pipeline).length > 0 && (
+            <PipelineBar pipeline={data.changes.pipeline} />
+          )}
           {data.changes.recent.length > 0 && (
             <ul className="mt-3 space-y-1">
               {data.changes.recent.map((change) => (
@@ -108,7 +112,8 @@ export function ProjectHome({ projectId }: { projectId: string }) {
         <Block icon={Rocket} title={t('home.delivery')} question={t('home.delivery.q')}>
           <ul className="space-y-1">
             {data.delivery.environments.map((environment) => (
-              <li key={environment.label} className="flex flex-wrap items-center gap-2 text-[12.5px]">
+              <li key={environment.label} className="text-[12.5px]">
+               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to={`/projects/${projectId}/environments`}
                   className="min-w-0 font-medium text-text-primary hover:text-accent"
@@ -140,6 +145,8 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                   // on 0.1.x".
                   <span className="text-text-muted">{t('home.env.bomVersions', { count: environment.bom_versions.length })}</span>
                 )}
+               </div>
+               <EnvHealthBar environment={environment} />
               </li>
             ))}
           </ul>
@@ -317,26 +324,136 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
 }
 
 /** Fourteen days of runs, as bars. Nothing to read when nothing ran. */
+/**
+ * Status colors, validated and documented: green #047857 (aligned),
+ * amber #b45309 (drifted), neutral gray #9ca3af (not read — deliberately
+ * low-chroma: absence of knowledge should read as gray). The green↔amber
+ * CVD distance sits in the 6–8 band, which is legal only with secondary
+ * encoding — supplied twice, by the 2px surface gaps between segments and
+ * by the counts always present as text beside the bar.
+ */
+const ENV_STATUS = [
+  { key: 'aligned', color: '#047857', labelKey: 'home.env.aligned' },
+  { key: 'drifted', color: '#b45309', labelKey: 'home.env.drifted.short' },
+  { key: 'not_read', color: '#9ca3af', labelKey: 'home.env.notRead.short' },
+] as const
+
+function EnvHealthBar({
+  environment,
+}: {
+  environment: ProjectHomeData['delivery']['environments'][number]
+}) {
+  const aligned = Math.max(0, environment.services - environment.drifted - environment.not_read)
+  const values: Record<string, number> = {
+    aligned,
+    drifted: environment.drifted,
+    not_read: environment.not_read,
+  }
+  const total = Math.max(1, environment.services)
+  return (
+    <div className="mt-1 flex h-[7px] w-full max-w-md gap-[2px]" aria-hidden>
+      {ENV_STATUS.filter((slot) => values[slot.key] > 0).map((slot) => (
+        <div
+          key={slot.key}
+          className="h-full rounded-[3px]"
+          style={{ width: `${(values[slot.key] / total) * 100}%`, background: slot.color }}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** Sequential emerald, light→dark along the road — magnitude over an ordered
+ * dimension, one hue, monotonic lightness. Phase names are direct labels. */
+const PHASE_ORDER = [
+  { key: 'planning', color: '#a7f3d0' },
+  { key: 'development', color: '#6ee7b7' },
+  { key: 'dev', color: '#34d399' },
+  { key: 'mainline', color: '#10b981' },
+  { key: 'test', color: '#059669' },
+  { key: 'release', color: '#047857' },
+  { key: 'customer', color: '#065f46' },
+] as const
+
+function PipelineBar({ pipeline }: { pipeline: Record<string, number> }) {
+  const t = useT()
+  const present = PHASE_ORDER.filter((phase) => (pipeline[phase.key] ?? 0) > 0)
+  const total = present.reduce((sum, phase) => sum + (pipeline[phase.key] ?? 0), 0)
+  if (!total) return null
+  return (
+    <div className="mt-3">
+      <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">
+        {t('home.pipeline')}
+      </p>
+      <div className="flex h-[14px] w-full gap-[2px]">
+        {present.map((phase) => (
+          <div
+            key={phase.key}
+            className="flex h-full items-center justify-center rounded-[4px]"
+            style={{
+              width: `${((pipeline[phase.key] ?? 0) / total) * 100}%`,
+              background: phase.color,
+              minWidth: 22,
+            }}
+            title={`${t(`change.phase.${phase.key}` as Parameters<typeof t>[0])}: ${pipeline[phase.key]}`}
+          >
+            <span className="text-[9.5px] font-semibold text-white">
+              {pipeline[phase.key]}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+        {present.map((phase) => (
+          <span key={phase.key} className="inline-flex items-center gap-1 text-[10.5px] text-text-muted">
+            <span className="h-2 w-2 rounded-[2px]" style={{ background: phase.color }} />
+            {t(`change.phase.${phase.key}` as Parameters<typeof t>[0])}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function Activity({ daily }: { daily: ProjectHomeData['automation']['daily'] }) {
+  const t = useT()
+  const [hover, setHover] = useState<{ date: string; done: number; failed: number } | null>(null)
   const peak = Math.max(1, ...daily.map((d) => d.done + d.failed))
   if (daily.every((d) => d.done + d.failed === 0)) return null
   return (
-    <div className="mt-3 flex h-10 items-end gap-[3px]" aria-hidden>
-      {daily.map((day) => (
-        <div
-          key={day.date}
-          className="flex-1"
-          title={`${day.date}: ${day.done} done, ${day.failed} failed`}
-        >
-          {day.failed > 0 && (
-            <div className="w-full bg-red-400" style={{ height: `${(day.failed / peak) * 34}px` }} />
-          )}
+    <div className="mt-3">
+      <div className="flex h-11 items-end gap-[2px]">
+        {daily.map((day) => (
           <div
-            className="w-full bg-accent"
-            style={{ height: `${(day.done / peak) * 34}px`, minHeight: day.done ? 2 : 0 }}
-          />
-        </div>
-      ))}
+            key={day.date}
+            className="flex h-full flex-1 cursor-default flex-col justify-end rounded-t-[3px] hover:bg-surface-muted"
+            onMouseEnter={() => setHover(day)}
+            onMouseLeave={() => setHover(null)}
+          >
+            {day.failed > 0 && (
+              <div
+                className="w-full rounded-t-[3px] bg-[#e34948]"
+                style={{ height: `${(day.failed / peak) * 36}px`, minHeight: 2 }}
+              />
+            )}
+            <div
+              className={cn('w-full bg-accent', day.failed === 0 && 'rounded-t-[3px]')}
+              style={{ height: `${(day.done / peak) * 36}px`, minHeight: day.done ? 2 : 0 }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex items-center gap-3 text-[10.5px] text-text-muted">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-[2px] bg-accent" /> {t('home.activity.done')}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-[2px] bg-[#e34948]" /> {t('home.activity.failed')}
+        </span>
+        <span className="ml-auto font-mono">
+          {hover ? `${hover.date}: ${hover.done} ✓ · ${hover.failed} ✗` : '\u00a0'}
+        </span>
+      </div>
     </div>
   )
 }

@@ -1399,6 +1399,24 @@ export interface EnvironmentService {
   notes: string[]
 }
 
+/** A release's scope: the changes it ships, each with its computed state. */
+export interface ReleaseScope {
+  class: string
+  release: string
+  changes: Array<{
+    id: string
+    title: string
+    work_item_ref: string | null
+    state: string
+    ready: boolean
+    added_at: string | null
+  }>
+  total: number
+  ready: number
+  verdict: 'READY' | 'NOT_READY'
+  note: string
+}
+
 /** The manifest file an environment was read from — the file itself, live. */
 export interface EnvironmentManifest {
   class: string
@@ -1475,6 +1493,7 @@ export interface ProjectHome {
   }
   changes: {
     active: number
+    pipeline?: Record<string, number>
     linked_pull_requests: number
     recent: Array<{
       id: string

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, HelpCircle, Rocket, Scissors } from 'lucide-react'
-import { releasesApi, systemApi } from '../../../lib/api'
+import { changeSetsApi, releasesApi, systemApi } from '../../../lib/api'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
@@ -128,6 +129,30 @@ export function ReleasesTab({ projectId }: { projectId: string }) {
 }
 
 function ReleaseRow({ release }: { release: ReleaseRecord }) {
+  const t = useT()
+  const queryClient = useQueryClient()
+  const { data: scope } = useQuery({
+    queryKey: ['release-scope', release.id],
+    queryFn: () => releasesApi.scope(release.id),
+    retry: false,
+  })
+  const { data: allChanges } = useQuery({
+    queryKey: ['change-sets', release.project_id],
+    queryFn: () => changeSetsApi.list(release.project_id),
+  })
+  const updateScope = useMutation({
+    mutationFn: (body: { add?: string[]; remove?: string[] }) =>
+      releasesApi.updateScope(release.id, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['release-scope', release.id] })
+      queryClient.invalidateQueries({ queryKey: ['release-readiness', release.id] })
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? t('release.scope.error')),
+  })
+  const scopedIds = new Set((scope?.changes ?? []).map((c) => c.id))
+  const candidates = (allChanges?.items ?? []).filter((c) => !scopedIds.has(c.id))
+
   const { data: readiness } = useQuery({
     queryKey: ['release-readiness', release.id],
     queryFn: () => releasesApi.readiness(release.id),
@@ -157,6 +182,72 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
           {release.artifacts.length} services
         </span>
       </div>
+
+      {scope && (
+        <div className="mt-2 rounded-md border border-border bg-bg px-2.5 py-2">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              {t('release.scope.title')}
+            </span>
+            <span
+              className={cn(
+                'rounded-full border px-2 py-0.5 text-[10.5px] font-medium',
+                scope.verdict === 'READY'
+                  ? 'border-green-300 bg-green-50 text-green-800'
+                  : 'border-amber-300 bg-amber-50 text-amber-800'
+              )}
+            >
+              {t('release.scope.ready', { ready: String(scope.ready), total: String(scope.total) })}
+            </span>
+            <EvidenceBadge value="POLICY" />
+          </div>
+          {scope.changes.length === 0 ? (
+            <p className="text-[12px] text-text-muted">{t('release.scope.empty')}</p>
+          ) : (
+            <ul className="space-y-1">
+              {scope.changes.map((change) => (
+                <li key={change.id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                  {change.ready ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full border border-amber-400 bg-amber-100" />
+                  )}
+                  <Link to={`/change-sets/${change.id}`} className="font-medium text-text-primary hover:text-accent">
+                    {change.work_item_ref ?? change.title}
+                  </Link>
+                  <span className="rounded-full border border-border bg-surface px-1.5 py-0.5 text-[10.5px] text-text-secondary">
+                    {change.state}
+                  </span>
+                  <button
+                    className="text-[11px] text-text-muted hover:text-red-700"
+                    title={t('release.scope.remove')}
+                    onClick={() => updateScope.mutate({ remove: [change.id] })}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {candidates.length > 0 && (
+            <select
+              className="mt-2 rounded-md border border-border bg-surface px-2 py-1 text-[12px] text-text-secondary"
+              value=""
+              disabled={updateScope.isPending}
+              onChange={(event) => {
+                if (event.target.value) updateScope.mutate({ add: [event.target.value] })
+              }}
+            >
+              <option value="">{t('release.scope.add')}</option>
+              {candidates.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.work_item_ref ? `${c.work_item_ref} — ` : ''}{c.title.slice(0, 60)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
 
       {readiness && (readiness.reasons?.length ?? 0) > 0 && (
         <ul className="mt-1.5 space-y-0.5">
