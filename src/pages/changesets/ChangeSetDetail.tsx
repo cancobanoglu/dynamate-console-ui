@@ -459,45 +459,44 @@ export function ChangeSetDetail() {
           {data.lifecycle?.reached.some((step) => step.state === 'merged') && (
             <TabSection title={t('change.verify.title')}>
               <p className="mb-2 text-[11.5px] text-text-muted">{t('change.verify.note')}</p>
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-10 text-[11px] font-semibold uppercase text-text-muted">TEST</span>
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    disabled={verifyOnTest.isPending}
-                    onClick={() => verifyOnTest.mutate('verified')}
-                  >
-                    <CheckCircle2 size={12} />
-                    {t('change.verify.pass')}
-                  </button>
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    disabled={verifyOnTest.isPending}
-                    onClick={() => verifyOnTest.mutate('failed')}
-                  >
-                    <XCircle size={12} />
-                    {t('change.verify.fail')}
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-10 text-[11px] font-semibold uppercase text-text-muted">UAT</span>
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    disabled={verifyOnEnv.isPending}
-                    onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'verified' })}
-                  >
-                    <CheckCircle2 size={12} />
-                    {t('change.verify.uat.pass')}
-                  </button>
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    disabled={verifyOnEnv.isPending}
-                    onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'failed' })}
-                  >
-                    <XCircle size={12} />
-                    {t('change.verify.uat.fail')}
-                  </button>
-                </div>
+              {/* The row names the environment once; the buttons say only the
+                  verb. Repeating "UAT" inside them wrapped the labels onto two
+                  lines and made every button a different shape. */}
+              <div className="grid grid-cols-[2.5rem_1fr_1fr] items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase text-text-muted">TEST</span>
+                <button
+                  className="btn btn-secondary btn-sm justify-center whitespace-nowrap"
+                  disabled={verifyOnTest.isPending}
+                  onClick={() => verifyOnTest.mutate('verified')}
+                >
+                  <CheckCircle2 size={12} />
+                  {t('change.verify.row.pass')}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm justify-center whitespace-nowrap"
+                  disabled={verifyOnTest.isPending}
+                  onClick={() => verifyOnTest.mutate('failed')}
+                >
+                  <XCircle size={12} />
+                  {t('change.verify.row.fail')}
+                </button>
+                <span className="text-[11px] font-semibold uppercase text-text-muted">UAT</span>
+                <button
+                  className="btn btn-secondary btn-sm justify-center whitespace-nowrap"
+                  disabled={verifyOnEnv.isPending}
+                  onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'verified' })}
+                >
+                  <CheckCircle2 size={12} />
+                  {t('change.verify.row.approved')}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm justify-center whitespace-nowrap"
+                  disabled={verifyOnEnv.isPending}
+                  onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'failed' })}
+                >
+                  <XCircle size={12} />
+                  {t('change.verify.row.fail')}
+                </button>
               </div>
             </TabSection>
           )}
