@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowLeft, RefreshCw, Sparkles } from 'lucide-react'
+import { ArrowLeft, FileCode2, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import { dependenciesApi, repositoriesApi, systemApi } from '../../lib/api'
@@ -56,6 +57,8 @@ export function RepositoryDetail() {
 
       {repo && <SemanticsSection repo={repo} />}
 
+      {repo && <SettingsSection repo={repo} projectId={projectId!} />}
+
       <TabSection title="Dependencies" description="Modules discovered in the published snapshot">
         {modules.length === 0 ? (
           <p className="text-[13px] text-text-muted">No Maven modules in the current snapshot.</p>
@@ -75,6 +78,169 @@ export function RepositoryDetail() {
         )}
       </TabSection>
     </div>
+  )
+}
+
+const MANIFEST_ROLE = 'deployment_manifests'
+
+/**
+ * The one place this repository is managed. The list used to split it in
+ * two — Edit opened a drawer while the name opened this page — and the user
+ * asked for a single door. Identity, the manifest role, and removal live
+ * here now; the list only creates.
+ */
+function SettingsSection({ repo, projectId }: { repo: import('../../types').Repository; projectId: string }) {
+  const t = useT()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState({
+    name: repo.name,
+    repo_url: repo.repo_url,
+    default_branch: repo.default_branch,
+    tech_stack: repo.tech_stack ?? '',
+    conventions_md: repo.conventions_md ?? '',
+  })
+  useEffect(() => {
+    setForm({
+      name: repo.name,
+      repo_url: repo.repo_url,
+      default_branch: repo.default_branch,
+      tech_stack: repo.tech_stack ?? '',
+      conventions_md: repo.conventions_md ?? '',
+    })
+  }, [repo.id, repo.name, repo.repo_url, repo.default_branch, repo.tech_stack, repo.conventions_md])
+  const dirty =
+    form.name !== repo.name ||
+    form.repo_url !== repo.repo_url ||
+    form.default_branch !== repo.default_branch ||
+    form.tech_stack !== (repo.tech_stack ?? '') ||
+    form.conventions_md !== (repo.conventions_md ?? '')
+  const [confirmRemove, setConfirmRemove] = useState(false)
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { repositoriesApi } = await import('../../lib/api')
+      return repositoriesApi.update(repo.id, {
+        name: form.name,
+        repo_url: form.repo_url,
+        default_branch: form.default_branch,
+        tech_stack: form.tech_stack || null,
+        conventions_md: form.conventions_md || null,
+      })
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['repository', repo.id], updated)
+      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
+      toast.success(t('repo.settings.saved'))
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? t('repo.settings.error')),
+  })
+
+  const toggleRole = useMutation({
+    mutationFn: async () => {
+      const { repositoriesApi } = await import('../../lib/api')
+      const marked = repo.roles?.includes(MANIFEST_ROLE)
+      return repositoriesApi.update(repo.id, {
+        roles: marked
+          ? (repo.roles ?? []).filter((role) => role !== MANIFEST_ROLE)
+          : [...(repo.roles ?? []), MANIFEST_ROLE],
+      })
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['repository', repo.id], updated)
+      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
+      queryClient.invalidateQueries({ queryKey: ['environments', projectId] })
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? t('repo.settings.error')),
+  })
+
+  const remove = useMutation({
+    mutationFn: async () => {
+      const { repositoriesApi } = await import('../../lib/api')
+      return repositoriesApi.delete(repo.id)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
+      navigate(`/projects/${projectId}/repositories`)
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? t('repo.settings.error')),
+  })
+
+  const field = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setForm((current) => ({ ...current, [key]: event.target.value })),
+  })
+
+  return (
+    <TabSection
+      title={t('repo.settings.title')}
+      description={t('repo.settings.subtitle')}
+      actions={
+        <button
+          className={repo.roles?.includes(MANIFEST_ROLE) ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+          disabled={toggleRole.isPending}
+          title={t('repositories.role.manifests.hint')}
+          onClick={() => toggleRole.mutate()}
+        >
+          <FileCode2 size={12} />
+          {t('repositories.role.manifests')}
+        </button>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <p className="form-label mb-1">Name</p>
+          <input className="input" {...field('name')} />
+        </div>
+        <div>
+          <p className="form-label mb-1">Default branch</p>
+          <input className="input font-mono" {...field('default_branch')} />
+        </div>
+        <div className="sm:col-span-2">
+          <p className="form-label mb-1">Repository URL</p>
+          <input className="input font-mono text-[12.5px]" {...field('repo_url')} />
+        </div>
+        <div>
+          <p className="form-label mb-1">Tech stack</p>
+          <input className="input" {...field('tech_stack')} />
+        </div>
+        <div className="sm:col-span-2">
+          <p className="form-label mb-1">Conventions</p>
+          <textarea className="input min-h-[90px] font-mono text-[12px]" {...field('conventions_md')} />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between">
+        <button
+          className="btn btn-secondary btn-sm text-red-600"
+          disabled={remove.isPending}
+          onClick={() => setConfirmRemove(true)}
+        >
+          <Trash2 size={12} />
+          {t('repo.settings.remove')}
+        </button>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={!dirty || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? t('repo.settings.saving') : t('repo.settings.save')}
+        </button>
+      </div>
+      <ConfirmDialog
+        open={confirmRemove}
+        body={t('repo.settings.removeConfirm')}
+        busy={remove.isPending}
+        onConfirm={() => {
+          setConfirmRemove(false)
+          remove.mutate()
+        }}
+        onCancel={() => setConfirmRemove(false)}
+      />
+    </TabSection>
   )
 }
 

@@ -74,9 +74,7 @@ import type {
   ProjectConnectionResponse,
   ConnectionPurpose,
   ConnectionProvider,
-  Repository,
   RepositoryCreateRequest,
-  RepositoryUpdateRequest,
   ProjectSlackChannel,
   ProjectSlackChannelCreateRequest,
   SlackChannelOption,
@@ -796,25 +794,7 @@ const MANIFEST_ROLE = 'deployment_manifests'
 
 function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
-  const roleMutation = useMutation({
-    mutationFn: ({ id, roles }: { id: string; roles: string[] }) =>
-      repositoriesApi.update(id, { roles }),
-    onSuccess: (repo) => {
-      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
-      // The environments screen reads from whatever is marked, so its answer
-      // changes the moment this does.
-      queryClient.invalidateQueries({ queryKey: ['environments', projectId] })
-      toast.success(
-        repo.roles?.includes(MANIFEST_ROLE)
-          ? t('repositories.role.marked', { repository: repo.slug })
-          : t('repositories.role.unmarked', { repository: repo.slug })
-      )
-    },
-    onError: () => toast.error(t('repositories.role.failed')),
-  })
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [editing, setEditing] = useState<Repository | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
@@ -853,21 +833,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   })
 
   function openCreate() {
-    setEditing(null)
     reset({ slug: '', name: '', repo_url: '', default_branch: 'main', tech_stack: '', conventions_md: '' })
-    setDrawerOpen(true)
-  }
-
-  function openEdit(repo: Repository) {
-    setEditing(repo)
-    reset({
-      slug: repo.slug,
-      name: repo.name,
-      repo_url: repo.repo_url,
-      default_branch: repo.default_branch,
-      tech_stack: repo.tech_stack ?? '',
-      conventions_md: repo.conventions_md ?? '',
-    })
     setDrawerOpen(true)
   }
 
@@ -893,48 +859,11 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
     onError: () => toast.error('Failed to create repository'),
   })
 
-  const updateMutation = useMutation({
-    mutationFn: (data: RepoFormValues) => {
-      const payload: RepositoryUpdateRequest = {
-        name: data.name,
-        repo_url: data.repo_url,
-        default_branch: data.default_branch,
-        tech_stack: data.tech_stack || undefined,
-        conventions_md: data.conventions_md || undefined,
-      }
-      return repositoriesApi.update(editing!.id, payload)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      toast.success('Repository updated')
-      setDrawerOpen(false)
-    },
-    onError: () => toast.error('Failed to update repository'),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (repoId: string) => repositoriesApi.delete(repoId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      toast.success('Repository removed')
-      setDeleteTarget(null)
-    },
-    onError: () => toast.error('Failed to remove repository'),
-  })
-
   function onSubmit(data: RepoFormValues) {
-    if (editing) {
-      updateMutation.mutate(data)
-    } else {
-      createMutation.mutate(data)
-    }
+    createMutation.mutate(data)
   }
 
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const isPending = createMutation.isPending
 
   const t = useT()
   return (
@@ -1040,42 +969,16 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                   </a>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  {/* The one decision that changes what the platform reads, made
-                      where the repositories are — not in a settings field that
-                      names a repository by string. */}
-                  <button
-                    className={cn(
-                      'btn btn-sm',
-                      repo.roles?.includes(MANIFEST_ROLE) ? 'btn-primary' : 'btn-secondary'
-                    )}
-                    title={t('repositories.role.manifests.hint')}
-                    disabled={roleMutation.isPending}
-                    onClick={() =>
-                      roleMutation.mutate({
-                        id: repo.id,
-                        roles: repo.roles?.includes(MANIFEST_ROLE)
-                          ? (repo.roles ?? []).filter((role) => role !== MANIFEST_ROLE)
-                          : [...(repo.roles ?? []), MANIFEST_ROLE],
-                      })
-                    }
-                  >
-                    <FileCode2 size={12} />
-                    {t('repositories.role.manifests')}
-                  </button>
-                  <button
+                  {/* One management door. Edit used to open a drawer here while
+                      the name opened the detail page — two screens for one
+                      repository. Everything editable lives on the detail page. */}
+                  <Link
+                    to={`/projects/${projectId}/repositories/${repo.id}`}
                     className="btn btn-secondary btn-sm"
-                    onClick={() => openEdit(repo)}
                   >
                     <Pencil size={12} />
-                    Edit
-                  </button>
-                  <button
-                    className="btn btn-secondary btn-sm text-red-600"
-                    onClick={() => setDeleteTarget(repo)}
-                  >
-                    <Trash2 size={12} />
-                    Remove
-                  </button>
+                    {t('repositories.manage')}
+                  </Link>
                 </div>
               </div>
             ))}
@@ -1113,8 +1016,8 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={editing ? 'Edit Repository' : 'New Repository'}
-        subtitle={editing ? `Editing ${editing.slug}` : 'Add a repository to this project'}
+        title="New Repository"
+        subtitle="Add a repository to this project"
         width={620}
         footer={
           <>
@@ -1130,8 +1033,8 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
               disabled={isPending}
             >
               {isPending
-                ? editing ? 'Saving...' : 'Creating...'
-                : editing ? 'Save Changes' : 'Create Repository'}
+                ? 'Creating...'
+                : 'Create Repository'}
             </button>
           </>
         }
@@ -1144,9 +1047,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                 className={`input ${errors.name ? 'input-error' : ''}`}
                 placeholder="Backend API"
                 {...register('name', {
-                  onChange: editing
-                    ? undefined
-                    : (e) => setValue('slug', slugify(e.target.value)),
+                  onChange: (e) => setValue('slug', slugify(e.target.value)),
                 })}
               />
               {errors.name && <p className="form-error">{errors.name.message}</p>}
@@ -1154,8 +1055,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
             <div className="form-group">
               <label className="form-label">Slug *</label>
               <input
-                className={`input font-mono text-[13px] ${editing ? 'bg-bg text-text-muted' : ''} ${errors.slug ? 'input-error' : ''}`}
-                readOnly={!!editing}
+                className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''}`}
                 {...register('slug')}
               />
               {errors.slug && <p className="form-error">{errors.slug.message}</p>}
@@ -1208,35 +1108,6 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
           </div>
         </div>
       </Drawer>
-
-      <Modal
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        title="Remove Repository"
-        footer={
-          <>
-            <button
-              className="btn btn-secondary"
-              onClick={() => setDeleteTarget(null)}
-            >
-              Cancel
-            </button>
-            <button
-              className="btn btn-primary bg-red-600 hover:bg-red-700 border-red-600"
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? 'Removing...' : 'Remove'}
-            </button>
-          </>
-        }
-      >
-        <p className="text-[13px] text-text-secondary">
-          Are you sure you want to remove{' '}
-          <span className="font-semibold text-text-primary">{deleteTarget?.name}</span>?
-          This will deactivate the repository — existing tasks won't be affected.
-        </p>
-      </Modal>
 
       <ImportRepositoriesModal
         projectId={projectId}
