@@ -184,7 +184,15 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      {/* The detail column exists only while a row is open. An empty
+          placeholder pane spent 360px telling people to click — the table
+          may as well have the room. */}
+      <div
+        className={cn(
+          'grid gap-4 lg:items-start',
+          selected && 'lg:grid-cols-[minmax(0,1fr)_360px]'
+        )}
+      >
         <div className="min-w-0 space-y-3">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px]">
@@ -273,20 +281,15 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
         {/* Beside the table rather than beneath it, so the row that is open stays
             visible while its detail is read, and picking another row swaps the
             panel instead of moving the page under the cursor. */}
-        <aside className="lg:sticky lg:top-4">
-          {selected ? (
+        {selected && (
+          <aside className="lg:sticky lg:top-4">
             <ServiceDetail
               entry={selected}
               projectId={projectId}
               onClose={() => setSelected(null)}
             />
-          ) : (
-            <div className="rounded-lg border border-dashed border-border p-4 text-[12px] text-text-muted">
-              Select a service to see its port, profiles, evidence and everything it is
-              configured to call.
-            </div>
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
     </div>
   )
