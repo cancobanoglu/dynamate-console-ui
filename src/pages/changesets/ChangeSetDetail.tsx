@@ -38,6 +38,7 @@ export function ChangeSetDetail() {
   const [observation, setObservation] = useState<DevObservationReport | null>(null)
   const [confirmStart, setConfirmStart] = useState<{ id: string; slug: string } | null>(null)
   const [confirmChain, setConfirmChain] = useState(false)
+  const [confirmRfd, setConfirmRfd] = useState(false)
   const observe = useMutation({
     mutationFn: (environment: string) => changeSetsApi.observe(id!, environment),
     onSuccess: (report) => {
@@ -123,6 +124,8 @@ export function ChangeSetDetail() {
 
   const ci = data.ci
   const workItem = data.work_item
+  const rfd = data.ready_for_dev
+  const pendingRfd = rfd?.status === 'waiting_human' && rfd.checkpoint?.status === 'pending'
 
   return (
     <div>
@@ -173,6 +176,55 @@ export function ChangeSetDetail() {
       )}
 
       {data.lifecycle && <LifecycleStrip lifecycle={data.lifecycle} />}
+
+      {/* Decisions never live in a sidebar. Anything waiting on a person
+          surfaces here, full width, between the state and the work. */}
+      {pendingRfd && rfd?.checkpoint && (
+        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Rocket size={14} className="flex-shrink-0 text-amber-700" />
+            <span className="text-[13px] font-semibold text-amber-900">
+              {t('change.attention.title')}
+            </span>
+            {rfd.proposal?.class && <EvidenceBadge value={rfd.proposal.class as 'FACT'} />}
+          </div>
+          <p className="mt-1 text-[12.5px] text-amber-900">{rfd.checkpoint.question}</p>
+          {rfd.proposal && rfd.proposal.services.length > 0 && (
+            <p className="mt-1 font-mono text-[11px] text-amber-800/80">
+              {rfd.proposal.services.map((service) => service.service_key).join(' · ')}
+            </p>
+          )}
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={answerCheckpoint.isPending}
+              onClick={() => setConfirmRfd(true)}
+            >
+              <Rocket size={12} />
+              {t('change.rfd.approve')}
+            </button>
+            <button
+              className="btn btn-secondary btn-sm"
+              disabled={answerCheckpoint.isPending}
+              onClick={() =>
+                answerCheckpoint.mutate({ checkpointId: rfd.checkpoint!.id, answer: 'decline' })
+              }
+            >
+              {t('change.rfd.decline')}
+            </button>
+          </div>
+          <ConfirmDialog
+            open={confirmRfd}
+            body={t('confirm.rfd.body', { n: String(rfd.proposal?.services.length ?? 0) })}
+            busy={answerCheckpoint.isPending}
+            onConfirm={() => {
+              setConfirmRfd(false)
+              answerCheckpoint.mutate({ checkpointId: rfd.checkpoint!.id, answer: 'approve' })
+            }}
+            onCancel={() => setConfirmRfd(false)}
+          />
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmChain}
@@ -363,14 +415,6 @@ export function ChangeSetDetail() {
         </div>
 
         <div className="space-y-4">
-          {data.ready_for_dev && (
-            <ReadyForDevPanel
-              state={data.ready_for_dev}
-              busy={answerCheckpoint.isPending}
-              onAnswer={(checkpointId, answer) => answerCheckpoint.mutate({ checkpointId, answer })}
-            />
-          )}
-
           <TabSection title={t('change.workItem')}>
             {workItem ? (
               <div className="space-y-1.5 text-[13px]">
@@ -415,41 +459,51 @@ export function ChangeSetDetail() {
           {data.lifecycle?.reached.some((step) => step.state === 'merged') && (
             <TabSection title={t('change.verify.title')}>
               <p className="mb-2 text-[11.5px] text-text-muted">{t('change.verify.note')}</p>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={verifyOnTest.isPending}
-                  onClick={() => verifyOnTest.mutate('verified')}
-                >
-                  <CheckCircle2 size={12} />
-                  {t('change.verify.pass')}
-                </button>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={verifyOnTest.isPending}
-                  onClick={() => verifyOnTest.mutate('failed')}
-                >
-                  <XCircle size={12} />
-                  {t('change.verify.fail')}
-                </button>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={verifyOnEnv.isPending}
-                  onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'verified' })}
-                >
-                  <CheckCircle2 size={12} />
-                  {t('change.verify.uat.pass')}
-                </button>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  disabled={verifyOnEnv.isPending}
-                  onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'failed' })}
-                >
-                  <XCircle size={12} />
-                  {t('change.verify.uat.fail')}
-                </button>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-10 text-[11px] font-semibold uppercase text-text-muted">TEST</span>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={verifyOnTest.isPending}
+                    onClick={() => verifyOnTest.mutate('verified')}
+                  >
+                    <CheckCircle2 size={12} />
+                    {t('change.verify.pass')}
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={verifyOnTest.isPending}
+                    onClick={() => verifyOnTest.mutate('failed')}
+                  >
+                    <XCircle size={12} />
+                    {t('change.verify.fail')}
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-10 text-[11px] font-semibold uppercase text-text-muted">UAT</span>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={verifyOnEnv.isPending}
+                    onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'verified' })}
+                  >
+                    <CheckCircle2 size={12} />
+                    {t('change.verify.uat.pass')}
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={verifyOnEnv.isPending}
+                    onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'failed' })}
+                  >
+                    <XCircle size={12} />
+                    {t('change.verify.uat.fail')}
+                  </button>
+                </div>
               </div>
             </TabSection>
+          )}
+
+          {rfd && !pendingRfd && (rfd.resolution || (rfd.queued?.length ?? 0) > 0 || (rfd.failed?.length ?? 0) > 0) && (
+            <ReadyForDevPanel state={rfd} />
           )}
 
           {data.timeline && data.timeline.length > 0 && (
@@ -622,86 +676,25 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
 }
 
 /**
- * Ready for DEV, exactly as §53 wants it: the platform proposes, a person
- * disposes. The pending state shows precisely what would run — service by
- * service, pipeline by pipeline — because approving a deploy one cannot see
- * is not approval, it is ritual.
+ * Ready for DEV, after the decision: what was queued, what failed, or that it
+ * was declined. The pending state lives in the full-width decision strip —
+ * an approval waiting inside a sidebar is how it gets missed.
  */
-function ReadyForDevPanel({
-  state,
-  busy,
-  onAnswer,
-}: {
-  state: ReadyForDevState
-  busy: boolean
-  onAnswer: (checkpointId: string, answer: string) => void
-}) {
+function ReadyForDevPanel({ state }: { state: ReadyForDevState }) {
   const t = useT()
-  const [confirming, setConfirming] = useState(false)
   const proposal = state.proposal
-  const pending = state.status === 'waiting_human' && state.checkpoint?.status === 'pending'
-  const basisKey = proposal?.basis === 'direct' ? 'change.rfd.basis.direct' : 'change.rfd.basis.consumers'
 
   return (
     <TabSection
       title={t('change.rfd.title')}
       actions={proposal?.class ? <EvidenceBadge value={proposal.class as 'FACT'} /> : undefined}
     >
-      {proposal && (
-        <div className="mb-2">
-          <p className="mb-1.5 text-[11.5px] text-text-muted">{t(basisKey as Parameters<typeof t>[0])}</p>
-          <ul className="space-y-1">
-            {proposal.services.map((service) => (
-              <li key={service.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
-                <span className="font-medium text-text-primary">{service.service_key}</span>
-                <span className="font-mono text-[10.5px] text-text-muted">
-                  #{service.definition_id} · {service.source_branch.replace('refs/heads/', '')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {pending && state.checkpoint && (
-        <div>
-          <p className="mb-2 text-[12px] text-amber-800">{t('change.rfd.pending')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-            >
-              <Rocket size={12} />
-              {t('change.rfd.approve')}
-            </button>
-            <ConfirmDialog
-              open={confirming}
-              body={t('confirm.rfd.body', { n: String(proposal?.services.length ?? 0) })}
-              busy={busy}
-              onConfirm={() => {
-                setConfirming(false)
-                onAnswer(state.checkpoint!.id, 'approve')
-              }}
-              onCancel={() => setConfirming(false)}
-            />
-            <button
-              className="btn btn-secondary btn-sm"
-              disabled={busy}
-              onClick={() => onAnswer(state.checkpoint!.id, 'decline')}
-            >
-              {t('change.rfd.decline')}
-            </button>
-          </div>
-        </div>
-      )}
-
       {state.resolution === 'declined' && (
         <p className="text-[12px] text-text-muted">{t('change.rfd.declined')}</p>
       )}
 
       {state.queued && state.queued.length > 0 && (
-        <div className="mt-1">
+        <div>
           <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">{t('change.rfd.queued')}</p>
           <ul className="space-y-0.5">
             {state.queued.map((run) => (
@@ -725,6 +718,24 @@ function ReadyForDevPanel({
             ))}
           </ul>
         </div>
+      )}
+
+      {proposal && proposal.services.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-[11.5px] text-text-muted">
+            {t('change.rfd.showProposal', { n: String(proposal.services.length) })}
+          </summary>
+          <ul className="mt-1.5 space-y-1">
+            {proposal.services.map((service) => (
+              <li key={service.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
+                <span className="font-medium text-text-primary">{service.service_key}</span>
+                <span className="font-mono text-[10.5px] text-text-muted">
+                  #{service.definition_id} · {service.source_branch.replace('refs/heads/', '')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </TabSection>
   )
