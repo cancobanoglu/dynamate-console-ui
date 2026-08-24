@@ -6,7 +6,6 @@ import { ArrowLeft, Bot, CheckCircle2, ExternalLink, HelpCircle, Radar, Rocket, 
 import { changeSetsApi, checkpointsApi } from '../../lib/api'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { TabSection } from '../../components/ui/TabSection'
-import { EvidenceList } from '../../components/evidence/EvidenceList'
 import { EvidenceBadge } from '../../components/evidence/EvidenceBadge'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useT } from '../../i18n/context'
@@ -325,8 +324,11 @@ export function ChangeSetDetail() {
 
           {observation && <ObservationPanel report={observation} />}
 
-          <TabSection title={t('change.dependencyOrder')}>
-            <ol className="space-y-3">
+          <TabSection
+            title={t('change.dependencyOrder')}
+            description={t('change.dependencyOrder.hint')}
+          >
+            <ol className="space-y-2">
               {data.steps.map((step) => (
                 <li key={step.step_index} className="rounded-lg border border-border px-3 py-2">
                   <div className="mb-1 flex items-center gap-2">
@@ -337,9 +339,19 @@ export function ChangeSetDetail() {
                     <EvidenceBadge value="FACT" />
                   </div>
                   <p className="text-[13px] text-text-secondary">{step.reason}</p>
-                  <div className="mt-2">
-                    <EvidenceList items={step.evidence} />
-                  </div>
+                  {/* The evidence is the graph node this position was computed
+                      from. It used to render through EvidenceList, which shows
+                      citation/excerpt/path — none of which a plan step has —
+                      so the user saw an empty box holding a second FACT chip. */}
+                  {(step.evidence ?? []).map((entry, index) => {
+                    const key = (entry as { stable_key?: string }).stable_key
+                    return key ? (
+                      <p key={index} className="mt-1 text-[11px] text-text-muted">
+                        {t('change.step.evidence')}{' '}
+                        <code className="font-mono text-text-secondary">{key}</code>
+                      </p>
+                    ) : null
+                  })}
                 </li>
               ))}
             </ol>

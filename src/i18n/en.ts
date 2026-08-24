@@ -420,6 +420,8 @@ export const en = {
   'home.env.notRead.short': 'not read',
   'home.activity.done': 'done',
   'home.activity.failed': 'failed',
+  'change.dependencyOrder.hint': 'Merge order, computed from the Maven dependency graph \u2014 the producer (library) lands first, its consumers after. Merging pull requests in this order avoids broken in-between states.',
+  'change.step.evidence': 'Evidence:',
   'change.observe.env': 'Observe {env}',
   'change.observe.titleFor': '{env} observation',
   'change.verify.title': 'TEST verification',

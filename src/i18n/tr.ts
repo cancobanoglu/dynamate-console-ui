@@ -422,6 +422,8 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'home.env.notRead.short': 'okunmam\u0131\u015f',
   'home.activity.done': 'tamam',
   'home.activity.failed': 'hatal\u0131',
+  'change.dependencyOrder.hint': 'Merge s\u0131ras\u0131 \u2014 Maven ba\u011f\u0131ml\u0131l\u0131k grafi\u011finden hesaplan\u0131r: \u00fcretici (k\u00fct\u00fcphane) \u00f6nce iner, t\u00fcketicileri sonra. PR\u2019lar\u0131 bu s\u0131rayla merge etmek k\u0131r\u0131k ara durumlar\u0131 \u00f6nler.',
+  'change.step.evidence': 'Kan\u0131t:',
   'change.observe.env': '{env} g\u00f6zle',
   'change.observe.titleFor': '{env} g\u00f6zlemi',
   'change.verify.title': 'TEST do\u011frulamas\u0131',
