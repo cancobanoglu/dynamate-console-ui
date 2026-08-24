@@ -38,6 +38,7 @@ export function ChangeSetDetail() {
   })
   const [observation, setObservation] = useState<DevObservationReport | null>(null)
   const [confirmStart, setConfirmStart] = useState<{ id: string; slug: string } | null>(null)
+  const [confirmChain, setConfirmChain] = useState(false)
   const observe = useMutation({
     mutationFn: (environment: string) => changeSetsApi.observe(id!, environment),
     onSuccess: (report) => {
@@ -69,6 +70,17 @@ export function ChangeSetDetail() {
     },
     onError: (err: { response?: { data?: { detail?: string } } }) =>
       toast.error(err?.response?.data?.detail ?? t('change.rfd.error')),
+  })
+  const orchestrate = useMutation({
+    mutationFn: () => changeSetsApi.startOrchestration(id!),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['change-set', id] })
+      toast.success(
+        t('change.orchestrate.started', { agent: result.agent, n: String(result.order.length) })
+      )
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('change.orchestrate.error')),
   })
   const startDevelopment = useMutation({
     mutationFn: (itemId: string) => changeSetsApi.startDevelopment(id!, itemId),
@@ -123,6 +135,16 @@ export function ChangeSetDetail() {
         subtitle={data.objective || ''}
         actions={
           <div className="flex items-center gap-2">
+            {data.items.length > 1 && data.items.some((item) => !item.task_id) && (
+              <button
+                className="btn btn-secondary"
+                disabled={orchestrate.isPending}
+                onClick={() => setConfirmChain(true)}
+              >
+                <Bot size={13} />
+                {t('change.orchestrate')}
+              </button>
+            )}
             {data.ready_for_dev?.status !== 'waiting_human' && (
               <button
                 className="btn btn-secondary"
@@ -152,6 +174,23 @@ export function ChangeSetDetail() {
       )}
 
       {data.lifecycle && <LifecycleStrip lifecycle={data.lifecycle} />}
+
+      <ConfirmDialog
+        open={confirmChain}
+        body={t('change.orchestrate.confirm', {
+          n: String(data.items.length),
+          order: data.items
+            .map((item) => item.repository_slug ?? '')
+            .filter(Boolean)
+            .join(' \u2192 '),
+        })}
+        busy={orchestrate.isPending}
+        onConfirm={() => {
+          setConfirmChain(false)
+          orchestrate.mutate()
+        }}
+        onCancel={() => setConfirmChain(false)}
+      />
 
       <ConfirmDialog
         open={confirmStart !== null}

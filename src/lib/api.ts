@@ -559,6 +559,14 @@ export const workItemsApi = {
 }
 
 export const changeSetsApi = {
+  /** Hand the whole change to the agent — repositories in dependency order. */
+  startOrchestration: (id: string, body?: { agent_slug?: string }) =>
+    api
+      .post<{ task_id: string; agent: string; order: string[]; pending: number }>(
+        `/v1/change-sets/${id}/start-development`,
+        body ?? {}
+      )
+      .then((r) => r.data),
   /** Hand one repository of this change to a coding agent. */
   startDevelopment: (id: string, itemId: string, body?: { agent_slug?: string }) =>
     api
