@@ -803,6 +803,7 @@ export interface WorkItemSummary {
   priority?: string | null
   synced_at?: string | null
   change_set_ids?: string[]
+  extra?: { issue_type?: string | null; reporter?: string | null; parent?: string | null } & Record<string, unknown>
 }
 
 /** Two proposers (words and meaning), one decider (the graph). */

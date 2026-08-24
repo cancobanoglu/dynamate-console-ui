@@ -101,6 +101,18 @@ function ChangeSetRow({
   const linked = items.filter((item) => item.pull_request_id).length
 
   const t = useT()
+  // "NB-2988" + "NB-2988 Web socket…" repeated the key; and the impact-born
+  // plans wear their seed coordinates as a name — strip the noise for display.
+  const displayTitle = (
+    changeSet.work_item_ref && changeSet.title.startsWith(changeSet.work_item_ref)
+      ? changeSet.title.slice(changeSet.work_item_ref.length).trim()
+      : changeSet.title
+  ).replace(/maven:[\w.-]+:/g, '')
+  const STATUS_STYLE: Record<string, string> = {
+    approved: 'border-green-300 bg-green-50 text-green-800',
+    planned: 'border-accent/30 bg-accent-light text-accent',
+    blocked: 'border-amber-300 bg-amber-50 text-amber-800',
+  }
   return (
     <li className="rounded-lg border border-border px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -113,14 +125,12 @@ function ChangeSetRow({
           to={`/change-sets/${changeSet.id}`}
           className="text-[13.5px] font-medium text-text-primary hover:text-accent"
         >
-          {changeSet.title}
+          {displayTitle}
         </Link>
         <span
           className={cn(
             'rounded-full border px-2 py-0.5 text-[10.5px] uppercase tracking-wide',
-            changeSet.status === 'blocked'
-              ? 'border-amber-300 bg-amber-50 text-amber-800'
-              : 'border-border bg-surface-muted text-text-secondary'
+            STATUS_STYLE[changeSet.status] ?? 'border-border bg-surface-muted text-text-secondary'
           )}
         >
           {changeSet.status}

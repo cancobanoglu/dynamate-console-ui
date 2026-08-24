@@ -21,6 +21,14 @@ import type { SuggestChangeReport, WorkItemSummary } from '../../types'
  */
 const VISIBLE = 8
 
+/** Tracker statuses that mean "this card is finished" — spelled the ways this
+ * shop spells them. A finished card is not a candidate for new work. */
+const CLOSED = new Set(['done', "won't fix", 'closed', 'cancelled', 'iptal', 'tamamlandı'])
+
+/** Jira spells "Won\u2019t Fix" with a typographic apostrophe; matching an
+ * ASCII set against it silently let every closed card back onto the bench. */
+const normalizeStatus = (status: string) => status.toLowerCase().replace(/[\u2018\u2019]/g, "'")
+
 export function WorkItemsPanel({ projectId }: { projectId: string }) {
   const t = useT()
   const queryClient = useQueryClient()
@@ -63,7 +71,15 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
   })
 
   const items = data?.items ?? []
-  const visible = showAll ? items : items.slice(0, VISIBLE)
+  // The default view is the bench: open cards with no change yet. All 52
+  // synced cards — Done and Won't Fix included — buried the five that matter.
+  const candidates = items.filter(
+    (item) =>
+      (item.change_set_ids ?? []).length === 0 &&
+      !CLOSED.has(normalizeStatus(item.status ?? ''))
+  )
+  const pool = showAll ? items : candidates
+  const visible = pool.slice(0, showAll ? items.length : VISIBLE)
 
   return (
     <TabSection
@@ -80,7 +96,21 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
         </button>
       }
     >
-      {items.length === 0 ? (
+      <div className="mb-2 flex gap-1.5">
+        <button
+          className={cn('rounded-md border px-2 py-0.5 text-[11.5px]', !showAll ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary')}
+          onClick={() => setShowAll(false)}
+        >
+          {t('workItems.candidates', { n: String(candidates.length) })}
+        </button>
+        <button
+          className={cn('rounded-md border px-2 py-0.5 text-[11.5px]', showAll ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary')}
+          onClick={() => setShowAll(true)}
+        >
+          {t('workItems.all', { n: String(items.length) })}
+        </button>
+      </div>
+      {pool.length === 0 ? (
         <p className="text-[12.5px] text-text-muted">{t('workItems.none')}</p>
       ) : (
         <ul className="space-y-1.5">
@@ -88,14 +118,6 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
             <WorkItemRow key={item.id} item={item} projectId={projectId} />
           ))}
         </ul>
-      )}
-      {items.length > VISIBLE && (
-        <button
-          className="mt-2 text-[12px] text-accent"
-          onClick={() => setShowAll((value) => !value)}
-        >
-          {showAll ? t('workItems.showLess') : t('workItems.showAll', { n: String(items.length) })}
-        </button>
       )}
 
       <form
@@ -148,6 +170,16 @@ function WorkItemRow({ item, projectId }: { item: WorkItemSummary; projectId: st
         )}
         <span className="min-w-0 flex-1 truncate text-text-secondary">{item.title}</span>
         {item.assignee && <span className="text-[11px] text-text-muted">{item.assignee}</span>}
+        {item.extra?.parent && (
+          <span className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] text-text-muted" title="parent">
+            ↳ {item.extra.parent}
+          </span>
+        )}
+        {item.extra?.reporter && item.extra.reporter !== item.assignee && (
+          <span className="text-[10.5px] italic text-text-muted">
+            {t('workItems.reporter', { name: item.extra.reporter })}
+          </span>
+        )}
         {item.url && (
           <a href={item.url} target="_blank" rel="noreferrer" className="text-text-muted hover:text-accent">
             <ExternalLink size={12} />

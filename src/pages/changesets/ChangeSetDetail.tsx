@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useState } from 'react'
-import { ArrowLeft, Bot, CheckCircle2, ExternalLink, HelpCircle, Radar, Rocket, XCircle } from 'lucide-react'
+import { ArrowLeft, Bot, CheckCircle2, ExternalLink, HelpCircle, Link2, Radar, Rocket, XCircle } from 'lucide-react'
 import { changeSetsApi, checkpointsApi } from '../../lib/api'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { TabSection } from '../../components/ui/TabSection'
@@ -70,6 +70,15 @@ export function ChangeSetDetail() {
     },
     onError: (err: { response?: { data?: { detail?: string } } }) =>
       toast.error(err?.response?.data?.detail ?? t('change.rfd.error')),
+  })
+  const linkPrs = useMutation({
+    mutationFn: () => changeSetsApi.linkPullRequests(id!),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['change-set', id] })
+      toast.success(`Linked ${result.linked} of ${result.matched} pull requests`)
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? 'Could not link pull requests'),
   })
   const orchestrate = useMutation({
     mutationFn: () => changeSetsApi.startOrchestration(id!),
@@ -260,6 +269,17 @@ export function ChangeSetDetail() {
             title={t('change.repositories')}
             actions={
               <div className="flex gap-1.5">
+                {data.work_item_ref && (
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={linkPrs.isPending}
+                    title={t('changeSets.findPrs')}
+                    onClick={() => linkPrs.mutate()}
+                  >
+                    <Link2 size={12} />
+                    {linkPrs.isPending ? '…' : 'Link PRs'}
+                  </button>
+                )}
                 {(['dev', 'test', 'uat'] as const).map((environment) => (
                   <button
                     key={environment}
@@ -439,6 +459,18 @@ export function ChangeSetDetail() {
                 )}
                 {workItem.assignee && (
                   <p className="text-[12px] text-text-muted">{workItem.assignee}</p>
+                )}
+                {(workItem as { extra?: { reporter?: string; parent?: string } }).extra?.reporter && (
+                  <p className="text-[11.5px] italic text-text-muted">
+                    {t('workItems.reporter', {
+                      name: (workItem as { extra?: { reporter?: string } }).extra!.reporter!,
+                    })}
+                    {(workItem as { extra?: { parent?: string } }).extra?.parent && (
+                      <span className="ml-1.5 font-mono not-italic">
+                        ↳ {(workItem as { extra?: { parent?: string } }).extra!.parent}
+                      </span>
+                    )}
+                  </p>
                 )}
                 {workItem.url && (
                   <a
