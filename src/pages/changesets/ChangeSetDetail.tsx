@@ -324,6 +324,9 @@ export function ChangeSetDetail() {
 
           {observation && <ObservationPanel report={observation} />}
 
+          {/* One repository has no ordering question; showing "step 1" of a
+              one-step sequence is what made this panel read as a riddle. */}
+          {data.steps.length > 1 && (
           <TabSection
             title={t('change.dependencyOrder')}
             description={t('change.dependencyOrder.hint')}
@@ -356,6 +359,7 @@ export function ChangeSetDetail() {
               ))}
             </ol>
           </TabSection>
+          )}
         </div>
 
         <div className="space-y-4">
