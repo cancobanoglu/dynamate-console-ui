@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  Bot, CheckCircle2, ExternalLink, FileCode2, HelpCircle, Layers, Rocket, ShieldAlert, XCircle,
+  Bot, CheckCircle2, ExternalLink, FileCode2, HelpCircle, Layers, Loader2, Rocket, ShieldAlert, XCircle,
 } from 'lucide-react'
 import { livePullRequestsApi } from '../../lib/api'
 import { TabSection } from '../../components/ui/TabSection'
@@ -48,7 +48,12 @@ export function PullRequestDetailPage() {
   })
 
   if (isLoading) {
-    return <p className="p-8 text-center text-[13px] text-text-muted">Reading the pull request…</p>
+    return (
+      <div className="flex flex-col items-center gap-3 p-12" aria-busy="true">
+        <Loader2 size={22} className="animate-spin text-accent" />
+        <p className="text-[13px] text-text-muted">Reading the pull request from the provider…</p>
+      </div>
+    )
   }
   if (isError || !data) {
     return (

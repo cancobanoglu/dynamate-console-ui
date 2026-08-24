@@ -79,7 +79,31 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
   const multiRepoCount = (data?.groups ?? []).filter((g) => g.repositories.length > 1).length
 
   if (isLoading) {
-    return <p className="py-8 text-center text-[13px] text-text-muted">Reading open pull requests…</p>
+    // A live provider read takes seconds; a bare sentence read as a hang.
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <div className="flex items-center justify-center gap-2 py-4 text-[13px] text-text-muted">
+          <Loader2 size={15} className="animate-spin text-accent" />
+          Reading open pull requests from the provider…
+        </div>
+        <div className="space-y-2">
+          {[0, 1, 2, 3, 4].map((index) => (
+            <div
+              key={index}
+              className="animate-pulse rounded-lg border border-border bg-surface px-3 py-3"
+              style={{ animationDelay: `${index * 120}ms` }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="h-3 w-16 rounded bg-surface-muted" />
+                <div className="h-3 w-2/5 rounded bg-surface-muted" />
+                <div className="ml-auto h-3 w-24 rounded bg-surface-muted" />
+              </div>
+              <div className="mt-2 h-2.5 w-3/5 rounded bg-surface-muted" />
+            </div>
+          ))}
+        </div>
+      </div>
+    )
   }
   if (isError) {
     return (
