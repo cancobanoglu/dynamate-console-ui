@@ -621,6 +621,11 @@ export const releasesApi = {
   /** Which changes this release ships, each with its computed state. */
   scope: (id: string) =>
     api.get<import('../types').ReleaseScope>(`/v1/releases/${id}/scope`).then((r) => r.data),
+  /** Preview (apply=false) or open as a PR (apply=true) the manifest edit. */
+  manifestProposal: (id: string, body: { target_environment: string; apply: boolean }) =>
+    api
+      .post<import('../types').ManifestProposal>(`/v1/releases/${id}/manifest-proposal`, body)
+      .then((r) => r.data),
   updateScope: (id: string, body: { add?: string[]; remove?: string[] }) =>
     api
       .post<import('../types').ReleaseScope>(`/v1/releases/${id}/scope`, body)

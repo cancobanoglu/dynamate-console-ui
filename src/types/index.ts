@@ -1399,6 +1399,21 @@ export interface EnvironmentService {
   notes: string[]
 }
 
+/** The release's manifest edit: previewed as a change list, applied as a PR. */
+export interface ManifestProposal {
+  class: string
+  release: string
+  target_environment: string
+  repository: string
+  path: string
+  base_branch: string
+  base_commit: string | null
+  changes: Array<{ service: string; from: string; to: string }>
+  unchanged: number
+  skipped: Array<{ service: string; why: string }>
+  applied?: { branch: string; pull_request_url: string; number: number }
+}
+
 /** A release's scope: the changes it ships, each with its computed state. */
 export interface ReleaseScope {
   class: string

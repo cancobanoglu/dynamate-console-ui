@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, HelpCircle, Rocket, Scissors } from 'lucide-react'
 import { changeSetsApi, releasesApi, systemApi } from '../../../lib/api'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+import type { ManifestProposal } from '../../../types'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
@@ -153,6 +155,31 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
   const scopedIds = new Set((scope?.changes ?? []).map((c) => c.id))
   const candidates = (allChanges?.items ?? []).filter((c) => !scopedIds.has(c.id))
 
+  const [proposal, setProposal] = useState<ManifestProposal | null>(null)
+  const [confirmApply, setConfirmApply] = useState(false)
+  const preview = useMutation({
+    mutationFn: (env: string) =>
+      releasesApi.manifestProposal(release.id, { target_environment: env, apply: false }),
+    onSuccess: setProposal,
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? t('release.manifest.error')),
+  })
+  const apply = useMutation({
+    mutationFn: () =>
+      releasesApi.manifestProposal(release.id, {
+        target_environment: proposal!.target_environment,
+        apply: true,
+      }),
+    onSuccess: (result) => {
+      setProposal(null)
+      if (result.applied) {
+        toast.success(t('release.manifest.opened', { n: String(result.applied.number) }))
+        window.open(result.applied.pull_request_url, '_blank', 'noopener')
+      }
+    },
+    onError: (error: { response?: { data?: { detail?: string } } }) =>
+      toast.error(error?.response?.data?.detail ?? t('release.manifest.error')),
+  })
   const { data: readiness } = useQuery({
     queryKey: ['release-readiness', release.id],
     queryFn: () => releasesApi.readiness(release.id),
@@ -178,10 +205,91 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
         )}
         {readiness && <ReadinessBadge readiness={readiness} />}
         <EvidenceBadge value="FACT" />
-        <span className="ml-auto text-[12px] text-text-muted">
+        <button
+          className="btn btn-secondary btn-sm ml-auto"
+          disabled={preview.isPending}
+          onClick={() => preview.mutate('uat')}
+        >
+          {t('release.manifest.button', { env: 'UAT' })}
+        </button>
+        <span className="text-[12px] text-text-muted">
           {release.artifacts.length} services
         </span>
       </div>
+
+      {proposal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setProposal(null)}>
+          <div
+            className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface p-4 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="mb-1 text-[13.5px] font-semibold text-text-primary">
+              {t('release.manifest.title', { release: proposal.release, env: proposal.target_environment.toUpperCase() })}
+            </p>
+            <p className="mb-3 font-mono text-[11px] text-text-muted">
+              {proposal.repository}:{proposal.path} · {proposal.base_branch}
+              {proposal.base_commit ? ` @ ${proposal.base_commit.slice(0, 10)}` : ''}
+            </p>
+            <p className="mb-2 text-[12px] text-text-secondary">
+              {t('release.manifest.changes', {
+                n: String(proposal.changes.length),
+                u: String(proposal.unchanged),
+                s: String(proposal.skipped.length),
+              })}
+            </p>
+            {proposal.changes.length === 0 ? (
+              <p className="text-[12.5px] text-text-muted">{t('release.manifest.none')}</p>
+            ) : (
+              <ul className="mb-2 space-y-1">
+                {proposal.changes.map((change) => (
+                  <li key={change.service} className="rounded border border-border bg-bg px-2 py-1 font-mono text-[11px]">
+                    <span className="font-semibold text-text-primary">{change.service}</span>
+                    <br />
+                    <span className="text-red-700 line-through">{change.from}</span>{' '}
+                    <span className="text-green-700">{change.to}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {proposal.skipped.length > 0 && (
+              <ul className="mb-2 space-y-0.5">
+                {proposal.skipped.map((skip) => (
+                  <li key={skip.service} className="text-[11px] text-amber-700">
+                    {skip.service}: {skip.why}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-3 flex items-center justify-end gap-2">
+              <button className="btn btn-secondary btn-sm" onClick={() => setProposal(null)}>
+                {t('confirm.cancel')}
+              </button>
+              {proposal.changes.length > 0 && (
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={apply.isPending}
+                  onClick={() => setConfirmApply(true)}
+                >
+                  {t('release.manifest.open')}
+                </button>
+              )}
+            </div>
+          </div>
+          <ConfirmDialog
+            open={confirmApply}
+            body={t('release.manifest.confirm', {
+              repo: proposal.repository,
+              n: String(proposal.changes.length),
+            })}
+            busy={apply.isPending}
+            onConfirm={() => {
+              setConfirmApply(false)
+              apply.mutate()
+            }}
+            onCancel={() => setConfirmApply(false)}
+          />
+        </div>
+      )}
 
       {scope && (
         <div className="mt-2 rounded-md border border-border bg-bg px-2.5 py-2">

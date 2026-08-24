@@ -79,6 +79,16 @@ export function ChangeSetDetail() {
     onError: (err: { response?: { data?: { detail?: string } } }) =>
       toast.error(err?.response?.data?.detail ?? t('change.item.startError')),
   })
+  const verifyOnEnv = useMutation({
+    mutationFn: (body: { environment: string; status: string }) =>
+      changeSetsApi.verify(id!, body),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['change-set', id] })
+      toast.success(t('change.verify.recorded', { n: String(result.recorded) }))
+    },
+    onError: (err: { response?: { data?: { detail?: string } } }) =>
+      toast.error(err?.response?.data?.detail ?? t('change.verify.error')),
+  })
   const verifyOnTest = useMutation({
     mutationFn: (status: string) =>
       changeSetsApi.verify(id!, { environment: 'test', status }),
@@ -160,7 +170,7 @@ export function ChangeSetDetail() {
             title={t('change.repositories')}
             actions={
               <div className="flex gap-1.5">
-                {(['dev', 'test'] as const).map((environment) => (
+                {(['dev', 'test', 'uat'] as const).map((environment) => (
                   <button
                     key={environment}
                     className="btn btn-secondary btn-sm"
@@ -366,6 +376,22 @@ export function ChangeSetDetail() {
                 >
                   <XCircle size={12} />
                   {t('change.verify.fail')}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  disabled={verifyOnEnv.isPending}
+                  onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'verified' })}
+                >
+                  <CheckCircle2 size={12} />
+                  {t('change.verify.uat.pass')}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  disabled={verifyOnEnv.isPending}
+                  onClick={() => verifyOnEnv.mutate({ environment: 'uat', status: 'failed' })}
+                >
+                  <XCircle size={12} />
+                  {t('change.verify.uat.fail')}
                 </button>
               </div>
             </TabSection>
