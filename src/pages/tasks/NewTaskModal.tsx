@@ -13,10 +13,12 @@ import { RichSelect } from '../../components/ui/RichSelect'
 import { cn } from '../../lib/utils'
 import type { Agent, TaskKind } from '../../types'
 
+const DEFAULT_KIND: TaskKind = 'coding'
+
 const schema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().optional(),
-  kind: z.enum(['coding', 'review', 'investigation']).default('coding'),
+  kind: z.enum(['coding', 'review', 'investigation']).default(DEFAULT_KIND),
   agent_slug: z.string().min(1, 'Agent is required'),
   project_slug: z.string().optional(),
   repository_slug: z.string().optional(),
@@ -24,7 +26,10 @@ const schema = z.object({
   branch_from: z.string().optional(),
 })
 
-type FormValues = z.infer<typeof schema>
+// The schema fills in `kind`, so what the form holds (input) and what it
+// submits after validation (output) differ — react-hook-form needs both.
+type FormInput = z.input<typeof schema>
+type FormValues = z.output<typeof schema>
 
 interface NewTaskModalProps {
   open: boolean
@@ -42,7 +47,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
   const queryClient = useQueryClient()
 
   const handleClose = () => {
-    reset({ branch_from: 'main', kind: 'coding', project_slug: initialProjectSlug ?? '' })
+    reset({ branch_from: 'main', kind: DEFAULT_KIND, project_slug: initialProjectSlug ?? '' })
     setRelatedFiles([])
     setAcceptanceCriteria([])
     setShowAdvanced(false)
@@ -72,9 +77,9 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
     setValue,
     reset,
     formState: { errors },
-  } = useForm<FormValues>({
+  } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { branch_from: 'main', kind: 'coding', project_slug: initialProjectSlug ?? '' },
+    defaultValues: { branch_from: 'main', kind: DEFAULT_KIND, project_slug: initialProjectSlug ?? '' },
   })
 
   // When the drawer opens with an initial project slug, seed the form field
@@ -200,7 +205,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
             </button>
             <button
               className="btn btn-primary"
-              onClick={handleSubmit((d) => mutation.mutate(d as FormValues))}
+              onClick={handleSubmit((d) => mutation.mutate(d))}
               disabled={mutation.isPending || hasNoRepos || hasNoProjectAgents}
             >
               {mutation.isPending ? 'Creating...' : 'Create Task'}
@@ -244,8 +249,8 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
                   description: 'Agent investigates and reports findings — no commits created',
                 },
               ]}
-              value={watch('kind')}
-              onChange={(v) => setValue('kind', v ?? 'coding', { shouldValidate: true })}
+              value={watch('kind') ?? DEFAULT_KIND}
+              onChange={(v) => setValue('kind', v ?? DEFAULT_KIND, { shouldValidate: true })}
             />
           </div>
 

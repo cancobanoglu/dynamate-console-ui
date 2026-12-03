@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -6,6 +6,7 @@ import {
   Bot,
   FolderGit2,
   Key,
+  Cpu,
   Zap,
   Activity,
   ChevronLeft,
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { to: '/agents', icon: Bot, label: 'Agents' },
   { to: '/projects', icon: FolderGit2, label: 'Projects' },
   { to: '/connections', icon: Key, label: 'Connections' },
+  { to: '/models', icon: Cpu, label: 'Models' },
 ]
 
 const SECONDARY_ITEMS = [
@@ -198,15 +200,16 @@ export function Sidebar({
   }
 
   const isCollapsed = collapsed && isDesktop
+  const [wasCollapsed, setWasCollapsed] = useState(isCollapsed)
   const showTooltip = (label: string, top: number, active: boolean) =>
     setTooltip({ label, top, active })
   const hideTooltip = () => setTooltip(null)
 
-  useEffect(() => {
-    if (!isCollapsed) {
-      setTooltip(null)
-    }
-  }, [isCollapsed])
+  // Expanding drops any open tooltip, so it can't reappear on the next collapse.
+  if (isCollapsed !== wasCollapsed) {
+    setWasCollapsed(isCollapsed)
+    if (!isCollapsed) setTooltip(null)
+  }
 
   return (
     <>
@@ -386,6 +389,7 @@ export function Sidebar({
 
       {isCollapsed && tooltip && (
         <div
+          role="tooltip"
           className="pointer-events-none fixed left-[84px] z-[70] -translate-y-1/2"
           style={{ top: tooltip.top }}
         >

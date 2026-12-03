@@ -22,7 +22,14 @@ const PAGE_TITLES = [
 export function AppShell() {
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [shownPath, setShownPath] = useState(location.pathname)
   const [settingsOpen, setSettingsOpen] = useState(false)
+
+  // Navigating to another page closes the mobile sidebar.
+  if (location.pathname !== shownPath) {
+    setShownPath(location.pathname)
+    setMobileOpen(false)
+  }
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_BREAKPOINT).matches)
   const [collapsed, setCollapsed] = useState(() => {
     const stored = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)
@@ -47,10 +54,6 @@ export function AppShell() {
   useEffect(() => {
     window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed))
   }, [collapsed])
-
-  useEffect(() => {
-    setMobileOpen(false)
-  }, [location.pathname])
 
   const currentPageTitle = useMemo(() => {
     const match = PAGE_TITLES.find((page) =>

@@ -23,16 +23,22 @@ interface SettingsModalProps {
 
 export function SettingsModal({ open, onClose, defaultTab = 'profile' }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<TabId>(defaultTab)
+  const [wasOpen, setWasOpen] = useState(open)
+
+  // Start on the default tab each time the modal opens — not on every re-render.
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setActiveTab(defaultTab)
+  }
 
   useEffect(() => {
     if (!open) return
-    setActiveTab(defaultTab)
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
-  }, [open, onClose, defaultTab])
+  }, [open, onClose])
 
   if (!open) return null
 

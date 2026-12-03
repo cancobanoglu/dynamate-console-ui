@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react'
 import { Copy, Check, ArrowDown } from 'lucide-react'
 import { cn, formatLogTimestamp } from '../../lib/utils'
 import { SSE_BASE } from '../../lib/api'
@@ -82,7 +82,12 @@ function formatActionLabel(action: string): string {
   return action.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-export function LogStream({ taskId, onStatusChange, onResult }: LogStreamProps) {
+/** Each task gets its own mount, so it starts with an empty log and a fresh connection. */
+export function LogStream(props: LogStreamProps) {
+  return <TaskLogStream key={props.taskId} {...props} />
+}
+
+function TaskLogStream({ taskId, onStatusChange, onResult }: LogStreamProps) {
   const [logs, setLogs] = useState<SSELogEvent[]>([])
   const [connected, setConnected] = useState(false)
   const [streamEnded, setStreamEnded] = useState(false)
@@ -99,12 +104,12 @@ export function LogStream({ taskId, onStatusChange, onResult }: LogStreamProps) 
     setLogs((prev) => [...prev, log])
   }, [])
 
-  useEffect(() => {
-    setLogs([])
-    seenTimestamps.current.clear()
-    setStreamEnded(false)
-    setConnected(false)
+  // Parents pass inline callbacks; reading them through effect events keeps
+  // the connection from being torn down and reopened on every re-render.
+  const reportStatus = useEffectEvent((status: TaskStatus) => onStatusChange?.(status))
+  const reportResult = useEffectEvent((result: Record<string, unknown>) => onResult?.(result))
 
+  useEffect(() => {
     const es = new EventSource(`${SSE_BASE}/v1/tasks/${taskId}/logs`)
 
     es.onopen = () => setConnected(true)
@@ -119,12 +124,12 @@ export function LogStream({ taskId, onStatusChange, onResult }: LogStreamProps) 
             break
 
           case 'status':
-            onStatusChange?.(data.status)
-            if (data.result) onResult?.(data.result)
+            reportStatus(data.status)
+            if (data.result) reportResult(data.result)
             break
 
           case 'done':
-            onStatusChange?.(data.status as TaskStatus)
+            reportStatus(data.status as TaskStatus)
             setStreamEnded(true)
             es.close()
             break
@@ -145,7 +150,7 @@ export function LogStream({ taskId, onStatusChange, onResult }: LogStreamProps) 
     }
 
     return () => es.close()
-  }, [taskId, addLog, onStatusChange, onResult])
+  }, [taskId, addLog])
 
   useEffect(() => {
     if (autoScroll && bottomRef.current) {

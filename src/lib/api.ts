@@ -16,6 +16,10 @@ import type {
   ConnectionCreateRequest,
   ConnectionUpdateRequest,
   ConnectionTestResult,
+  ModelEndpoint,
+  ModelEndpointCreateRequest,
+  ModelEndpointUpdateRequest,
+  ModelEndpointTestResult,
   ProjectConnectionResponse,
   ProjectConnectionItem,
   AutomationRule,
@@ -242,6 +246,28 @@ export const connectionsApi = {
       .post<{ channels: SlackChannelOption[] }>(
         `/v1/connections/${connectionId}/slack/list-channels`
       )
+      .then((r) => r.data),
+}
+
+// Model endpoints
+export const modelEndpointsApi = {
+  list: () =>
+    api
+      .get<PaginatedResponse<ModelEndpoint>>('/v1/model-endpoints')
+      .then((r) => r.data),
+
+  create: (data: ModelEndpointCreateRequest) =>
+    api.post<ModelEndpoint>('/v1/model-endpoints', data).then((r) => r.data),
+
+  update: (id: string, data: ModelEndpointUpdateRequest) =>
+    api.put<ModelEndpoint>(`/v1/model-endpoints/${id}`, data).then((r) => r.data),
+
+  delete: (id: string) =>
+    api.delete<void>(`/v1/model-endpoints/${id}`).then((r) => r.data),
+
+  test: (id: string) =>
+    api
+      .post<ModelEndpointTestResult>(`/v1/model-endpoints/${id}/test`)
       .then((r) => r.data),
 }
 

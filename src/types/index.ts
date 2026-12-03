@@ -117,6 +117,9 @@ export type ClaudeModel =
 
 export type McpTool = 'gitlab' | 'github' | 'filesystem' | 'slack'
 
+/** Which coding-agent CLI runs an agent. Jcode and OpenCode work only with a model endpoint. */
+export type AgentCli = 'claude_code' | 'jcode' | 'opencode'
+
 export interface Agent {
   id: string
   name: string
@@ -124,7 +127,11 @@ export interface Agent {
   description?: string | null
   persona_md: string
   mcp_tools: McpTool[]
+  /** The coding-agent CLI that runs the agent. */
+  cli: AgentCli
   model: ClaudeModel | null
+  /** The model endpoint the agent works with; null = Anthropic's own API. */
+  model_endpoint_id: string | null
   max_turns: number | null
   timeout_seconds: number | null
   is_active: boolean
@@ -137,7 +144,9 @@ export interface AgentCreateRequest {
   description?: string | null
   persona_md: string
   mcp_tools?: McpTool[]
+  cli?: AgentCli
   model?: ClaudeModel | null
+  model_endpoint_id?: string | null
   max_turns?: number | null
   timeout_seconds?: number | null
   is_active?: boolean
@@ -148,10 +157,46 @@ export interface AgentUpdateRequest {
   description?: string | null
   persona_md?: string
   mcp_tools?: McpTool[]
+  cli?: AgentCli
   model?: ClaudeModel | null
+  model_endpoint_id?: string | null
   max_turns?: number | null
   timeout_seconds?: number | null
   is_active?: boolean
+}
+
+/** A model behind a gateway (such as LiteLLM) that agents can work with. */
+export interface ModelEndpoint {
+  id: string
+  name: string
+  /** The gateway's root address, without /v1. */
+  base_url: string
+  /** The model name the gateway routes on. */
+  model_name: string
+  context_window: number | null
+  api_key_masked: string
+}
+
+export interface ModelEndpointCreateRequest {
+  name: string
+  base_url: string
+  model_name: string
+  api_key: string
+  context_window?: number | null
+}
+
+/** A field that is left out stays as it is; `context_window: null` clears it. */
+export interface ModelEndpointUpdateRequest {
+  name?: string
+  base_url?: string
+  model_name?: string
+  api_key?: string
+  context_window?: number | null
+}
+
+export interface ModelEndpointTestResult {
+  ok: boolean
+  detail: string
 }
 
 export interface ProjectAgentBrief {

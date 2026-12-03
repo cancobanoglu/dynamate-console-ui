@@ -90,13 +90,12 @@ function ProjectRow({ project }: { project: Project }) {
     {
       label: 'Settings',
       icon: <Settings size={13} />,
-      onClick: (_e: React.MouseEvent) =>
-        navigate(`/projects/${project.id}?tab=settings`),
+      onClick: () => navigate(`/projects/${project.id}?tab=settings`),
     },
     {
       label: project.is_active ? 'Deactivate' : 'Activate',
       icon: project.is_active ? <PowerOff size={13} /> : <Power size={13} />,
-      onClick: (_e: React.MouseEvent) => toggleMutation.mutate(),
+      onClick: () => toggleMutation.mutate(),
       danger: project.is_active,
     },
   ]

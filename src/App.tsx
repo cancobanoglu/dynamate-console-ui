@@ -13,6 +13,7 @@ import { AgentsPage } from './pages/agents/AgentsPage'
 import { ProjectsPage } from './pages/projects/ProjectsPage'
 import { ProjectDetail } from './pages/projects/ProjectDetail'
 import { ConnectionsPage } from './pages/connections/ConnectionsPage'
+import { ModelsPage } from './pages/models/ModelsPage'
 import { SetupPage } from './pages/setup/SetupPage'
 import { RulesPage } from './pages/rules/RulesPage'
 
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/connections" element={<ConnectionsPage />} />
+            <Route path="/models" element={<ModelsPage />} />
             <Route path="/rules" element={<RulesPage />} />
             <Route path="/setup" element={<SetupPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

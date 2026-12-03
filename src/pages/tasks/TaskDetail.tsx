@@ -26,6 +26,7 @@ import { tasksApi, checkpointsApi } from '../../lib/api'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { RelativeTime } from '../../components/ui/RelativeTime'
 import { LogStream } from '../../components/ui/LogStream'
+import { IntakeDecisionBadge } from './IntakeDecisionBadge'
 import { absoluteTime } from '../../lib/utils'
 import { cn } from '../../lib/utils'
 import type { Task, ReviewInlineComment } from '../../types'
@@ -737,40 +738,6 @@ function RichOriginCard({ task }: { task: Task }) {
 
   const decision = slack.intake_decision
 
-  function DecisionBadge() {
-    if (!decision) return null
-    switch (decision.method) {
-      case 'automation_rule':
-        return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-800 border border-green-200">
-            🎯 Rule: {decision.rule_name ?? decision.rule_id ?? 'matched'}
-          </span>
-        )
-      case 'llm_classifier': {
-        const pct = decision.confidence != null ? Math.round(decision.confidence * 100) : null
-        return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-light text-accent border border-accent/20">
-            🤖 LLM{pct != null ? ` (${pct}%)` : ''}
-          </span>
-        )
-      }
-      case 'clarification':
-        return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
-            💬 User Selection
-          </span>
-        )
-      case 'legacy_slug_parser':
-        return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
-            📎 Slug Match
-          </span>
-        )
-      default:
-        return null
-    }
-  }
-
   return (
     <div className="rounded-[10px] border border-l-4 border-[#4A154B]/20 border-l-[#4A154B] bg-[#4A154B]/5 p-3 space-y-2.5">
       <div className="flex items-center gap-1.5">
@@ -809,7 +776,7 @@ function RichOriginCard({ task }: { task: Task }) {
       {decision && (
         <div className="space-y-1">
           <p className="text-[11px] text-text-muted uppercase tracking-wide font-semibold">Intake Decision</p>
-          <DecisionBadge />
+          <IntakeDecisionBadge decision={decision} />
           {decision.reasoning && (
             <p className="text-[11px] text-text-muted italic mt-0.5">{decision.reasoning}</p>
           )}

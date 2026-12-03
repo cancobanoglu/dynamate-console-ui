@@ -5,14 +5,22 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { Plus, Edit2, Bot } from 'lucide-react'
-import { agentsApi } from '../../lib/api'
+import { agentsApi, modelEndpointsApi } from '../../lib/api'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Drawer } from '../../components/ui/Drawer'
 import { RichSelect } from '../../components/ui/RichSelect'
 import { slugify, cn, relativeTime } from '../../lib/utils'
-import type { Agent, AgentCreateRequest, AgentUpdateRequest, ClaudeModel, McpTool } from '../../types'
+import type {
+  Agent,
+  AgentCli,
+  AgentCreateRequest,
+  AgentUpdateRequest,
+  ClaudeModel,
+  McpTool,
+  ModelEndpoint,
+} from '../../types'
 
 const MCP_TOOLS: { value: McpTool; label: string; description: string }[] = [
   { value: 'gitlab',     label: 'GitLab',      description: 'MRs, issues, pipelines, repos' },
@@ -45,6 +53,57 @@ const MODEL_SHORT: Record<ClaudeModel, string> = {
   'claude-3-opus-20240229':     '3 Opus',
 }
 
+const NO_GATEWAY = 'Anthropic API (no gateway)'
+
+/** The CLIs an agent can run on, and what the form has to know about each. */
+const CLI_OPTIONS: {
+  value: AgentCli
+  label: string
+  description: string
+  needsEndpoint: boolean
+  limitsTurns: boolean
+  /** false: only the platform's own tools reach it, not the MCP tools chosen for the agent */
+  getsMcpTools: boolean
+}[] = [
+  {
+    value: 'claude_code',
+    label: 'Claude Code',
+    description: "Works with Anthropic's API or a model endpoint",
+    needsEndpoint: false,
+    limitsTurns: true,
+    getsMcpTools: true,
+  },
+  {
+    value: 'jcode',
+    label: 'Jcode',
+    description: 'Works only with a model endpoint',
+    needsEndpoint: true,
+    limitsTurns: false,
+    getsMcpTools: true,
+  },
+  {
+    value: 'opencode',
+    label: 'OpenCode',
+    description: 'Works only with a model endpoint',
+    needsEndpoint: true,
+    limitsTurns: false,
+    getsMcpTools: false,
+  },
+]
+
+function cliOption(cli: AgentCli) {
+  return CLI_OPTIONS.find((option) => option.value === cli) ?? CLI_OPTIONS[0]
+}
+
+/** What an agent's card says about the model it works with. */
+function modelLabel(agent: Agent, endpoints: ModelEndpoint[]): string {
+  if (agent.model_endpoint_id) {
+    const endpoint = endpoints.find((e) => e.id === agent.model_endpoint_id)
+    return endpoint ? `${endpoint.model_name} via ${endpoint.name}` : 'model endpoint'
+  }
+  return agent.model ? MODEL_SHORT[agent.model] : 'default'
+}
+
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   slug: z.string().min(1, 'Slug is required'),
@@ -60,6 +119,9 @@ export function AgentsPage() {
   const [editing, setEditing] = useState<Agent | null>(null)
   const [selectedTools, setSelectedTools] = useState<McpTool[]>([])
   const [selectedModel, setSelectedModel] = useState<ClaudeModel | null>(null)
+  const [selectedCli, setSelectedCli] = useState<AgentCli>('claude_code')
+  const [selectedEndpointId, setSelectedEndpointId] = useState<string | null>(null)
+  const [saveRefused, setSaveRefused] = useState(false)
   const [maxTurns, setMaxTurns] = useState('')
   const [timeoutSeconds, setTimeoutSeconds] = useState('')
   const queryClient = useQueryClient()
@@ -69,6 +131,15 @@ export function AgentsPage() {
     queryFn: () => agentsApi.list(),
   })
   const agentList = agentsData?.items ?? []
+
+  const { data: endpointsData } = useQuery({
+    queryKey: ['model-endpoints'],
+    queryFn: () => modelEndpointsApi.list(),
+  })
+  const endpoints = endpointsData?.items ?? []
+  const selectedEndpoint = endpoints.find((e) => e.id === selectedEndpointId) ?? null
+  const cli = cliOption(selectedCli)
+  const endpointMissing = cli.needsEndpoint && !selectedEndpointId
 
   const {
     register,
@@ -85,6 +156,9 @@ export function AgentsPage() {
     setEditing(null)
     setSelectedTools([])
     setSelectedModel(null)
+    setSelectedCli('claude_code')
+    setSelectedEndpointId(null)
+    setSaveRefused(false)
     setMaxTurns('')
     setTimeoutSeconds('')
     reset({ is_active: true, persona_md: '' })
@@ -95,6 +169,9 @@ export function AgentsPage() {
     setEditing(agent)
     setSelectedTools(agent.mcp_tools)
     setSelectedModel(agent.model)
+    setSelectedCli(cliOption(agent.cli).value)
+    setSelectedEndpointId(agent.model_endpoint_id)
+    setSaveRefused(false)
     setMaxTurns(agent.max_turns != null ? String(agent.max_turns) : '')
     setTimeoutSeconds(agent.timeout_seconds != null ? String(agent.timeout_seconds) : '')
     reset({
@@ -119,7 +196,9 @@ export function AgentsPage() {
           description: data.description || undefined,
           persona_md: data.persona_md,
           mcp_tools: selectedTools,
+          cli: selectedCli,
           model,
+          model_endpoint_id: selectedEndpointId,
           max_turns,
           timeout_seconds: timeout_s,
           is_active: data.is_active,
@@ -132,7 +211,9 @@ export function AgentsPage() {
         description: data.description || undefined,
         persona_md: data.persona_md,
         mcp_tools: selectedTools,
+        cli: selectedCli,
         model,
+        model_endpoint_id: selectedEndpointId,
         max_turns,
         timeout_seconds: timeout_s,
         is_active: data.is_active,
@@ -146,6 +227,15 @@ export function AgentsPage() {
     },
     onError: () => toast.error('Failed to save agent'),
   })
+
+  /** An agent on a CLI that needs a model endpoint is not sent to the server without one. */
+  const save = (data: FormValues) => {
+    if (endpointMissing) {
+      setSaveRefused(true)
+      return
+    }
+    mutation.mutate(data)
+  }
 
   const toggleTool = (tool: McpTool) => {
     setSelectedTools((prev) =>
@@ -223,8 +313,11 @@ export function AgentsPage() {
                   )}
 
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+                      {cliOption(agent.cli).label}
+                    </span>
                     <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-mono text-text-muted">
-                      {agent.model ? MODEL_SHORT[agent.model] : 'default'}
+                      {modelLabel(agent, endpoints)}
                     </span>
                     {agent.max_turns != null && (
                       <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
@@ -290,7 +383,7 @@ export function AgentsPage() {
             </button>
             <button
               className="btn btn-primary"
-              onClick={handleSubmit((d) => mutation.mutate(d as FormValues))}
+              onClick={handleSubmit((d) => save(d as FormValues))}
               disabled={mutation.isPending}
             >
               {mutation.isPending
@@ -368,20 +461,68 @@ export function AgentsPage() {
             )}
           </div>
 
-          {/* Model */}
+          {/* CLI */}
           <div className="form-group">
-            <label className="form-label">Model</label>
-            <RichSelect<ClaudeModel>
-              options={CLAUDE_MODELS}
-              value={selectedModel}
-              onChange={setSelectedModel}
-              nullable
-              nullLabel="CLI default (claude-sonnet-4-6)"
-              placeholder="Use CLI default"
+            <label className="form-label">CLI</label>
+            <RichSelect<AgentCli>
+              options={CLI_OPTIONS}
+              value={selectedCli}
+              onChange={(chosen) => setSelectedCli(chosen ?? 'claude_code')}
             />
             <p className="text-[11px] text-text-muted">
-              Leave as default unless this agent needs a specific model
+              The coding-agent program that does this agent's work
             </p>
+          </div>
+
+          {/* Model endpoint */}
+          <div className="form-group">
+            <label className="form-label">Model endpoint</label>
+            <RichSelect
+              options={endpoints.map((endpoint) => ({
+                value: endpoint.id,
+                label: endpoint.name,
+                description: `${endpoint.model_name} at ${endpoint.base_url}`,
+              }))}
+              value={selectedEndpointId}
+              onChange={setSelectedEndpointId}
+              nullable={!cli.needsEndpoint}
+              nullLabel={NO_GATEWAY}
+              placeholder={cli.needsEndpoint ? 'Choose a model endpoint' : NO_GATEWAY}
+              error={saveRefused && endpointMissing}
+            />
+            {saveRefused && endpointMissing ? (
+              <p className="form-error" role="alert">
+                {cli.label} works only with a model endpoint.
+              </p>
+            ) : (
+              <p className="text-[11px] text-text-muted">
+                A model behind your gateway, defined on the Models page
+              </p>
+            )}
+          </div>
+
+          {/* Model */}
+          <div className={cli.needsEndpoint && !selectedEndpoint ? 'hidden' : 'form-group'}>
+            <label className="form-label">Model</label>
+            {selectedEndpoint ? (
+              <p className="text-[13px] text-text-secondary">
+                The endpoint's own model is used: {selectedEndpoint.model_name}
+              </p>
+            ) : cli.needsEndpoint ? null : (
+              <>
+                <RichSelect<ClaudeModel>
+                  options={CLAUDE_MODELS}
+                  value={selectedModel}
+                  onChange={setSelectedModel}
+                  nullable
+                  nullLabel="CLI default (claude-sonnet-4-6)"
+                  placeholder="Use CLI default"
+                />
+                <p className="text-[11px] text-text-muted">
+                  Leave as default unless this agent needs a specific model
+                </p>
+              </>
+            )}
           </div>
 
           {/* Max Turns & Timeout */}
@@ -397,7 +538,9 @@ export function AgentsPage() {
                 onChange={(e) => setMaxTurns(e.target.value)}
               />
               <p className="text-[11px] text-text-muted">
-                Empty = global AGENT_MAX_TURNS
+                {cli.limitsTurns
+                  ? 'Empty = global AGENT_MAX_TURNS'
+                  : `${cli.label} cannot limit turns; the timeout is its only limit`}
               </p>
             </div>
             <div className="form-group">
@@ -450,6 +593,11 @@ export function AgentsPage() {
                 </label>
               ))}
             </div>
+            {cli.getsMcpTools ? null : (
+              <p className="text-[11px] text-text-muted">
+                {`${cli.label} gets the platform's own tools only; the tools chosen here are not passed on to it yet`}
+              </p>
+            )}
           </div>
 
           {/* Active */}

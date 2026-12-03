@@ -17,6 +17,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react'
 import { tasksApi, agentsApi, setupApi } from '../lib/api'
+import { unconfiguredServices } from '../domain/setupHealth'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { AgentAvatar } from '../components/ui/AgentAvatar'
 import { RelativeTime } from '../components/ui/RelativeTime'
@@ -90,15 +91,7 @@ export function Dashboard() {
     }
   })
 
-  const setupIssues = setupStatus
-    ? [
-        !setupStatus.database?.connected,
-        !setupStatus.redis?.connected,
-        !setupStatus.gitlab?.configured,
-        !setupStatus.slack?.configured,
-        !setupStatus.claude_code?.configured,
-      ].filter(Boolean).length
-    : 0
+  const setupIssues = setupStatus ? unconfiguredServices(setupStatus).length : 0
 
   const todayStr = format(new Date(), 'yyyy-MM-dd')
   const completedToday = doneTasks.filter(
