@@ -67,6 +67,25 @@ export interface TaskContext {
 
 export type TaskResult = ReviewResult | Record<string, unknown>
 
+export type RunEnding = 'completed' | 'failed' | 'timed_out' | 'setup_failed' | 'cli_not_installed'
+
+/** What a task was really run with and what that cost; written once its CLI has ended. */
+export interface RunMetrics {
+  cli: AgentCli
+  /** As the CLI printed it; null: it did not say. */
+  cli_version: string | null
+  /** The name the CLI asked its model by; null: the CLI's own default. */
+  model: string | null
+  /** The endpoint as it was when the run started; null: no gateway. */
+  model_endpoint: { id: string; name: string; base_url: string; context_window: number | null } | null
+  ending: RunEnding
+  duration_seconds: number | null
+  /** As the CLI reported them; null: not reported. */
+  turns: number | null
+  input_tokens: number | null
+  output_tokens: number | null
+}
+
 export interface Task {
   id: string
   title: string
@@ -80,9 +99,14 @@ export interface Task {
   project?: TaskProjectBrief
   repository?: RepositoryBrief | null
   external_ref?: { slack?: TaskExternalRefSlack } & Record<string, unknown> | null
+  /** The task's own choice of what runs it; null: as its agent is set up. */
+  cli?: AgentCli | null
+  model_endpoint_id?: string | null
   parent_task_id?: string | null
   retry_count?: number
   result?: TaskResult | null
+  /** null: the task's CLI was never started, or has not ended yet. */
+  run_metrics?: RunMetrics | null
   error?: string | null
   context?: TaskContext
   created_at: string
@@ -102,6 +126,9 @@ export interface TaskCreateRequest {
   branch_from?: string | null
   context?: TaskContext
   external_ref?: Record<string, unknown> | null
+  /** The task's own choice of what runs it; left out, its agent's CLI and model stand. */
+  cli?: AgentCli
+  model_endpoint_id?: string
 }
 
 export type ClaudeModel =

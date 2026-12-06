@@ -6,12 +6,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { X, Plus, ChevronDown, ChevronUp, AlertTriangle, GitBranch, User } from 'lucide-react'
-import { tasksApi, agentsApi, projectsApi } from '../../lib/api'
+import { tasksApi, agentsApi, projectsApi, modelEndpointsApi } from '../../lib/api'
+import { apiErrorDetail } from '../../lib/apiError'
+import { CLI_OPTIONS, NO_GATEWAY, cliOption, endpointLabel } from '../../domain/runSetup'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
 import { Drawer } from '../../components/ui/Drawer'
 import { RichSelect } from '../../components/ui/RichSelect'
 import { cn } from '../../lib/utils'
-import type { Agent, TaskKind } from '../../types'
+import type { Agent, AgentCli, ModelEndpoint, TaskKind } from '../../types'
 
 const DEFAULT_KIND: TaskKind = 'coding'
 
@@ -24,12 +26,22 @@ const schema = z.object({
   repository_slug: z.string().optional(),
   repo_url: z.string().optional(),
   branch_from: z.string().optional(),
+  // Empty: the task is run with its agent's CLI and model.
+  cli: z.enum(['', 'claude_code', 'jcode', 'opencode']).optional(),
+  model_endpoint_id: z.string().optional(),
 })
 
 // The schema fills in `kind`, so what the form holds (input) and what it
 // submits after validation (output) differ — react-hook-form needs both.
 type FormInput = z.input<typeof schema>
 type FormValues = z.output<typeof schema>
+
+/** The model an agent runs with, for the choice that leaves the model to the agent. */
+function modelOf(agent: Agent, endpoints: ModelEndpoint[]): string {
+  if (!agent.model_endpoint_id) return NO_GATEWAY
+  const endpoint = endpoints.find((e) => e.id === agent.model_endpoint_id)
+  return endpoint ? endpointLabel(endpoint) : 'its model endpoint'
+}
 
 interface NewTaskModalProps {
   open: boolean
@@ -53,6 +65,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
     setShowAdvanced(false)
     setFileInput('')
     setCriterionInput('')
+    mutation.reset()
     onClose()
   }
 
@@ -69,6 +82,13 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
     enabled: open,
   })
   const projects = projectsData?.items ?? []
+
+  const { data: endpointsData } = useQuery({
+    queryKey: ['model-endpoints'],
+    queryFn: () => modelEndpointsApi.list(),
+    enabled: open,
+  })
+  const endpoints = endpointsData?.items ?? []
 
   const {
     register,
@@ -101,6 +121,11 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
   const availableAgents: Agent[] = selectedProject
     ? agents.filter((a) => projectAgentSlugs.includes(a.slug))
     : agents
+
+  // What the chosen agent runs with: named in the choices that leave it to the agent.
+  const selectedAgent = agents.find((a) => a.slug === selectedAgentSlug)
+  const agentsCli = selectedAgent ? `: ${cliOption(selectedAgent.cli).label}` : ''
+  const agentsModel = selectedAgent ? `: ${modelOf(selectedAgent, endpoints)}` : ''
 
   const hasNoProjectAgents = !!selectedProjectSlug && availableAgents.length === 0
   const hasOneProjectAgent = !!selectedProjectSlug && availableAgents.length === 1
@@ -146,6 +171,8 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
         repository_slug: data.repository_slug || undefined,
         repo_url: data.repo_url || undefined,
         branch_from: data.branch_from || undefined,
+        cli: (data.cli || undefined) as AgentCli | undefined,
+        model_endpoint_id: data.model_endpoint_id || undefined,
         context: {
           related_files: relatedFiles.length > 0 ? relatedFiles : undefined,
           acceptance_criteria:
@@ -215,6 +242,12 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
       }
     >
       <div className="space-y-4">
+          {mutation.isError && (
+            <p role="alert" className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+              {apiErrorDetail(mutation.error, 'The task could not be created.')}
+            </p>
+          )}
+
           {/* Title */}
           <div className="form-group">
             <label className="form-label">Title *</label>
@@ -453,6 +486,33 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
 
           {showAdvanced && (
             <div className="space-y-5 border-t border-border pt-5">
+              {/* Run this task with another CLI or model than its agent's */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="task-cli">CLI</label>
+                  <select id="task-cli" className="select" {...register('cli')}>
+                    <option value="">As the agent{agentsCli}</option>
+                    {CLI_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="task-model">Model</label>
+                  <select id="task-model" className="select" {...register('model_endpoint_id')}>
+                    <option value="">As the agent{agentsModel}</option>
+                    {endpoints.map((endpoint) => (
+                      <option key={endpoint.id} value={endpoint.id}>
+                        {endpointLabel(endpoint)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="form-group">
                   <label className="form-label">Repo URL override</label>

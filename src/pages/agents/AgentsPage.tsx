@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { toast } from 'sonner'
 import { Plus, Edit2, Bot } from 'lucide-react'
 import { agentsApi, modelEndpointsApi } from '../../lib/api'
+import { CLI_OPTIONS, NO_GATEWAY, cliOption, endpointLabel } from '../../domain/runSetup'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -53,53 +54,11 @@ const MODEL_SHORT: Record<ClaudeModel, string> = {
   'claude-3-opus-20240229':     '3 Opus',
 }
 
-const NO_GATEWAY = 'Anthropic API (no gateway)'
-
-/** The CLIs an agent can run on, and what the form has to know about each. */
-const CLI_OPTIONS: {
-  value: AgentCli
-  label: string
-  description: string
-  needsEndpoint: boolean
-  limitsTurns: boolean
-  /** false: only the platform's own tools reach it, not the MCP tools chosen for the agent */
-  getsMcpTools: boolean
-}[] = [
-  {
-    value: 'claude_code',
-    label: 'Claude Code',
-    description: "Works with Anthropic's API or a model endpoint",
-    needsEndpoint: false,
-    limitsTurns: true,
-    getsMcpTools: true,
-  },
-  {
-    value: 'jcode',
-    label: 'Jcode',
-    description: 'Works only with a model endpoint',
-    needsEndpoint: true,
-    limitsTurns: false,
-    getsMcpTools: true,
-  },
-  {
-    value: 'opencode',
-    label: 'OpenCode',
-    description: 'Works only with a model endpoint',
-    needsEndpoint: true,
-    limitsTurns: false,
-    getsMcpTools: false,
-  },
-]
-
-function cliOption(cli: AgentCli) {
-  return CLI_OPTIONS.find((option) => option.value === cli) ?? CLI_OPTIONS[0]
-}
-
 /** What an agent's card says about the model it works with. */
 function modelLabel(agent: Agent, endpoints: ModelEndpoint[]): string {
   if (agent.model_endpoint_id) {
     const endpoint = endpoints.find((e) => e.id === agent.model_endpoint_id)
-    return endpoint ? `${endpoint.model_name} via ${endpoint.name}` : 'model endpoint'
+    return endpoint ? endpointLabel(endpoint) : 'model endpoint'
   }
   return agent.model ? MODEL_SHORT[agent.model] : 'default'
 }

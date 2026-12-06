@@ -22,11 +22,12 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react'
-import { tasksApi, checkpointsApi } from '../../lib/api'
+import { tasksApi, checkpointsApi, modelEndpointsApi } from '../../lib/api'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { RelativeTime } from '../../components/ui/RelativeTime'
 import { LogStream } from '../../components/ui/LogStream'
 import { IntakeDecisionBadge } from './IntakeDecisionBadge'
+import { RunSummary } from './RunSummary'
 import { absoluteTime } from '../../lib/utils'
 import { cn } from '../../lib/utils'
 import type { Task, ReviewInlineComment } from '../../types'
@@ -317,6 +318,13 @@ function MetadataColumn({ task }: { task: Task }) {
   const allCheckpoints = checkpointsData?.items ?? []
   const answeredCheckpoints = allCheckpoints.filter((cp) => cp.status === 'answered')
 
+  // Until the task has been run, only the endpoints can name the one it chose for itself.
+  const { data: endpointsData } = useQuery({
+    queryKey: ['model-endpoints'],
+    queryFn: () => modelEndpointsApi.list(),
+    enabled: Boolean(task.model_endpoint_id) && !task.run_metrics,
+  })
+
   return (
     <div className="card space-y-4">
       <RichOriginCard task={task} />
@@ -377,6 +385,8 @@ function MetadataColumn({ task }: { task: Task }) {
           value={<span className="capitalize">{task.source}</span>}
         />
       </div>
+
+      <RunSummary task={task} endpoints={endpointsData?.items} />
 
       {task.description && (
         <div>
