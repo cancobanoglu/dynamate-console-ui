@@ -35,6 +35,7 @@ const PROVIDER_CATEGORIES: Record<ConnectionProvider, string> = {
   gitlab: 'git',
   github: 'git',
   bitbucket: 'git',
+  azure_devops: 'git',
   slack: 'notification',
   discord: 'notification',
   jira: 'issue_tracker',
@@ -51,6 +52,7 @@ const PROVIDERS: { id: ConnectionProvider; label: string; icon: string }[] = [
   { id: 'gitlab', label: 'GitLab', icon: '🦊' },
   { id: 'github', label: 'GitHub', icon: '🐙' },
   { id: 'bitbucket', label: 'Bitbucket', icon: '🪣' },
+  { id: 'azure_devops', label: 'Azure DevOps', icon: '🔷' },
   { id: 'slack', label: 'Slack', icon: '💬' },
   { id: 'discord', label: 'Discord', icon: '🎮' },
   { id: 'jira', label: 'Jira', icon: '📋' },
@@ -58,6 +60,7 @@ const PROVIDERS: { id: ConnectionProvider; label: string; icon: string }[] = [
 ]
 
 const GIT_PROVIDERS: ConnectionProvider[] = ['gitlab', 'github', 'bitbucket']
+const AZURE_PROVIDERS: ConnectionProvider[] = ['azure_devops']
 const NOTIFICATION_PROVIDERS: ConnectionProvider[] = ['slack', 'discord']
 const ISSUE_TRACKER_PROVIDERS: ConnectionProvider[] = ['jira', 'linear']
 
@@ -116,7 +119,8 @@ export function ConnectionsPage() {
   })
   const connections = connectionsData?.items ?? []
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<Record<string, string>>()
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<Record<string, string>>()
+  const authMode = watch('auth_mode') || 'entra'
 
   const openAdd = () => {
     setEditingId(null)
@@ -135,6 +139,9 @@ export function ConnectionsPage() {
     reset({
       label: conn.label,
       url: (conn.config?.url as string) ?? '',
+      organization: (conn.config?.organization as string) ?? '',
+      auth_mode: (conn.config?.auth_mode as string) ?? 'entra',
+      tenant_id: (conn.config?.tenant_id as string) ?? '',
     })
     setModalOpen(true)
   }
@@ -146,10 +153,17 @@ export function ConnectionsPage() {
       if (data.bot_token) credentials.bot_token = data.bot_token
       if (data.signing_secret) credentials.signing_secret = data.signing_secret
       if (data.email) credentials.email = data.email
+      if (data.tenant_id) credentials.tenant_id = data.tenant_id
+      if (data.client_id) credentials.client_id = data.client_id
+      if (data.client_secret) credentials.client_secret = data.client_secret
+      if (data.webhook_secret) credentials.webhook_secret = data.webhook_secret
 
       const config: Record<string, unknown> = {}
       if (data.url) config.url = data.url
       if (data.channel_id) config.channel_id = data.channel_id
+      if (data.organization) config.organization = data.organization
+      if (data.auth_mode) config.auth_mode = data.auth_mode
+      if (data.tenant_id) config.tenant_id = data.tenant_id
 
       if (editingId) {
         const payload: ConnectionUpdateRequest = {
@@ -438,6 +452,55 @@ export function ConnectionsPage() {
               </>
             )}
 
+            {provider && AZURE_PROVIDERS.includes(provider) && (
+              <>
+                <div className="form-group">
+                  <label className="form-label">Organization *</label>
+                  <input
+                    className="input"
+                    placeholder="contoso"
+                    {...register('organization', { required: 'Organization is required' })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Authentication</label>
+                  <select className="input" defaultValue="entra" {...register('auth_mode')}>
+                    <option value="entra">Microsoft Entra (recommended)</option>
+                    <option value="pat">Organization-scoped PAT (pilot only)</option>
+                  </select>
+                </div>
+                {authMode !== 'pat' ? (
+                  <>
+                    <div className="form-group">
+                      <label className="form-label">Tenant ID *</label>
+                      <input className="input" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {...register('tenant_id', { required: !editingId && 'Tenant ID is required' })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Client ID *</label>
+                      <input className="input" {...register('client_id', { required: !editingId && 'Client ID is required' })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Client secret *</label>
+                      <CredentialInput placeholder={editingId ? 'Leave blank to keep current' : ''} {...register('client_secret', { required: !editingId && 'Client secret is required' })} />
+                    </div>
+                  </>
+                ) : (
+                  <div className="form-group">
+                    <label className="form-label">Organization-scoped PAT *</label>
+                    <CredentialInput
+                      placeholder={editingId ? 'Leave blank to keep current token' : 'Do not use a global PAT'}
+                      {...register('token', { required: !editingId && 'PAT is required' })}
+                    />
+                    <p className="mt-1 text-[11px] text-text-muted">Global PATs are rejected. Production path is Microsoft Entra client-credentials.</p>
+                  </div>
+                )}
+                <div className="form-group">
+                  <label className="form-label">Service Hook secret</label>
+                  <CredentialInput placeholder={editingId ? 'Leave blank to keep current' : 'optional webhook secret'} {...register('webhook_secret')} />
+                </div>
+              </>
+            )}
+
             {provider && NOTIFICATION_PROVIDERS.includes(provider) && (
               <>
                 <div className="form-group">
@@ -609,6 +672,7 @@ function ConnectionRow({  connection,
 
           <p className="mb-2 text-[12px] text-text-secondary">
             {connection.provider}{configUrl && ` · ${configUrl}`}
+            {connection.provider === 'azure_devops' && connection.config?.organization ? ` · ${(connection.config.organization as string)}` : ''}
           </p>
 
           {maskedToken ? (

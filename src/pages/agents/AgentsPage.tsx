@@ -83,6 +83,7 @@ export function AgentsPage() {
   const [saveRefused, setSaveRefused] = useState(false)
   const [maxTurns, setMaxTurns] = useState('')
   const [timeoutSeconds, setTimeoutSeconds] = useState('')
+  const [baselineMinutes, setBaselineMinutes] = useState('')
   const queryClient = useQueryClient()
 
   const { data: agentsData, isLoading } = useQuery({
@@ -120,6 +121,7 @@ export function AgentsPage() {
     setSaveRefused(false)
     setMaxTurns('')
     setTimeoutSeconds('')
+    setBaselineMinutes('')
     reset({ is_active: true, persona_md: '' })
     setDrawerOpen(true)
   }
@@ -133,6 +135,9 @@ export function AgentsPage() {
     setSaveRefused(false)
     setMaxTurns(agent.max_turns != null ? String(agent.max_turns) : '')
     setTimeoutSeconds(agent.timeout_seconds != null ? String(agent.timeout_seconds) : '')
+    setBaselineMinutes(
+      agent.manual_baseline_minutes != null ? String(agent.manual_baseline_minutes) : ''
+    )
     reset({
       name: agent.name,
       slug: agent.slug,
@@ -148,6 +153,7 @@ export function AgentsPage() {
       const model = selectedModel
       const max_turns = maxTurns ? parseInt(maxTurns, 10) : null
       const timeout_s = timeoutSeconds ? parseInt(timeoutSeconds, 10) : null
+      const baseline = baselineMinutes ? parseInt(baselineMinutes, 10) : null
 
       if (editing) {
         const payload: AgentUpdateRequest = {
@@ -160,6 +166,7 @@ export function AgentsPage() {
           model_endpoint_id: selectedEndpointId,
           max_turns,
           timeout_seconds: timeout_s,
+          manual_baseline_minutes: baseline,
           is_active: data.is_active,
         }
         return agentsApi.update(editing.id, payload)
@@ -175,6 +182,7 @@ export function AgentsPage() {
         model_endpoint_id: selectedEndpointId,
         max_turns,
         timeout_seconds: timeout_s,
+        manual_baseline_minutes: baseline,
         is_active: data.is_active,
       }
       return agentsApi.create(payload)
@@ -516,6 +524,25 @@ export function AgentsPage() {
                 Empty = global AGENT_TIMEOUT_SECONDS
               </p>
             </div>
+          </div>
+
+          {/* Recorded per agent, not shown anywhere yet: the saved-time figure it
+              feeds is switched off. Kept settable because the column existed for
+              months with no way to write it. */}
+          <div className="form-group">
+            <label className="form-label">Manual baseline (minutes)</label>
+            <input
+              type="number"
+              min={1}
+              className="input"
+              placeholder="How long does this take a person?"
+              value={baselineMinutes}
+              onChange={(e) => setBaselineMinutes(e.target.value)}
+            />
+            <p className="text-[11px] text-text-muted">
+              How long this agent's work takes a person to do by hand. Recorded for reporting;
+              nothing in the console shows a figure derived from it right now.
+            </p>
           </div>
 
           {/* MCP Tools */}

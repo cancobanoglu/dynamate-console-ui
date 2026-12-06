@@ -1,5 +1,12 @@
-import { useState } from 'react'
-import { useParams, Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom'
 import {
   useQuery,
   useMutation,
@@ -10,6 +17,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import {
+  AlertTriangle,
+  Boxes,
+  Target,
   ArrowLeft,
   Plus,
   Trash2,
@@ -17,31 +27,46 @@ import {
   GitBranch,
   ExternalLink,
   Pencil,
-  AlertCircle,
-  Calendar,
+  FileCode2,
   Info,
+  LayoutDashboard,
+  Network,
+  GitPullRequest,
+  Layers,
+  Package,
+  Rocket,
+  Sparkles,
+  Bot,
+  History,
+  Settings as SettingsIcon,
+  Radar,
+  Download,
 } from 'lucide-react'
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts'
-import { format, subDays } from 'date-fns'
-import { projectsApi, agentsApi, connectionsApi, repositoriesApi, tasksApi, slackChannelsApi } from '../../lib/api'
+import { projectsApi, agentsApi, connectionsApi, repositoriesApi, tasksApi, slackChannelsApi, systemApi } from '../../lib/api'
+import { ImportRepositoriesModal } from '../../components/repositories/ImportRepositoriesModal'
+import { ProjectHome } from '../../components/home/ProjectHome'
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Modal } from '../../components/ui/Modal'
 import { Drawer } from '../../components/ui/Drawer'
 import { TabSection } from '../../components/ui/TabSection'
-import { DonutChart } from '../../components/ui/DonutChart'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { RelativeTime } from '../../components/ui/RelativeTime'
+import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import { slugify } from '../../lib/utils'
 import { NewTaskModal } from '../tasks/NewTaskModal'
+import { useProjectWorkspace, type ProjectWorkspaceContext } from './projectWorkspaceContext'
+import { AskDynamateChip, AskDynamatePanel } from '../../components/copilot/AskDynamatePanel'
+import { AskAnchorProvider } from '../../components/copilot/AskAnchor'
+import { ArchitectureTab } from './tabs/ArchitectureTab'
+import { FindingsTab } from './tabs/FindingsTab'
+import { ServiceCatalogue } from '../../components/catalogue/ServiceCatalogue'
+import { ImpactAnalysis } from '../../components/impact/ImpactAnalysis'
+import { PullRequestsTab } from './tabs/PullRequestsTab'
+import { ChangeSetsTab } from './tabs/ChangeSetsTab'
+import { EnvironmentsTab } from './tabs/EnvironmentsTab'
+import { ReleasesTab } from './tabs/ReleasesTab'
 import type {
   Project,
   ProjectUpdateRequest,
@@ -49,9 +74,7 @@ import type {
   ProjectConnectionResponse,
   ConnectionPurpose,
   ConnectionProvider,
-  Repository,
   RepositoryCreateRequest,
-  RepositoryUpdateRequest,
   ProjectSlackChannel,
   ProjectSlackChannelCreateRequest,
   SlackChannelOption,
@@ -60,46 +83,577 @@ import type {
 const SLUG_REGEX = /^[a-z0-9-]+$/
 
 const PURPOSE_PROVIDERS: Record<ConnectionPurpose, ConnectionProvider[]> = {
-  git: ['gitlab', 'github', 'bitbucket'],
+  git: ['gitlab', 'github', 'bitbucket', 'azure_devops'],
   notification: ['slack', 'discord'],
   issue_tracker: ['jira', 'linear'],
 }
 
-type Tab = 'overview' | 'repositories' | 'agents' | 'connections' | 'slack_channels' | 'tasks' | 'settings'
+type SectionKey =
+  | 'overview'
+  | 'services'
+  | 'repositories'
+  | 'architecture'
+  | 'findings'
+  | 'impact'
+  | 'pull-requests'
+  | 'change-sets'
+  | 'environments'
+  | 'releases'
+  | 'agents'
+  | 'tasks'
+  | 'settings'
 
-const VALID_TABS: Tab[] = ['overview', 'repositories', 'agents', 'connections', 'slack_channels', 'tasks', 'settings']
+interface NavGroup {
+  label: string
+  items: {
+    key: SectionKey
+    label: string
+    icon: typeof LayoutDashboard
+    hint: string
+  }[]
+}
 
-export function ProjectDetail() {
-  const { id } = useParams<{ id: string }>()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const tabParam = searchParams.get('tab') as Tab | null
-  const [activeTab, setActiveTab] = useState<Tab>(
-    tabParam && VALID_TABS.includes(tabParam) ? tabParam : 'overview'
-  )
-  const [newTaskOpen, setNewTaskOpen] = useState(false)
-  const queryClient = useQueryClient()
+/**
+ * Grouped by the question the engineer is asking, not by data model.
+ * Understand -> what is this system; Deliver -> what is changing;
+ * Automate -> who does the work; Configure -> how it is wired.
+ */
+function buildSections(t: ReturnType<typeof useT>): NavGroup[] {
+  return [
+  {
+    label: t('nav.group.overview'),
+    items: [
+      { key: 'overview', label: t('nav.home'), icon: LayoutDashboard, hint: t('nav.home.hint') },
+    ],
+  },
+  {
+    label: t('nav.group.system'),
+    items: [
+      { key: 'services', label: t('nav.services'), icon: Boxes, hint: t('nav.services.hint') },
+      { key: 'repositories', label: t('nav.repositories'), icon: GitBranch, hint: t('nav.repositories.hint') },
+      { key: 'architecture', label: t('nav.architecture'), icon: Network, hint: t('nav.architecture.hint') },
+      { key: 'findings', label: t('nav.findings'), icon: AlertTriangle, hint: t('nav.findings.hint') },
+    ],
+  },
+  {
+    label: t('nav.group.changes'),
+    items: [
+      { key: 'change-sets', label: t('nav.changeSets'), icon: Layers, hint: t('nav.changeSets.hint') },
+      { key: 'pull-requests', label: t('nav.pullRequests'), icon: GitPullRequest, hint: t('nav.pullRequests.hint') },
+      { key: 'impact', label: t('nav.impact'), icon: Target, hint: t('nav.impact.hint') },
+    ],
+  },
+  {
+    label: t('nav.group.delivery'),
+    items: [
+      { key: 'environments', label: t('nav.environments'), icon: Rocket, hint: t('nav.environments.hint') },
+      { key: 'releases', label: t('nav.releases'), icon: Package, hint: t('nav.releases.hint') },
+    ],
+  },
+  {
+    label: t('nav.group.automation'),
+    items: [
+      { key: 'agents', label: t('nav.agents'), icon: Bot, hint: t('nav.agents.hint') },
+      // Named for what the page it opens calls itself. The IA proposal said
+      // "Runs"; the sidebar then said one thing and the heading another, and
+      // someone looking for Task History could not find it and had no reason to
+      // click Runs to discover it was there.
+      { key: 'tasks', label: t('nav.tasks'), icon: History, hint: t('nav.tasks.hint') },
+    ],
+  },
+  {
+    label: t('nav.group.configure'),
+    items: [
+      { key: 'settings', label: t('nav.settings'), icon: SettingsIcon, hint: 'Conventions, connections, and Slack' },
+    ],
+  },
+]
+}
 
-  function handleTabChange(tab: Tab) {
-    setActiveTab(tab)
-    setSearchParams({ tab }, { replace: true })
-  }
+/** Old ?tab= links (and bookmarks) still resolve to the new section routes. */
+const LEGACY_TAB_ROUTES: Record<string, SectionKey> = {
+  overview: 'overview',
+  // Renamed in the IA cleanup; bookmarks and Slack links still resolve.
+  system: 'architecture',
+  architecture: 'architecture',
+  findings: 'findings',
+  releases: 'environments',
+  environments: 'environments',
+  services: 'services',
+  impact: 'impact',
+  repositories: 'repositories',
+  pull_requests: 'pull-requests',
+  change_sets: 'change-sets',
+  copilot: 'overview',
+  ask: 'overview',
+  agents: 'agents',
+  connections: 'settings',
+  slack_channels: 'settings',
+  tasks: 'tasks',
+  settings: 'settings',
+}
 
-  const { data: project, isLoading } = useQuery({
+export function ProjectWorkspace() {
+  const { projectId: id } = useParams<{ projectId: string }>()
+  const [searchParams] = useSearchParams()
+
+  const { data: project, isLoading, isError } = useQuery({
     queryKey: ['projects', id],
     queryFn: () => projectsApi.get(id!),
     enabled: !!id,
   })
 
+  const { data: system } = useQuery({
+    queryKey: ['system', id, 'current'],
+    queryFn: () => systemApi.current(id!),
+    enabled: !!id,
+    retry: false,
+  })
+
+  const legacyTab = searchParams.get('tab')
+  if (legacyTab) {
+    const target = LEGACY_TAB_ROUTES[legacyTab] ?? 'overview'
+    const suffix = legacyTab === 'copilot' || legacyTab === 'ask' ? '?ask=1' : ''
+    return <Navigate to={`/projects/${id}/${target}${suffix}`} replace />
+  }
+
+  if (isLoading) {
+    return (
+      <div className="py-20 text-center text-text-muted text-[13px]">
+        Loading project...
+      </div>
+    )
+  }
+
+  if (isError || !project) {
+    return (
+      <div className="py-20 text-center">
+        <p className="text-[14px] font-semibold text-text-primary">Project not found</p>
+        <p className="mt-1 text-[13px] text-text-muted">
+          It may have been removed, or it belongs to another workspace.
+        </p>
+        <Link to="/projects" className="btn btn-secondary mt-4">
+          Back to Projects
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <ProjectWorkspaceView
+      key={project.id}
+      project={project}
+      snapshotStatus={system?.status ?? 'never_scanned'}
+      snapshotCompletedAt={system?.snapshot?.completed_at ?? null}
+    />
+  )
+}
+
+function ProjectWorkspaceView({
+  project,
+  snapshotStatus,
+  snapshotCompletedAt,
+}: {
+  project: Project
+  snapshotStatus: string
+  snapshotCompletedAt?: string | null
+}) {
+  const t = useT()
+  const [searchParams] = useSearchParams()
+  const [newTaskOpen, setNewTaskOpen] = useState(false)
+  const askFromUrl = searchParams.get('ask') === '1'
+  const [askOpen, setAskOpen] = useState(
+    () =>
+      askFromUrl ||
+      window.sessionStorage.getItem(`dynamate.ask.open.${project.id}`) === 'true'
+  )
+
+  const { data: catalogue } = useQuery({
+    queryKey: ['catalogue', project.id],
+    queryFn: () => systemApi.catalogue(project.id),
+    retry: false,
+    staleTime: 60_000,
+  })
+  const { data: findings } = useQuery({
+    queryKey: ['system-findings', project.id],
+    queryFn: () => systemApi.findings(project.id),
+    retry: false,
+    staleTime: 60_000,
+  })
+  const { data: currentSystem } = useQuery({
+    queryKey: ['system', project.id, 'current'],
+    queryFn: () => systemApi.current(project.id),
+    staleTime: 30_000,
+  })
+  const { data: projectTasks } = useQuery({
+    queryKey: ['tasks', project.id, 'count'],
+    queryFn: () => tasksApi.listByProject(project.id, { limit: 1 }),
+    staleTime: 30_000,
+  })
+
+  if (askFromUrl) {
+    window.sessionStorage.setItem(`dynamate.ask.open.${project.id}`, 'true')
+    const next = new URLSearchParams(searchParams)
+    next.delete('ask')
+    const search = next.toString()
+    return <Navigate to={{ search: search ? `?${search}` : '' }} replace />
+  }
+
+  function persistAsk(open: boolean) {
+    setAskOpen(open)
+    window.sessionStorage.setItem(`dynamate.ask.open.${project.id}`, String(open))
+  }
+
+  // An empty section should look empty and a full one full. Only what is cheap
+  // to know: these keys are the ones the screens themselves use, so the cache is
+  // shared rather than doubled. Open pull requests are deliberately absent — that
+  // count costs a call out to the provider on every project page.
+  const counts: Partial<Record<SectionKey, number>> = {
+    repositories: project.repositories?.length ?? 0,
+    agents: project.agents?.length ?? 0,
+    services: catalogue?.total,
+    findings: findings?.total,
+    architecture: currentSystem?.entity_count,
+    tasks: projectTasks?.total,
+  }
+
+  return (
+    <AskAnchorProvider>
+    <div className="min-h-screen">
+      <div className="px-4 py-5 sm:px-6 lg:pl-8 lg:pr-6">
+        <Link
+          to="/projects"
+          className="mb-4 inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft size={13} /> Back to Projects
+        </Link>
+
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate">{project.name}</h1>
+              <span className="rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] font-semibold text-accent">
+                Software system
+              </span>
+              <span
+                className={cn(
+                  'text-[12px] px-2 py-0.5 rounded-full',
+                  project.is_active
+                    ? 'bg-green-50 text-green-700'
+                    : 'bg-gray-100 text-gray-500'
+                )}
+              >
+                {project.is_active ? 'Active' : 'Inactive'}
+              </span>
+              <SnapshotPill status={snapshotStatus} completedAt={snapshotCompletedAt} />
+            </div>
+            <p className="text-[13px] text-text-muted font-mono">{project.slug}</p>
+            {project.description && (
+              <p className="mt-1 max-w-2xl text-[13px] text-text-secondary">{project.description}</p>
+            )}
+          </div>
+          <div className="flex flex-shrink-0 items-center gap-2">
+            <button
+              type="button"
+              className={cn('btn', askOpen ? 'btn-primary' : 'btn-secondary')}
+              onClick={() => persistAsk(!askOpen)}
+            >
+              <Sparkles size={14} />
+              Ask Dynamate
+            </button>
+            <button className="btn btn-primary" onClick={() => setNewTaskOpen(true)}>
+              <Plus size={15} />
+              {t('common.newTask')}
+            </button>
+          </div>
+        </div>
+
+        <div className="lg:grid lg:grid-cols-[212px_minmax(0,1fr)] lg:gap-6">
+          <ProjectSectionNav projectId={project.id} counts={counts} />
+
+          <div className="min-w-0">
+            <Outlet
+              context={
+                {
+                  project,
+                  openNewTask: () => setNewTaskOpen(true),
+                } satisfies ProjectWorkspaceContext
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      {askOpen && (
+        <AskDynamatePanel
+          key={project.id}
+          projectId={project.id}
+          projectName={project.name}
+          snapshotStatus={snapshotStatus}
+          open={askOpen}
+          onClose={() => persistAsk(false)}
+        />
+      )}
+
+      {!askOpen && <AskDynamateChip onClick={() => persistAsk(true)} />}
+
+      <NewTaskModal
+        open={newTaskOpen}
+        onClose={() => setNewTaskOpen(false)}
+        initialProjectSlug={project.slug}
+      />
+    </div>
+    </AskAnchorProvider>
+  )
+}
+
+// ─── Workspace chrome ─────────────────────────────────────────────────────────
+
+const SNAPSHOT_LABELS: Record<string, { label: string; className: string }> = {
+  completed: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
+  fresh: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
+  running: { label: 'Scanning…', className: 'border-accent/30 bg-accent-light text-accent' },
+  queued: { label: 'Scan queued', className: 'border-accent/30 bg-accent-light text-accent' },
+  stale: { label: 'Snapshot stale', className: 'border-amber-200 bg-amber-50 text-amber-700' },
+  failed: { label: 'Scan failed', className: 'border-red-200 bg-red-50 text-red-700' },
+  never_scanned: { label: 'Never scanned', className: 'border-border bg-surface-muted text-text-muted' },
+}
+
+/**
+ * When the map was last built — not whether it is current.
+ *
+ * This used to read "Snapshot fresh" whenever the last scan had completed, which
+ * claimed something nothing checks: a completed scan says the scan finished, not
+ * that the repositories have stood still since. Nothing compares the snapshot's
+ * commits against the branches today, so the honest thing to show is the age.
+ */
+function SnapshotPill({ status, completedAt }: { status: string; completedAt?: string | null }) {
+  const meta = SNAPSHOT_LABELS[status] ?? SNAPSHOT_LABELS.never_scanned
+  const now = useNow(60_000)
+  const age = completedAt ? now - new Date(completedAt).getTime() : null
+  const isScanned = status === 'completed' || status === 'fresh'
+  const label = isScanned && age !== null ? `Scanned ${formatAge(age)}` : meta.label
+  const className =
+    isScanned && age !== null && age > 24 * 3_600_000
+      ? 'border-amber-200 bg-amber-50 text-amber-700'
+      : meta.className
+  return (
+    <span
+      title={completedAt ? `Last scan completed ${new Date(completedAt).toLocaleString()}` : undefined}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
+        className
+      )}
+    >
+      <Radar size={10} />
+      {label}
+    </span>
+  )
+}
+
+/**
+ * The current time, refreshed on an interval.
+ *
+ * Reading the clock during render is impure — the same props would produce a
+ * different result on any re-render — and an age computed once would sit at
+ * "Scanned 1h ago" indefinitely. Held in state, it is both pure and true.
+ */
+function useNow(intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(timer)
+  }, [intervalMs])
+  return now
+}
+
+function formatAge(ms: number): string {
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.round(hours / 24)}d ago`
+}
+
+function ProjectSectionNav({
+  projectId,
+  counts,
+}: {
+  projectId: string
+  counts: Partial<Record<SectionKey, number>>
+}) {
+  const t = useT()
+  const sections = buildSections(t)
+  const allItems = sections.flatMap((group) => group.items)
+
+  return (
+    <nav
+      aria-label="Project sections"
+      className="mb-5 lg:mb-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto"
+    >
+      {/* Mobile: single horizontal strip so the rail never eats vertical space */}
+      <div className="-mx-4 overflow-x-auto px-4 pb-1 lg:hidden">
+        <div className="flex w-max items-center gap-1 border-b border-border">
+          {allItems.map((item) => (
+            <NavLink
+              key={item.key}
+              to={`/projects/${projectId}/${item.key}`}
+              className={({ isActive }) =>
+                cn(
+                  '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px] transition-colors',
+                  isActive
+                    ? 'border-accent font-medium text-text-primary'
+                    : 'border-transparent text-text-secondary hover:text-text-primary'
+                )
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      </div>
+
+      {/* Desktop: grouped rail */}
+      <div className="hidden lg:block">
+        {sections.map((group) => (
+          <div key={group.label} className="mb-4 last:mb-0">
+            <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+              {group.label}
+            </p>
+            <div className="space-y-px">
+              {group.items.map((item) => {
+                const count = counts[item.key]
+                return (
+                  <NavLink
+                    key={item.key}
+                    to={`/projects/${projectId}/${item.key}`}
+                    title={item.hint}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-[13px] transition-colors',
+                        isActive
+                          ? 'bg-accent-light font-semibold text-accent ring-1 ring-accent/20'
+                          : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
+                      )
+                    }
+                  >
+                    <item.icon size={14} className="flex-shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {count != null && count > 0 && (
+                      <span className="rounded-full border border-border bg-bg px-1.5 text-[10px] text-text-muted">
+                        {count}
+                      </span>
+                    )}
+                  </NavLink>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
+// ─── Section routes ───────────────────────────────────────────────────────────
+
+export function ProjectOverviewSection() {
+  const { project } = useProjectWorkspace()
+  return <ProjectHome projectId={project.id} />
+}
+
+export function ProjectArchitectureSection() {
+  const { project } = useProjectWorkspace()
+  return <ArchitectureTab projectId={project.id} />
+}
+
+export function ProjectFindingsSection() {
+  const { project } = useProjectWorkspace()
+  return <FindingsTab projectId={project.id} />
+}
+
+export function ProjectServicesSection() {
+  const { project } = useProjectWorkspace()
+  const t = useT()
+  return (
+    <TabSection
+      title={t('services.title')}
+      description={t('services.subtitle')}
+    >
+      <ServiceCatalogue projectId={project.id} />
+    </TabSection>
+  )
+}
+
+export function ProjectImpactSection() {
+  const { project } = useProjectWorkspace()
+  const [searchParams] = useSearchParams()
+  const t = useT()
+  return (
+    <TabSection
+      title={t('impact.title')}
+      description={t('impact.subtitle')}
+    >
+      {/* Keyed on the seeds so following a second link remounts with them, rather
+          than leaving the previous answer on screen. */}
+      <ImpactAnalysis key={searchParams.get('seeds') ?? ''} projectId={project.id} />
+    </TabSection>
+  )
+}
+
+export function ProjectRepositoriesSection() {
+  const { project } = useProjectWorkspace()
+  return <ProjectRepositoriesTab projectId={project.id} />
+}
+
+export function ProjectPullRequestsSection() {
+  const { project } = useProjectWorkspace()
+  return <PullRequestsTab projectId={project.id} />
+}
+
+export function ProjectChangeSetsSection() {
+  const { project } = useProjectWorkspace()
+  return <ChangeSetsTab projectId={project.id} />
+}
+
+export function ProjectReleasesSection() {
+  const { project } = useProjectWorkspace()
+  return <EnvironmentsTab projectId={project.id} />
+}
+
+export function ProjectAskRedirect() {
+  const { projectId } = useParams<{ projectId: string }>()
+  return <Navigate to={`/projects/${projectId}/overview?ask=1`} replace />
+}
+
+export function ProjectAgentsSection() {
+  const { project } = useProjectWorkspace()
+  return <ProjectAgentsTab projectId={project.id} assigned={project.agents ?? []} />
+}
+
+export function ProjectTasksSection() {
+  const { project, openNewTask } = useProjectWorkspace()
+  return <ProjectTasksTab projectId={project.id} onCreateTask={openNewTask} />
+}
+
+export function ProjectReleasesListSection() {
+  const { project } = useProjectWorkspace()
+  return <ReleasesTab projectId={project.id} />
+}
+
+export function ProjectSettingsSection() {
+  const { project } = useProjectWorkspace()
+  const queryClient = useQueryClient()
+
   const { register, handleSubmit } = useForm({
-    values: project
-      ? {
-          name: project.name,
-          slug: project.slug,
-          description: project.description ?? '',
-          conventions_md: project.conventions_md ?? '',
-          is_active: project.is_active,
-        }
-      : undefined,
+    values: {
+      name: project.name,
+      slug: project.slug,
+      description: project.description ?? '',
+      conventions_md: project.conventions_md ?? '',
+      is_active: project.is_active,
+    },
   })
 
   const updateMutation = useMutation({
@@ -110,519 +664,101 @@ export function ProjectDetail() {
         conventions_md: (data.conventions_md as string) || undefined,
         is_active: data.is_active as boolean,
       }
-      return projectsApi.update(id!, payload)
+      return projectsApi.update(project.id, payload)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['projects', id] })
+      queryClient.invalidateQueries({ queryKey: ['projects', project.id] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       toast.success('Project saved')
     },
     onError: () => toast.error('Failed to save'),
   })
 
-  if (isLoading) {
-    return (
-      <div className="py-20 text-center text-text-muted text-[13px]">
-        Loading...
-      </div>
-    )
-  }
-
-  if (!project) return null
-
-  const TABS: { key: Tab; label: string }[] = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'repositories', label: 'Repositories' },
-    { key: 'agents', label: 'Agents' },
-    { key: 'connections', label: 'Connections' },
-    { key: 'slack_channels', label: 'Slack Channels' },
-    { key: 'tasks', label: 'Task History' },
-    { key: 'settings', label: 'Settings' },
-  ]
-
+  const t = useT()
   return (
-    <div>
-      <Link
-        to="/projects"
-        className="inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary mb-4"
+    <div className="space-y-4">
+      <TabSection
+        title={t('settings.general')}
+        description="Name, description, and the conventions injected into every task"
       >
-        <ArrowLeft size={13} /> Back to Projects
-      </Link>
-
-      <div className="flex items-start justify-between mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1>{project.name}</h1>
-            <span
-              className={cn(
-                'text-[12px] px-2 py-0.5 rounded-full',
-                project.is_active
-                  ? 'bg-green-50 text-green-700'
-                  : 'bg-gray-100 text-gray-500'
-              )}
-            >
-              {project.is_active ? 'Active' : 'Inactive'}
-            </span>
-          </div>
-          <p className="text-[13px] text-text-muted font-mono">{project.slug}</p>
-          {project.description && (
-            <p className="text-[13px] text-text-secondary mt-1">{project.description}</p>
-          )}
-        </div>
-        <button
-          className="btn btn-primary"
-          onClick={() => setNewTaskOpen(true)}
+        <form
+          onSubmit={handleSubmit((d) => updateMutation.mutate(d as Record<string, unknown>))}
         >
-          <Plus size={15} />
-          New Task
-        </button>
-      </div>
-
-      <div className="flex items-center gap-1 border-b border-border mb-6">
-        {TABS.map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => handleTabChange(key)}
-            className={cn(
-              'px-4 py-2.5 text-[13px] border-b-2 -mb-px transition-colors',
-              activeTab === key
-                ? 'border-accent text-text-primary font-medium'
-                : 'border-transparent text-text-secondary hover:text-text-primary'
-            )}
-          >
-            {label}
-            {key === 'repositories' && (
-              <span className="ml-1.5 rounded-full bg-bg border border-border px-1.5 py-0.5 text-[10px] text-text-muted">
-                {project.repositories?.length ?? 0}
-              </span>
-            )}
-            {key === 'agents' && (
-              <span className="ml-1.5 rounded-full bg-bg border border-border px-1.5 py-0.5 text-[10px] text-text-muted">
-                {project.agents?.length ?? 0}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === 'overview' && (
-        <ProjectOverviewTab project={project} />
-      )}
-
-      {activeTab === 'repositories' && (
-        <ProjectRepositoriesTab projectId={id!} />
-      )}
-
-      {activeTab === 'agents' && (
-        <ProjectAgentsTab
-          projectId={id!}
-          assigned={project.agents ?? []}
-        />
-      )}
-
-      {activeTab === 'connections' && (
-        <ProjectConnectionsTab projectId={id!} />
-      )}
-
-      {activeTab === 'slack_channels' && (
-        <ProjectSlackChannelsTab projectId={id!} />
-      )}
-
-      {activeTab === 'tasks' && (
-        <ProjectTasksTab projectId={id!} onCreateTask={() => setNewTaskOpen(true)} />
-      )}
-
-      {activeTab === 'settings' && (
-        <TabSection
-          title="General Settings"
-          description="Update project name, description, and coding conventions"
-        >
-          <form
-            onSubmit={handleSubmit((d) => updateMutation.mutate(d as Record<string, unknown>))}
-          >
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="form-group">
-                  <label className="form-label">Name *</label>
-                  <input className="input" {...register('name')} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Slug</label>
-                  <input
-                    className="input font-mono text-[13px] bg-bg text-text-muted"
-                    readOnly
-                    {...register('slug')}
-                  />
-                </div>
-              </div>
-
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="form-group">
-                <label className="form-label">Description</label>
-                <textarea
-                  className="input resize-none"
-                  rows={2}
-                  placeholder="Brief description of this project's scope"
-                  {...register('description')}
+                <label className="form-label">Name *</label>
+                <input className="input" {...register('name')} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Slug</label>
+                <input
+                  className="input font-mono text-[13px] bg-bg text-text-muted"
+                  readOnly
+                  {...register('slug')}
                 />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Conventions (Markdown)</label>
-                <p className="text-[11px] text-text-muted mb-1">
-                  Project-wide coding conventions injected into each task context
-                </p>
-                <textarea
-                  className="textarea textarea-mono"
-                  rows={10}
-                  placeholder="# Coding Conventions&#10;&#10;- Use type hints&#10;- Follow PEP 8..."
-                  {...register('conventions_md')}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 accent-accent"
-                    {...register('is_active')}
-                  />
-                  <span className="text-[13px] text-text-primary">Active</span>
-                </label>
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={updateMutation.isPending}
-                >
-                  {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
-                </button>
               </div>
             </div>
-          </form>
-        </TabSection>
-      )}
 
-      <NewTaskModal
-        open={newTaskOpen}
-        onClose={() => setNewTaskOpen(false)}
-        initialProjectSlug={project.slug}
-      />
+            <div className="form-group">
+              <label className="form-label">Description</label>
+              <textarea
+                className="input resize-none"
+                rows={2}
+                placeholder="Brief description of this project's scope"
+                {...register('description')}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Conventions (Markdown)</label>
+              <p className="text-[11px] text-text-muted mb-1">
+                Project-wide coding conventions injected into each task context
+              </p>
+              <textarea
+                className="textarea textarea-mono"
+                rows={10}
+                placeholder="# Coding Conventions&#10;&#10;- Use type hints&#10;- Follow PEP 8..."
+                {...register('conventions_md')}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 accent-accent"
+                  {...register('is_active')}
+                />
+                <span className="text-[13px] text-text-primary">Active</span>
+              </label>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={updateMutation.isPending}
+              >
+                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </TabSection>
+
+      <ProjectConnectionsTab projectId={project.id} />
+
+      <ProjectSlackChannelsTab projectId={project.id} />
     </div>
   )
 }
 
-// ─── InfoTooltip ──────────────────────────────────────────────────────────────
 
-function InfoTooltip({ text }: { text: string }) {
-  return (
-    <div className="relative group inline-flex items-center">
-      <Info size={13} className="text-text-muted cursor-help" />
-      <div className="pointer-events-none absolute bottom-full right-0 mb-2 w-60 rounded-md border border-border bg-surface px-3 py-2 text-[12px] leading-relaxed text-text-secondary shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-20">
-        {text}
-        <span className="absolute -bottom-[5px] right-2.5 block h-2.5 w-2.5 rotate-45 border-b border-r border-border bg-surface" />
-      </div>
-    </div>
-  )
-}
+
 
 // ─── Overview Tab ─────────────────────────────────────────────────────────────
 
-function ProjectOverviewTab({ project }: { project: Project }) {
-  const { data: metrics, isError: metricsError } = useQuery({
-    queryKey: ['projects', project.id, 'metrics'],
-    queryFn: () => projectsApi.getMetrics(project.id, { days: 14 }),
-    staleTime: 60_000,
-    retry: 1,
-  })
-
-  const { data: recentTasksData } = useQuery({
-    queryKey: ['projects', project.id, 'tasks', { limit: 5 }],
-    queryFn: () => tasksApi.listByProject(project.id, { limit: 5 }),
-  })
-  const recentTasks = recentTasksData?.items ?? []
-
-  const totalTasks = metrics?.total_tasks ?? 0
-  const completedTasks = metrics?.completed_tasks ?? 0
-  const failedTasks = metrics?.failed_tasks ?? 0
-  const activeTasks = metrics?.active_tasks ?? 0
-
-  const chartData = metrics?.daily_activity
-    ? metrics.daily_activity
-    : Array.from({ length: 14 }, (_, i) => {
-        const date = subDays(new Date(), 13 - i)
-        return { date: format(date, 'yyyy-MM-dd'), done: 0, failed: 0 }
-      })
-
-  const donutTotal = completedTasks + failedTasks + activeTasks
-  const donePercent = donutTotal > 0 ? Math.round((completedTasks / donutTotal) * 100) : 0
-  const failedPercent = donutTotal > 0 ? Math.round((failedTasks / donutTotal) * 100) : 0
-  const activePercent = donutTotal > 0 ? Math.round((activeTasks / donutTotal) * 100) : 0
-
-  const donutData = [
-    { name: `Active: ${activePercent}%`, value: activeTasks || 1, color: 'rgb(var(--color-accent-rgb))' },
-    { name: `Completed: ${donePercent}%`, value: completedTasks || 1, color: 'var(--color-status-done)' },
-    { name: `Failed: ${failedPercent}%`, value: failedTasks || 1, color: 'var(--color-status-cancelled)' },
-  ]
-
-  function formatDuration(seconds: number | null | undefined) {
-    if (seconds == null) return '—'
-    if (seconds < 60) return `${seconds}s`
-    const mins = Math.round(seconds / 60)
-    if (mins < 60) return `${mins}m`
-    return `${Math.floor(mins / 60)}h ${mins % 60}m`
-  }
-
-  return (
-    <div className="space-y-5">
-      {metricsError && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800">
-          <AlertCircle size={14} className="flex-shrink-0" />
-          Couldn't load project metrics. Showing placeholder values — try refreshing.
-        </div>
-      )}
-
-      {/* KPI strip — 3 rich cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-
-        {/* Card 1: Task Completion */}
-        <div className="card flex flex-col gap-3">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-            Task Completion
-          </p>
-          {metricsError || !metrics ? (
-            <p className="text-[32px] font-bold tracking-[-0.02em] text-text-muted leading-none">—</p>
-          ) : (
-            <>
-              <div className="flex items-baseline gap-1.5 leading-none">
-                <span className="text-[32px] font-bold tracking-[-0.02em] text-text-primary">{completedTasks}</span>
-                <span className="text-[18px] font-medium text-text-muted">/ {totalTasks}</span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-surface-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-accent transition-all"
-                  style={{ width: `${totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0}%` }}
-                />
-              </div>
-              <div className="flex items-center gap-4 text-[12px]">
-                <span className="flex items-center gap-1.5 text-text-secondary">
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent flex-shrink-0" />
-                  {activeTasks} active
-                </span>
-                <span className="flex items-center gap-1.5 text-text-secondary">
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-400 flex-shrink-0" />
-                  {failedTasks} failed
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Card 2: Time Saved + Avg Duration */}
-        <div className="card flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-              Time Saved
-            </p>
-            <InfoTooltip text="Estimated based on a 2-hour manual baseline per completed task. Avg duration is the mean wall-clock time from task start to completion." />
-          </div>
-          {metricsError || !metrics ? (
-            <p className="text-[32px] font-bold tracking-[-0.02em] text-text-muted leading-none">—</p>
-          ) : (
-            <>
-              <p className="text-[32px] font-bold tracking-[-0.02em] text-text-primary leading-none">
-                {metrics.estimated_time_saved_hours != null
-                  ? `${metrics.estimated_time_saved_hours.toFixed(1)}h`
-                  : '—'}
-              </p>
-              <div className="border-t border-border pt-3 flex items-center justify-between">
-                <span className="text-[12px] text-text-muted">Avg task duration</span>
-                <span className="text-[13px] font-semibold text-text-primary">
-                  {formatDuration(metrics.avg_duration_seconds)}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Card 3: Estimated Cost Saved + Token Cost */}
-        <div className="card flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-              Estimated Savings
-            </p>
-            <InfoTooltip text="Developer cost saved = time saved × $50/h (workspace default rate). Token cost reflects actual LLM API usage and will be available soon." />
-          </div>
-          {metricsError || !metrics ? (
-            <p className="text-[32px] font-bold tracking-[-0.02em] text-text-muted leading-none">—</p>
-          ) : (
-            <>
-              <p className="text-[32px] font-bold tracking-[-0.02em] text-text-primary leading-none">
-                {metrics.estimated_cost_saved_usd != null
-                  ? `$${metrics.estimated_cost_saved_usd.toFixed(0)}`
-                  : '—'}
-              </p>
-              <div className="border-t border-border pt-3 flex items-center justify-between">
-                <span className="text-[12px] text-text-muted">Token cost</span>
-                {metrics.token_cost_usd != null ? (
-                  <span className="text-[13px] font-semibold text-text-primary">
-                    ${metrics.token_cost_usd.toFixed(2)}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[11px] text-text-muted">
-                    Coming soon
-                  </span>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.6fr_1fr]">
-        <div className="card">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-4">
-              <h2 className="text-[15px] font-semibold">Task Activity</h2>
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-block h-2 w-2 rounded-sm bg-accent" />
-                  <span className="text-[11px] text-text-secondary">Done</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-block h-2 w-2 rounded-sm bg-red-400" />
-                  <span className="text-[11px] text-text-secondary">Failed</span>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-[12px] text-text-secondary">
-              <Calendar size={12} />
-              Last 14 days
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={chartData} barSize={12} barGap={3}>
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }}
-                axisLine={false}
-                tickLine={false}
-                width={28}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: 'var(--color-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 8,
-                  fontSize: 12,
-                  padding: '8px 12px',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                }}
-                labelStyle={{ color: 'var(--color-text-primary)' }}
-                itemStyle={{ color: 'var(--color-text-secondary)' }}
-                cursor={{ fill: 'var(--color-surface-muted)' }}
-              />
-              <Bar dataKey="done" name="Done" fill="rgb(var(--color-accent-rgb))" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="failed" name="Failed" fill="var(--color-status-failed)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="card flex flex-col">
-          <h2 className="text-[15px] font-semibold mb-2">Status Distribution</h2>
-          <div className="flex-1 flex items-center justify-center">
-            <DonutChart
-              data={donutData}
-              centerLabel={String(donutTotal)}
-              centerSub="total"
-              size={160}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Connected agents */}
-      {project.agents && project.agents.length > 0 && (
-        <TabSection title="Connected Agents" description="Agents assigned to this project">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {project.agents.map((agent) => (
-              <div
-                key={agent.id}
-                className="flex items-center gap-3 rounded-lg border border-border bg-bg/50 px-4 py-3"
-              >
-                <AgentAvatar slug={agent.slug} name={agent.name} size="sm" />
-                <div className="min-w-0">
-                  <p className="text-[13px] font-medium text-text-primary truncate">{agent.name}</p>
-                  <p className="text-[11px] font-mono text-text-muted truncate">
-                    {agent.slug}
-                    {agent.role && <span className="ml-1.5 text-text-secondary not-mono">· {agent.role}</span>}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </TabSection>
-      )}
-
-      {/* Recent tasks */}
-      <TabSection
-        title="Recent Tasks"
-        description="Latest tasks run for this project"
-        actions={
-          <Link to="/tasks" className="text-[13px] text-accent hover:text-accent/80 font-medium">
-            View all →
-          </Link>
-        }
-        flush
-      >
-        {recentTasks.length === 0 ? (
-          <div className="px-5 py-8 text-center text-[13px] text-text-muted">
-            No tasks have been run for this project yet.
-          </div>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Agent</th>
-                <th>Status</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentTasks.map((task) => (
-                <tr key={task.id}>
-                  <td>
-                    <Link
-                      to={`/tasks/${task.id}`}
-                      className="text-[13px] font-medium text-text-primary hover:text-accent transition-colors"
-                    >
-                      {task.title}
-                    </Link>
-                  </td>
-                  <td className="text-text-secondary text-[13px]">{task.agent?.name ?? '—'}</td>
-                  <td><StatusBadge status={task.status} /></td>
-                  <td className="text-text-muted text-[12px]">
-                    <RelativeTime timestamp={task.created_at} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </TabSection>
-
-    </div>
-  )
-}
 
 // ─── Repository form schema ───────────────────────────────────────────────────
 
@@ -641,17 +777,49 @@ type RepoFormValues = z.infer<typeof repoSchema>
 
 // ─── Repositories Tab ─────────────────────────────────────────────────────────
 
+const REPO_PAGE_SIZE = 25
+
+/** Waits for typing to settle so each keystroke is not its own request. */
+function useDebounced<T>(value: T, delayMs: number): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, delayMs])
+  return settled
+}
+
+/** The role that decides where deployment state is read from. */
+const MANIFEST_ROLE = 'deployment_manifests'
+
 function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient()
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [editing, setEditing] = useState<Repository | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<Repository | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const [page, setPage] = useState(0)
+  const [search, setSearch] = useState('')
+  const query = useDebounced(search, 250)
 
+  // Paginated and filtered server-side: the endpoint defaults to limit=50, so a
+  // project with 92 repositories silently rendered 50 and gave no hint the rest
+  // existed — and filtering only the loaded page would repeat the mistake.
   const { data, isLoading } = useQuery({
-    queryKey: ['repositories', projectId],
-    queryFn: () => repositoriesApi.listByProject(projectId),
+    queryKey: ['repositories', projectId, page, query],
+    queryFn: () =>
+      repositoriesApi.listByProject(projectId, {
+        q: query || undefined,
+        limit: REPO_PAGE_SIZE,
+        offset: page * REPO_PAGE_SIZE,
+      }),
+    placeholderData: (previous) => previous,
+  })
+  const { data: current } = useQuery({
+    queryKey: ['system', projectId, 'current'],
+    queryFn: () => systemApi.current(projectId),
   })
   const repositories = data?.items ?? []
+  const total = data?.total ?? 0
+  const pageCount = Math.max(1, Math.ceil(total / REPO_PAGE_SIZE))
 
   const {
     register,
@@ -665,21 +833,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
   })
 
   function openCreate() {
-    setEditing(null)
     reset({ slug: '', name: '', repo_url: '', default_branch: 'main', tech_stack: '', conventions_md: '' })
-    setDrawerOpen(true)
-  }
-
-  function openEdit(repo: Repository) {
-    setEditing(repo)
-    reset({
-      slug: repo.slug,
-      name: repo.name,
-      repo_url: repo.repo_url,
-      default_branch: repo.default_branch,
-      tech_stack: repo.tech_stack ?? '',
-      conventions_md: repo.conventions_md ?? '',
-    })
     setDrawerOpen(true)
   }
 
@@ -705,72 +859,63 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
     onError: () => toast.error('Failed to create repository'),
   })
 
-  const updateMutation = useMutation({
-    mutationFn: (data: RepoFormValues) => {
-      const payload: RepositoryUpdateRequest = {
-        name: data.name,
-        repo_url: data.repo_url,
-        default_branch: data.default_branch,
-        tech_stack: data.tech_stack || undefined,
-        conventions_md: data.conventions_md || undefined,
-      }
-      return repositoriesApi.update(editing!.id, payload)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      toast.success('Repository updated')
-      setDrawerOpen(false)
-    },
-    onError: () => toast.error('Failed to update repository'),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (repoId: string) => repositoriesApi.delete(repoId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['repositories', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects', projectId] })
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      toast.success('Repository removed')
-      setDeleteTarget(null)
-    },
-    onError: () => toast.error('Failed to remove repository'),
-  })
-
   function onSubmit(data: RepoFormValues) {
-    if (editing) {
-      updateMutation.mutate(data)
-    } else {
-      createMutation.mutate(data)
-    }
+    createMutation.mutate(data)
   }
 
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const isPending = createMutation.isPending
 
+  const t = useT()
   return (
     <>
       <TabSection
-        title="Repositories"
+        title={t('repositories.title')}
         description="Repositories that belong to this project"
         actions={
-          <button className="btn btn-secondary btn-sm" onClick={openCreate}>
-            <Plus size={13} />
-            New Repository
-          </button>
+          <div className="flex items-center gap-2">
+            {total > 0 && (
+              <span className="hidden text-[12px] text-text-muted sm:inline">
+                {total} {total === 1 ? 'repository' : 'repositories'}
+                {query ? ' matching' : ''}
+              </span>
+            )}
+            <button className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}>
+              <Download size={13} />
+              Import
+            </button>
+            <button className="btn btn-secondary btn-sm" onClick={openCreate}>
+              <Plus size={13} />
+              New Repository
+            </button>
+          </div>
         }
       >
+        <input
+          className="input mb-3"
+          placeholder="Search repositories by name, slug or URL…"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value)
+            setPage(0)
+          }}
+        />
         {isLoading ? (
           <div className="py-10 text-center text-text-muted text-[13px]">
             Loading repositories...
           </div>
         ) : repositories.length === 0 ? (
-          <EmptyState
-            icon={GitBranch}
-            title="No repositories yet"
-            description="Add a repository to start running tasks in this project"
-            action={{ label: '+ New Repository', onClick: openCreate }}
-          />
+          query ? (
+            <p className="py-10 text-center text-[13px] text-text-muted">
+              No repository matches “{query}”.
+            </p>
+          ) : (
+            <EmptyState
+              icon={GitBranch}
+              title={t('repositories.none.title')}
+              description="Import them from this project's git connection, or add one by hand"
+              action={{ label: 'Import from provider', onClick: () => setImportOpen(true) }}
+            />
+          )
         ) : (
           <div className="space-y-3">
             {repositories.map((repo) => (
@@ -780,9 +925,12 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="text-[14px] font-semibold text-text-primary">
+                    <Link
+                      to={`/projects/${projectId}/repositories/${repo.id}`}
+                      className="text-[14px] font-semibold text-text-primary hover:text-accent"
+                    >
                       {repo.name}
-                    </span>
+                    </Link>
                     <code className="rounded bg-bg border border-border px-1.5 py-0.5 text-[11px] font-mono text-text-secondary">
                       {repo.slug}
                     </code>
@@ -790,9 +938,23 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                       <GitBranch size={10} />
                       {repo.default_branch}
                     </span>
+                    {current?.repositories?.find((item) => item.repository_id === repo.id)?.commit_sha && (
+                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+                        {current.repositories.find((item) => item.repository_id === repo.id)!.commit_sha.slice(0, 10)}
+                      </span>
+                    )}
                     {repo.tech_stack && (
                       <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
                         {repo.tech_stack}
+                      </span>
+                    )}
+                    {repo.roles?.includes(MANIFEST_ROLE) && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] font-medium text-accent"
+                        title={t('repositories.role.manifests.hint')}
+                      >
+                        <FileCode2 size={10} />
+                        {t('repositories.role.manifests')}
                       </span>
                     )}
                   </div>
@@ -807,23 +969,46 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                   </a>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <button
+                  {/* One management door. Edit used to open a drawer here while
+                      the name opened the detail page — two screens for one
+                      repository. Everything editable lives on the detail page. */}
+                  <Link
+                    to={`/projects/${projectId}/repositories/${repo.id}`}
                     className="btn btn-secondary btn-sm"
-                    onClick={() => openEdit(repo)}
                   >
                     <Pencil size={12} />
-                    Edit
-                  </button>
-                  <button
-                    className="btn btn-secondary btn-sm text-red-600"
-                    onClick={() => setDeleteTarget(repo)}
-                  >
-                    <Trash2 size={12} />
-                    Remove
-                  </button>
+                    {t('repositories.manage')}
+                  </Link>
                 </div>
               </div>
             ))}
+            {pageCount > 1 && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[12px] text-text-muted">
+                  Rows {page * REPO_PAGE_SIZE + 1}–
+                  {Math.min((page + 1) * REPO_PAGE_SIZE, total)} of {total}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={page === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </button>
+                  <span className="text-[12px] text-text-muted">
+                    {page + 1} / {pageCount}
+                  </span>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={page >= pageCount - 1}
+                    onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </TabSection>
@@ -831,8 +1016,8 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={editing ? 'Edit Repository' : 'New Repository'}
-        subtitle={editing ? `Editing ${editing.slug}` : 'Add a repository to this project'}
+        title="New Repository"
+        subtitle="Add a repository to this project"
         width={620}
         footer={
           <>
@@ -848,8 +1033,8 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
               disabled={isPending}
             >
               {isPending
-                ? editing ? 'Saving...' : 'Creating...'
-                : editing ? 'Save Changes' : 'Create Repository'}
+                ? 'Creating...'
+                : 'Create Repository'}
             </button>
           </>
         }
@@ -862,9 +1047,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                 className={`input ${errors.name ? 'input-error' : ''}`}
                 placeholder="Backend API"
                 {...register('name', {
-                  onChange: editing
-                    ? undefined
-                    : (e) => setValue('slug', slugify(e.target.value)),
+                  onChange: (e) => setValue('slug', slugify(e.target.value)),
                 })}
               />
               {errors.name && <p className="form-error">{errors.name.message}</p>}
@@ -872,8 +1055,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
             <div className="form-group">
               <label className="form-label">Slug *</label>
               <input
-                className={`input font-mono text-[13px] ${editing ? 'bg-bg text-text-muted' : ''} ${errors.slug ? 'input-error' : ''}`}
-                readOnly={!!editing}
+                className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''}`}
                 {...register('slug')}
               />
               {errors.slug && <p className="form-error">{errors.slug.message}</p>}
@@ -927,34 +1109,11 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
         </div>
       </Drawer>
 
-      <Modal
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        title="Remove Repository"
-        footer={
-          <>
-            <button
-              className="btn btn-secondary"
-              onClick={() => setDeleteTarget(null)}
-            >
-              Cancel
-            </button>
-            <button
-              className="btn btn-primary bg-red-600 hover:bg-red-700 border-red-600"
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending ? 'Removing...' : 'Remove'}
-            </button>
-          </>
-        }
-      >
-        <p className="text-[13px] text-text-secondary">
-          Are you sure you want to remove{' '}
-          <span className="font-semibold text-text-primary">{deleteTarget?.name}</span>?
-          This will deactivate the repository — existing tasks won't be affected.
-        </p>
-      </Modal>
+      <ImportRepositoriesModal
+        projectId={projectId}
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+      />
     </>
   )
 }
@@ -1003,9 +1162,10 @@ function ProjectAgentsTab({
     (a) => !assigned.some((as) => as.id === a.id)
   )
 
+  const t = useT()
   return (
     <TabSection
-      title="Assigned Agents"
+      title={t('agents.title')}
       description="Agents that can run tasks for this project"
       actions={
         <button
@@ -1153,9 +1313,10 @@ function ProjectConnectionsTab({ projectId }: { projectId: string }) {
     },
   })
 
+  const t = useT()
   return (
     <TabSection
-      title="Connection Overrides"
+      title={t('settings.connections')}
       description="Override default connections for this project"
       actions={
         <button
@@ -1274,15 +1435,16 @@ function ProjectTasksTab({
 
   const tasks = data?.items ?? []
 
+  const t = useT()
   return (
     <TabSection
-      title="Task History"
+      title={t('tasks.title')}
       description={`All tasks run for this project (${data?.total ?? 0} total)`}
       flush
       actions={
         <button className="btn btn-primary btn-sm" onClick={onCreateTask}>
           <Plus size={13} />
-          New Task
+          {t('common.newTask')}
         </button>
       }
     >
@@ -1292,9 +1454,9 @@ function ProjectTasksTab({
         </div>
       ) : tasks.length === 0 ? (
         <EmptyState
-          title="No tasks yet"
+          title={t('tasks.none.title')}
           description="Create the first task for this project"
-          action={{ label: '+ New Task', onClick: onCreateTask }}
+          action={{ label: `+ ${t('common.newTask')}`, onClick: onCreateTask }}
         />
       ) : (
         <table>
@@ -1444,9 +1606,10 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
     )
   }
 
+  const t = useT()
   return (
     <TabSection
-      title="Slack Channels"
+      title={t('settings.slack')}
       description="Configure Slack channels for task intake and outbound notifications"
       actions={
         <button className="btn btn-primary btn-sm" onClick={() => setAddOpen(true)}>
@@ -1458,7 +1621,7 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
         <div className="py-8 text-center text-text-muted text-[13px]">Loading...</div>
       ) : !channels || channels.length === 0 ? (
         <EmptyState
-          title="No channels connected"
+          title={t('settings.slack.none')}
           description="Henüz kanal bağlanmamış. + Add Channel ile başlayın."
           action={{ label: '+ Add Channel', onClick: () => setAddOpen(true) }}
         />

@@ -38,6 +38,7 @@ const BACKEND_DEV: Agent = {
   model_endpoint_id: null,
   max_turns: null,
   timeout_seconds: null,
+  manual_baseline_minutes: null,
   is_active: true,
   created_at: '2026-12-01T10:00:00Z',
 }

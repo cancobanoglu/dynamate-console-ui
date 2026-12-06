@@ -90,7 +90,7 @@ function ProjectRow({ project }: { project: Project }) {
     {
       label: 'Settings',
       icon: <Settings size={13} />,
-      onClick: () => navigate(`/projects/${project.id}?tab=settings`),
+      onClick: () => navigate(`/projects/${project.id}/settings`),
     },
     {
       label: project.is_active ? 'Deactivate' : 'Activate',
@@ -103,7 +103,7 @@ function ProjectRow({ project }: { project: Project }) {
   return (
     <tr
       className="hover:bg-surface-muted cursor-pointer"
-      onClick={() => navigate(`/projects/${project.id}`)}
+      onClick={() => navigate(`/projects/${project.id}/overview`)}
     >
       {/* Project name + description */}
       <td>
@@ -277,7 +277,7 @@ export function ProjectsPage() {
     <div>
       <PageHeader
         title="Projects"
-        subtitle="Manage projects and their repositories"
+        subtitle="Software systems — System map, PR impact, change sets, releases, and Ask Dynamate"
         actions={
           <button className="btn btn-primary" onClick={openDrawer}>
             <Plus size={15} />

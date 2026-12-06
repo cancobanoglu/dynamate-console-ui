@@ -7,11 +7,16 @@ function setupStatus(configured: {
   slack?: boolean
   database?: boolean
   redis?: boolean
+  claudeCodePath?: string
 } = {}): SetupStatus {
   return {
     git: { configured: configured.git ?? true, connections: [] },
     slack: { configured: configured.slack ?? true, connections: [] },
-    claude_code: { path: '/usr/bin/claude', max_turns: 40, timeout_seconds: 1800 },
+    claude_code: {
+      path: configured.claudeCodePath ?? '/usr/bin/claude',
+      max_turns: 40,
+      timeout_seconds: 1800,
+    },
     database: { configured: configured.database ?? true },
     redis: { configured: configured.redis ?? true },
   }
@@ -28,6 +33,10 @@ describe('unconfiguredServices', () => {
       expect(unconfiguredServices(setupStatus({ [service]: false }))).toEqual([service])
     }
   )
+
+  it('reports claude_code when the platform knows no path to it', () => {
+    expect(unconfiguredServices(setupStatus({ claudeCodePath: '' }))).toEqual(['claude_code'])
+  })
 
   it('reports every unconfigured service, in a stable order', () => {
     const status = setupStatus({ redis: false, git: false, slack: false })
