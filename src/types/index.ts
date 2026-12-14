@@ -89,7 +89,7 @@ export interface TaskContext {
 
 export type TaskResult = ReviewResult | Record<string, unknown>
 
-export type RunEnding = 'completed' | 'failed' | 'timed_out' | 'setup_failed' | 'cli_not_installed'
+export type RunEnding = 'completed' | 'failed' | 'timed_out' | 'cancelled' | 'setup_failed' | 'cli_not_installed'
 
 /** What a task was really run with and what that cost; written once its CLI has ended. */
 export interface RunMetrics {

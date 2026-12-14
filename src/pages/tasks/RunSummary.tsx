@@ -11,6 +11,7 @@ const ENDINGS: Record<RunEnding, string> = {
   completed: 'Completed',
   failed: 'Failed',
   timed_out: 'Timed out',
+  cancelled: 'Stopped: task cancelled',
   setup_failed: 'Setup failed',
   cli_not_installed: 'CLI not installed',
 }
