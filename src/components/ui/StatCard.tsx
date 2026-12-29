@@ -7,6 +7,8 @@ interface StatCardProps {
   value: string | number
   trend?: number
   trendLabel?: string
+  /** For figures that should stay low, such as failures: a rise is then bad news and a fall good. */
+  risingIsBad?: boolean
   /** Optional react-router-dom path for the "View" button. Omit to hide the button. */
   linkTo?: string
   linkLabel?: string
@@ -19,11 +21,14 @@ export function StatCard({
   value,
   trend,
   trendLabel,
+  risingIsBad = false,
   linkTo,
   linkLabel = 'View',
   placeholder = false,
 }: StatCardProps) {
   const isPositive = trend != null && trend >= 0
+  const isGoodNews = trend != null && (risingIsBad ? trend <= 0 : trend >= 0)
+  const tone = isGoodNews ? 'text-green-600' : 'text-red-500'
 
   return (
     <div className="card flex flex-col">
@@ -43,16 +48,11 @@ export function StatCard({
       {trend != null && (
         <div className="flex items-center gap-1.5 mt-2">
           {isPositive ? (
-            <TrendingUp size={13} className="text-green-600" />
+            <TrendingUp size={13} className={tone} />
           ) : (
-            <TrendingDown size={13} className="text-red-500" />
+            <TrendingDown size={13} className={tone} />
           )}
-          <span
-            className={cn(
-              'text-[12px] font-medium',
-              isPositive ? 'text-green-600' : 'text-red-500'
-            )}
-          >
+          <span className={cn('text-[12px] font-medium', tone)}>
             {trend > 0 ? '+' : ''}
             {trend}%
           </span>

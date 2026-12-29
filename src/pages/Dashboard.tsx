@@ -18,13 +18,15 @@ import {
   Network,
 } from 'lucide-react'
 import { tasksApi, agentsApi, setupApi, projectsApi } from '../lib/api'
+import { elapsedClock } from '../lib/utils'
 import { unconfiguredServices } from '../domain/setupHealth'
+import { isOver } from '../domain/taskProgress'
+import { changeOnPreviousWeek, countEndedOn, secondsTaken, sharesOf } from '../domain/taskSummary'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { AgentAvatar } from '../components/ui/AgentAvatar'
 import { RelativeTime } from '../components/ui/RelativeTime'
 import { EmptyState } from '../components/ui/EmptyState'
 import { DonutChart } from '../components/ui/DonutChart'
-import { CircularProgress } from '../components/ui/CircularProgress'
 import { StatCard } from '../components/ui/StatCard'
 
 export function Dashboard() {
@@ -35,7 +37,6 @@ export function Dashboard() {
     queryFn: () => tasksApi.list({ status: 'running' }),
     refetchInterval: 10_000,
   })
-  const runningTasks = runningData?.items ?? []
 
   const { data: waitingData } = useQuery({
     queryKey: ['tasks', { status: 'waiting_human' }],
@@ -44,21 +45,22 @@ export function Dashboard() {
   })
   const waitingTasks = waitingData?.items ?? []
 
-  const { data: doneData } = useQuery({
+  const { data: doneData, dataUpdatedAt: doneReadAt } = useQuery({
     queryKey: ['tasks', { status: 'done' }],
     queryFn: () => tasksApi.list({ status: 'done', limit: 200 }),
   })
   const doneTasks = doneData?.items ?? []
 
-  const { data: failedData } = useQuery({
+  const { data: failedData, dataUpdatedAt: failedReadAt } = useQuery({
     queryKey: ['tasks', { status: 'failed' }],
     queryFn: () => tasksApi.list({ status: 'failed', limit: 200 }),
   })
   const failedTasks = failedData?.items ?? []
 
-  const { data: recentData } = useQuery({
+  const { data: recentData, dataUpdatedAt: recentReadAt } = useQuery({
     queryKey: ['tasks', 'recent'],
     queryFn: () => tasksApi.list({ limit: 10 }),
+    refetchInterval: ({ state }) => (state.data?.items.every(isOver) === false ? 10_000 : false),
   })
   const allTasks = recentData?.items ?? []
 
@@ -66,7 +68,6 @@ export function Dashboard() {
     queryKey: ['agents', { active_only: true }],
     queryFn: () => agentsApi.list({ active_only: true }),
   })
-  const agents = agentsData?.items ?? []
 
   const { data: setupStatus } = useQuery({
     queryKey: ['setup', 'status'],
@@ -80,40 +81,31 @@ export function Dashboard() {
   })
   const firstProject = projectsData?.items?.[0]
 
-  const activeTasks = [...runningTasks, ...waitingTasks]
-
   const chartData = Array.from({ length: 14 }, (_, i) => {
     const date = subDays(new Date(), 13 - i)
-    const dateStr = format(date, 'yyyy-MM-dd')
-    const dayDone = doneTasks.filter(
-      (t) => t.completed_at && t.completed_at.startsWith(dateStr)
-    ).length
-    const dayFailed = failedTasks.filter(
-      (t) => t.completed_at && t.completed_at.startsWith(dateStr)
-    ).length
     return {
       date: format(date, 'MMM d'),
-      done: dayDone,
-      failed: dayFailed,
+      done: countEndedOn(date, doneTasks),
+      failed: countEndedOn(date, failedTasks),
     }
   })
 
   const setupIssues = setupStatus ? unconfiguredServices(setupStatus).length : 0
 
-  const todayStr = format(new Date(), 'yyyy-MM-dd')
-  const completedToday = doneTasks.filter(
-    (t) => t.completed_at && t.completed_at.startsWith(todayStr)
-  ).length
-
-  const totalTasks = (doneData?.total ?? doneTasks.length) + (failedData?.total ?? failedTasks.length) + activeTasks.length
-  const donePercent = totalTasks > 0 ? Math.round(((doneData?.total ?? doneTasks.length) / totalTasks) * 100) : 0
-  const activePercent = totalTasks > 0 ? Math.round((activeTasks.length / totalTasks) * 100) : 0
-  const failedPercent = totalTasks > 0 ? Math.round(((failedData?.total ?? failedTasks.length) / totalTasks) * 100) : 0
-
-    const donutData = [
-    { name: `Active: ${activePercent}%`, value: activeTasks.length || 1, color: 'rgb(var(--color-accent-rgb))' },
-    { name: `Completed: ${donePercent}%`, value: (doneData?.total ?? doneTasks.length) || 1, color: 'var(--color-status-done)' },
-    { name: `Failed: ${failedPercent}%`, value: (failedData?.total ?? failedTasks.length) || 1, color: 'var(--color-status-cancelled)' },
+  const counts =
+    runningData && waitingData && doneData && failedData
+      ? {
+          active: runningData.total + waitingData.total,
+          done: doneData.total,
+          failed: failedData.total,
+        }
+      : null
+  const totalTasks = counts ? counts.active + counts.done + counts.failed : 0
+  const shares = counts && sharesOf(counts)
+  const donutData = counts && shares && [
+    { name: `Active: ${shares.active}%`, value: counts.active, color: 'rgb(var(--color-accent-rgb))' },
+    { name: `Completed: ${shares.done}%`, value: counts.done, color: 'var(--color-status-done)' },
+    { name: `Failed: ${shares.failed}%`, value: counts.failed, color: 'var(--color-status-cancelled)' },
   ]
 
   return (
@@ -215,30 +207,31 @@ export function Dashboard() {
       <div className="grid grid-cols-2 gap-3 mb-5 lg:grid-cols-4">
         <StatCard
           label="Active Tasks"
-          value={activeTasks.length}
-          trend={activeTasks.length > 0 ? 4.2 : 0}
-          trendLabel="since last week"
+          value={(runningData?.total ?? 0) + (waitingData?.total ?? 0)}
+          placeholder={!runningData || !waitingData}
           linkTo="/tasks"
         />
         <StatCard
           label="Completed"
-          value={doneData?.total ?? doneTasks.length}
-          trend={completedToday > 0 ? 1.8 : -0.6}
-          trendLabel="this week"
+          value={doneData?.total ?? 0}
+          placeholder={!doneData}
+          trend={(doneData && changeOnPreviousWeek(doneData, doneReadAt)) ?? undefined}
+          trendLabel="vs prior 7 days"
           linkTo="/tasks"
         />
         <StatCard
           label="Failed"
-          value={failedData?.total ?? failedTasks.length}
-          trend={failedTasks.length > 0 ? 0.5 : 0}
-          trendLabel="since last week"
+          value={failedData?.total ?? 0}
+          placeholder={!failedData}
+          trend={(failedData && changeOnPreviousWeek(failedData, failedReadAt)) ?? undefined}
+          trendLabel="vs prior 7 days"
+          risingIsBad
           linkTo="/tasks"
         />
         <StatCard
           label="Active Agents"
-          value={agentsData?.total ?? agents.length}
-          trend={2.7}
-          trendLabel="from last week"
+          value={agentsData?.total ?? 0}
+          placeholder={!agentsData}
           linkTo="/agents"
         />
       </div>
@@ -312,12 +305,20 @@ export function Dashboard() {
             </button>
           </div>
           <div className="flex-1 flex items-center justify-center">
-            <DonutChart
-              data={donutData}
-              centerLabel={String(totalTasks)}
-              centerSub="total"
-              size={170}
-            />
+            {!donutData ? (
+              <span className="text-text-muted">—</span>
+            ) : totalTasks === 0 ? (
+              <p className="py-8 text-center text-sm text-text-secondary">
+                No active, completed or failed tasks yet
+              </p>
+            ) : (
+              <DonutChart
+                data={donutData}
+                centerLabel={String(totalTasks)}
+                centerSub="total"
+                size={170}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -351,20 +352,13 @@ export function Dashboard() {
                 <th>Title</th>
                 <th>Agent</th>
                 <th>Status</th>
-                <th>Progress</th>
+                <th>Duration</th>
                 <th>Created</th>
               </tr>
             </thead>
             <tbody>
               {allTasks.slice(0, 10).map((task) => {
-                const progress =
-                  task.status === 'done'
-                    ? 100
-                    : task.status === 'failed'
-                      ? 0
-                      : task.status === 'running'
-                        ? 60
-                        : 30
+                const seconds = secondsTaken(task, recentReadAt)
                 return (
                   <tr key={task.id}>
                     <td>
@@ -381,8 +375,8 @@ export function Dashboard() {
                     <td>
                       <StatusBadge status={task.status} />
                     </td>
-                    <td>
-                      <CircularProgress value={progress} size={28} strokeWidth={2.5} />
+                    <td className="whitespace-nowrap text-[13px] tabular-nums text-text-secondary">
+                      {seconds === null ? '—' : elapsedClock(seconds)}
                     </td>
                     <td className="text-text-muted text-[12px]">
                       <RelativeTime timestamp={task.created_at} />
