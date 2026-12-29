@@ -757,7 +757,7 @@ export interface ChangeSet {
 
 export interface ReleaseRecord {
   id: string
-  project_id?: string
+  project_id: string
   name: string
   candidate?: string | null
   environment?: string | null
