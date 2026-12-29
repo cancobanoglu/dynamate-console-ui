@@ -264,6 +264,28 @@ describe('Agents page: the CLI an agent runs on', () => {
     ).toBeInTheDocument()
   })
 
+  it('puts a new agent on Pi and says what does not reach it', async () => {
+    renderWithProviders(<AgentsPage />)
+    await openNewAgentForm()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Pi/ }))
+    expect(screen.getByText('Pi cannot limit turns; the timeout is its only limit')).toBeInTheDocument()
+    expect(
+      screen.getByText("Pi gets the platform's own tools only; the tools chosen here are not passed on to it yet")
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a model endpoint' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Self-hosted coder/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create Agent' }))
+
+    await waitFor(() =>
+      expect(agents.create).toHaveBeenCalledWith(
+        expect.objectContaining({ cli: 'pi', model_endpoint_id: 'endpoint-1' })
+      )
+    )
+  })
+
   it("keeps an agent's CLI when something else is edited", async () => {
     listed({ ...BACKEND_DEV, cli: 'jcode', model_endpoint_id: 'endpoint-1' })
     renderWithProviders(<AgentsPage />)

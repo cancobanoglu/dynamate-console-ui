@@ -92,18 +92,18 @@ describe('New task form: what the task is run with', () => {
     expect(sent.model_endpoint_id).toBeUndefined()
   })
 
-  it('sends the CLI and the model chosen for this task', async () => {
+  it.each(['opencode', 'pi'])('sends the CLI (%s) and the model chosen for this task', async (cli) => {
     renderWithProviders(<NewTaskModal open onClose={vi.fn()} />)
     await describeTaskFor(/Backend Dev/)
     await openAdvancedOptions()
 
-    fireEvent.change(screen.getByLabelText('CLI'), { target: { value: 'opencode' } })
+    fireEvent.change(screen.getByLabelText('CLI'), { target: { value: cli } })
     fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'endpoint-1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create Task' }))
 
     await waitFor(() =>
       expect(tasks.create).toHaveBeenCalledWith(
-        expect.objectContaining({ cli: 'opencode', model_endpoint_id: 'endpoint-1' })
+        expect.objectContaining({ cli, model_endpoint_id: 'endpoint-1' })
       )
     )
   })

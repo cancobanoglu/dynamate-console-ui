@@ -27,7 +27,7 @@ const schema = z.object({
   repo_url: z.string().optional(),
   branch_from: z.string().optional(),
   // Empty: the task is run with its agent's CLI and model.
-  cli: z.enum(['', 'claude_code', 'jcode', 'opencode']).optional(),
+  cli: z.enum(['', 'claude_code', 'jcode', 'opencode', 'pi']).optional(),
   model_endpoint_id: z.string().optional(),
 })
 

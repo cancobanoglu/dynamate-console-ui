@@ -175,8 +175,8 @@ export type ClaudeModel =
 
 export type McpTool = 'gitlab' | 'github' | 'filesystem' | 'slack'
 
-/** Which coding-agent CLI runs an agent. Jcode and OpenCode work only with a model endpoint. */
-export type AgentCli = 'claude_code' | 'jcode' | 'opencode'
+/** Which coding-agent CLI runs an agent. All but Claude Code work only with a model endpoint. */
+export type AgentCli = 'claude_code' | 'jcode' | 'opencode' | 'pi'
 
 export interface Agent {
   id: string
@@ -541,6 +541,8 @@ export type LogAction =
   | 'task_completed'
   | 'task_failed'
   | 'task_error'
+  | 'task_result_amended'
+  | 'run_stopped'
   | 'intake_rule_matched'
   | 'intake_llm_classified'
   | 'intake_clarification_requested'

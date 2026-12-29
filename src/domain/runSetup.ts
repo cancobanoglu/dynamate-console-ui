@@ -41,6 +41,14 @@ export const CLI_OPTIONS: {
     limitsTurns: false,
     getsMcpTools: false,
   },
+  {
+    value: 'pi',
+    label: 'Pi',
+    description: 'Works only with a model endpoint',
+    needsEndpoint: true,
+    limitsTurns: false,
+    getsMcpTools: false,
+  },
 ]
 
 export function cliOption(cli: AgentCli) {
