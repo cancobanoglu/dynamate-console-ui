@@ -245,7 +245,7 @@ export function GraphCanvas({
 
   if (simNodes.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center text-[13px] text-text-muted">
+      <div className="flex h-full items-center justify-center text-base text-text-secondary">
         Nothing to draw with the current filters.
       </div>
     )
@@ -333,7 +333,7 @@ export function GraphCanvas({
                 <circle
                   r={radius + 5}
                   fill="none"
-                  stroke={isSelected ? '#111827' : '#F59E0B'}
+                  stroke={isSelected ? 'var(--color-text-primary)' : 'var(--color-status-waiting)'}
                   strokeWidth={2}
                 />
               )}
@@ -349,25 +349,25 @@ export function GraphCanvas({
               {showLabel && (
                 <>
                   <text
-                    y={radius + 12}
+                    y={radius + 14}
                     textAnchor="middle"
                     className="pointer-events-none"
                     stroke="var(--color-canvas)"
                     strokeWidth={3}
                     paintOrder="stroke"
-                    style={{ fontSize: 10.5, fontWeight: focused ? 600 : 500, fill: 'var(--color-text-primary)' }}
+                    style={{ fontSize: 12, fontWeight: focused ? 700 : 600, fill: 'var(--color-text-primary)' }}
                   >
                     {node.name.length > 30 ? `${node.name.slice(0, 30)}…` : node.name}
                   </text>
                   {node.version && focused && (
                     <text
-                      y={radius + 24}
+                      y={radius + 28}
                       textAnchor="middle"
                       className="pointer-events-none"
                       stroke="var(--color-canvas)"
                       strokeWidth={3}
                       paintOrder="stroke"
-                      style={{ fontSize: 9.5, fill: 'var(--color-text-muted)' }}
+                      style={{ fontSize: 12, fill: 'var(--color-text-muted)' }}
                     >
                       {node.version}
                     </text>

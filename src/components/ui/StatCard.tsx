@@ -28,20 +28,18 @@ export function StatCard({
 }: StatCardProps) {
   const isPositive = trend != null && trend >= 0
   const isGoodNews = trend != null && (risingIsBad ? trend <= 0 : trend >= 0)
-  const tone = isGoodNews ? 'text-green-600' : 'text-red-500'
+  const tone = isGoodNews ? 'text-good-fg' : 'text-bad-fg'
 
   return (
     <div className="card flex flex-col">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-          {label}
-        </p>
+        <p className="text-sm font-semibold text-text-secondary">{label}</p>
         <button type="button" className="text-text-muted hover:text-text-primary transition-colors">
           <MoreHorizontal size={16} />
         </button>
       </div>
 
-      <p className="text-[32px] font-bold tracking-[-0.02em] text-text-primary leading-none">
+      <p className="text-3xl font-bold leading-none tracking-[-0.02em] text-text-primary">
         {placeholder ? <span className="text-text-muted">—</span> : value}
       </p>
 
@@ -52,12 +50,12 @@ export function StatCard({
           ) : (
             <TrendingDown size={13} className={tone} />
           )}
-          <span className={cn('text-[12px] font-medium', tone)}>
+          <span className={cn('text-xs font-semibold', tone)}>
             {trend > 0 ? '+' : ''}
             {trend}%
           </span>
           {trendLabel && (
-            <span className="text-[12px] text-text-muted">{trendLabel}</span>
+            <span className="text-xs text-text-muted">{trendLabel}</span>
           )}
         </div>
       )}
@@ -65,7 +63,7 @@ export function StatCard({
       {linkTo && (
         <Link
           to={linkTo}
-          className="btn btn-outline mt-3 w-full justify-center text-[13px]"
+          className="btn btn-outline mt-3 w-full justify-center"
         >
           {linkLabel}
         </Link>

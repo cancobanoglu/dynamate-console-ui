@@ -27,8 +27,8 @@ export function ChangesTab({ task, selectedPath, onSelect }: ChangesTabProps) {
   return (
     <div className="card flex flex-col items-center py-14 text-center">
       <FileDiffIcon size={22} className="mb-3 text-text-muted" />
-      <p className="text-[14px] font-medium text-text-primary">{t('task.changes.none')}</p>
-      <p className="mt-1 max-w-[46ch] text-[13px] text-text-secondary">
+      <p className="font-display text-lg font-bold text-text-primary">{t('task.changes.none')}</p>
+      <p className="mt-1 max-w-[46ch] text-text-secondary">
         <NoChangesReason task={task} />
       </p>
     </div>
@@ -58,8 +58,8 @@ function Changes({ changes, selectedPath, onSelect }: Omit<ChangesTabProps, 'tas
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-        <span className="font-semibold text-text-primary">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base">
+        <span className="font-bold text-text-primary">
           {totals.files === 1 ? t('task.changes.oneFile') : t('task.changes.files', { n: totals.files })}
         </span>
         <ChangeCounts added={totals.added} removed={totals.removed} />
@@ -67,8 +67,8 @@ function Changes({ changes, selectedPath, onSelect }: Omit<ChangesTabProps, 'tas
       </div>
 
       {changes.truncated && (
-        <p className="flex items-start gap-2 rounded-[8px] border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
-          <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+        <p className="note note-warning">
+          <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
           {t('task.changes.truncated', { shown: files.length, all: totals.files })}
         </p>
       )}
@@ -112,10 +112,16 @@ function FileEntry({ file, selected, onPick }: { file: ChangedFile; selected: bo
       )}
     >
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-[12.5px] text-text-primary', file.change === 'deleted' && 'line-through')}>
+        <span
+          className={cn(
+            'block truncate text-base text-text-primary',
+            selected ? 'font-bold' : 'font-medium',
+            file.change === 'deleted' && 'line-through'
+          )}
+        >
           {file.path.slice(cut)}
         </span>
-        {cut > 0 && <span className="block truncate text-[11.5px] text-text-secondary">{file.path.slice(0, cut - 1)}</span>}
+        {cut > 0 && <span className="block truncate text-xs text-text-secondary">{file.path.slice(0, cut - 1)}</span>}
       </span>
       <ChangeCounts added={file.added} removed={file.removed} />
     </button>

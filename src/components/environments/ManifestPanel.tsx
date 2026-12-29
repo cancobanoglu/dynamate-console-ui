@@ -59,9 +59,9 @@ export function ManifestPanel({
         >
           <div className="flex items-center gap-2 border-b border-border px-4 py-3">
             <FileCode2 size={14} className="text-accent" />
-            <span className="text-[13px] font-semibold text-text-primary">{label}</span>
+            <span className="font-bold text-text-primary">{label}</span>
             {data && (
-              <span className="min-w-0 truncate font-mono text-[11px] text-text-muted">
+              <span className="min-w-0 truncate font-mono text-sm text-text-secondary">
                 {data.repository}:{data.path}
                 {data.commit && ` · ${data.commit.slice(0, 10)}`}
               </span>
@@ -82,13 +82,13 @@ export function ManifestPanel({
               <X size={14} />
             </button>
           </div>
-          <p className="border-b border-border bg-bg px-4 py-2 text-[11.5px] text-text-muted">
+          <p className="border-b border-border bg-bg px-4 py-2 text-sm text-text-secondary">
             {t('environments.manifest.note')}
           </p>
           <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
-            {isLoading && <p className="text-[12.5px] text-text-muted">…</p>}
+            {isLoading && <p className="text-sm text-text-secondary">…</p>}
             {isError && (
-              <p className="text-[12.5px] text-red-700">
+              <p className="text-sm text-bad-fg">
                 {(error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
                   t('environments.manifest.error')}
               </p>
@@ -96,11 +96,11 @@ export function ManifestPanel({
             {data && (
               <>
                 {data.truncated && (
-                  <p className="mb-2 rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11.5px] text-amber-800">
+                  <p className="note note-warning mb-2">
                     {t('environments.manifest.truncated')}
                   </p>
                 )}
-                <pre className="whitespace-pre font-mono text-[11.5px] leading-[1.5] text-text-secondary">
+                <pre className="whitespace-pre font-mono text-sm leading-[1.5] text-text-secondary">
                   {data.content}
                 </pre>
               </>

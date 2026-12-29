@@ -43,25 +43,25 @@ function Question({ question }: { question: Checkpoint }) {
   return (
     <section
       aria-label={t('task.question.title')}
-      className="flex flex-shrink-0 items-start gap-3 rounded-[10px] border border-amber-300 bg-amber-50 p-4"
+      className="note note-warning flex-shrink-0"
     >
-      <AlertTriangle size={18} className="mt-0.5 flex-shrink-0 text-amber-700" />
+      <AlertTriangle size={18} className="mt-px flex-shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
-          <p className="text-[14px] font-medium text-amber-900">{t('task.question.title')}</p>
+          <p className="font-bold">{t('task.question.title')}</p>
           {question.timeout_at && <Countdown until={question.timeout_at} />}
         </div>
-        <div className="checkpoint-md mb-3 text-[13px] text-amber-900">
+        <div className="checkpoint-md mb-3">
           <ReactMarkdown>{question.question}</ReactMarkdown>
         </div>
         {question.context && (
-          <div className="checkpoint-md checkpoint-md--context mb-3 max-h-48 overflow-y-auto rounded border border-amber-200 bg-amber-100/60 px-3 py-2.5 text-[12.5px] text-amber-900">
+          <div className="checkpoint-md checkpoint-md--context mb-3 max-h-48 overflow-y-auto rounded border border-warning-border bg-surface px-3 py-2.5 text-sm text-text-primary">
             <ReactMarkdown>{question.context}</ReactMarkdown>
           </div>
         )}
         <div className="flex gap-2">
           <textarea
-            className="textarea flex-1 text-[13px]"
+            className="textarea flex-1"
             rows={2}
             aria-label={t('task.question.title')}
             placeholder={t('task.question.placeholder')}
@@ -88,8 +88,8 @@ function TimedOut() {
     <section className="flex flex-shrink-0 items-start gap-3 rounded-[10px] border border-border bg-surface-muted p-4">
       <Timer size={18} className="mt-0.5 flex-shrink-0 text-text-secondary" />
       <div>
-        <p className="mb-0.5 text-[14px] font-medium text-text-primary">{t('task.question.timedOut.title')}</p>
-        <p className="text-[13px] text-text-secondary">{t('task.question.timedOut.body')}</p>
+        <p className="mb-0.5 text-base font-bold text-text-primary">{t('task.question.timedOut.title')}</p>
+        <p className="text-base text-text-secondary">{t('task.question.timedOut.body')}</p>
       </div>
     </section>
   )
@@ -105,10 +105,7 @@ function Countdown({ until }: { until: string }) {
   const seconds = (Date.parse(until) - now) / 1000
   return (
     <span
-      className={cn(
-        'flex items-center gap-1 text-[12.5px] font-medium tabular-nums',
-        seconds < 60 ? 'text-red-700' : 'text-amber-800'
-      )}
+      className={cn('flex items-center gap-1 text-sm font-semibold tabular-nums', seconds < 60 && 'text-bad-fg')}
     >
       <Timer size={12} />
       {seconds <= 0 ? t('task.question.expired') : t('task.question.left', { time: elapsedClock(seconds) })}

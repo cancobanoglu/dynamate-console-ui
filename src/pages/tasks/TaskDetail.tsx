@@ -32,7 +32,7 @@ export function TaskDetail() {
 
   if (task) return <TaskScreen key={task.id} task={task} />
   return (
-    <p className="py-20 text-center text-[13px] text-text-secondary">
+    <p className="py-20 text-center text-text-secondary">
       {isLoading ? (
         t('task.loading')
       ) : (
@@ -134,7 +134,7 @@ function TabBar({
     <div
       role="tablist"
       aria-label={t('task.tabs')}
-      className="flex flex-shrink-0 gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]"
+      className="tab-list"
     >
       {TABS.map((tab) => (
         <button
@@ -145,18 +145,13 @@ function TabBar({
           aria-controls="task-panel"
           aria-selected={tab === shown}
           onClick={() => onShow(tab)}
-          className={cn(
-            'whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[14px]',
-            tab === shown
-              ? 'border-text-primary font-semibold text-text-primary'
-              : 'border-transparent text-text-secondary hover:text-text-primary'
-          )}
+          className={cn('tab', tab === shown && 'tab-selected')}
         >
           {t(`task.tab.${tab}`)}
           {tab === 'changes' && changedFiles != null && (
             <>
               {' '}
-              <span className="ml-0.5 font-normal tabular-nums text-text-secondary">{changedFiles}</span>
+              <span className="tab-count">{changedFiles}</span>
             </>
           )}
         </button>

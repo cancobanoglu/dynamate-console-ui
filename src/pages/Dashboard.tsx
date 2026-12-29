@@ -110,16 +110,16 @@ export function Dashboard() {
 
   return (
     <div>
-      <div className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/25 bg-accent-light/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/25 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-accent text-white">
+          <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-accent text-accent-contrast">
             <Network size={16} />
           </span>
           <div>
-            <p className="text-[14px] font-semibold text-text-primary">
+            <p className="text-base font-bold text-text-primary">
               System-aware engineering
             </p>
-            <p className="mt-0.5 text-[13px] text-text-secondary">
+            <p className="mt-0.5 text-sm text-text-secondary">
               Open a project to scan the system map, review PR impact, plan change sets, and ask Dynamate before a release.
             </p>
           </div>
@@ -143,9 +143,9 @@ export function Dashboard() {
       </div>
 
       {setupIssues > 0 && (
-        <div className="mb-5 flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-md px-4 py-2.5">
-          <AlertTriangle size={16} className="text-amber-600 flex-shrink-0" />
-          <p className="text-[13px] text-amber-800">
+        <div className="note note-warning mb-5">
+          <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
+          <p>
             <strong>
               {setupIssues} service connectivity issue
               {setupIssues > 1 ? 's' : ''} detected.
@@ -158,24 +158,24 @@ export function Dashboard() {
       )}
 
       {waitingTasks.length > 0 && (
-        <div className="mb-5 border border-amber-300 bg-amber-50 rounded-md overflow-hidden">
-          <div className="flex items-center gap-2.5 px-4 py-3 border-b border-amber-200">
+        <div className="mb-5 overflow-hidden rounded-md border border-warning-border bg-warning-bg text-warning-fg">
+          <div className="flex items-center gap-2.5 px-4 py-3 border-b border-warning-border">
             <span className="relative flex h-2 w-2 flex-shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-status-waiting opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-status-waiting" />
             </span>
-            <p className="text-[13px] font-medium text-amber-900">
+            <p className="text-base font-bold">
               {waitingTasks.length === 1
                 ? '1 agent is waiting for your input'
                 : `${waitingTasks.length} agents are waiting for your input`}
             </p>
           </div>
-          <div className="divide-y divide-amber-100">
+          <div className="divide-y divide-warning-border">
             {waitingTasks.map((task) => (
               <Link
                 key={task.id}
                 to={`/tasks/${task.id}`}
-                className="flex items-center gap-3 px-4 py-3 hover:bg-amber-100/60 transition-colors group"
+                className="flex items-center gap-3 px-4 py-3 hover:bg-surface transition-colors"
               >
                 {task.agent && (
                   <AgentAvatar
@@ -185,16 +185,16 @@ export function Dashboard() {
                   />
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-medium text-amber-900 truncate">
+                  <p className="truncate text-base font-bold">
                     {task.title}
                   </p>
-                  <p className="text-[11px] text-amber-700">
+                  <p className="text-sm">
                     {task.agent?.name}
                     {task.project?.name && ` · ${task.project.name}`}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-2.5 py-1 group-hover:bg-amber-200 transition-colors">
-                  <MessageCircle size={11} />
+                <div className="flex items-center gap-1.5 rounded-full border border-warning-border bg-surface px-2.5 py-1 text-xs font-semibold">
+                  <MessageCircle size={12} />
                   Reply
                 </div>
               </Link>
@@ -241,21 +241,21 @@ export function Dashboard() {
         <div className="card">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-4">
-              <h2 className="text-[15px] font-semibold">Task Activity Over Time</h2>
+              <h2>Task Activity Over Time</h2>
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5">
                   <span className="inline-block h-2 w-2 rounded-sm bg-accent" />
-                  <span className="text-[11px] text-text-secondary">Done</span>
+                  <span className="text-xs text-text-secondary">Done</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="inline-block h-2 w-2 rounded-sm bg-red-400" />
-                  <span className="text-[11px] text-text-secondary">Failed</span>
+                  <span className="inline-block h-2 w-2 rounded-sm bg-status-failed" />
+                  <span className="text-xs text-text-secondary">Failed</span>
                 </div>
               </div>
             </div>
             <button
               type="button"
-              className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-[12px] text-text-secondary hover:bg-surface-muted transition-colors"
+              className="btn btn-secondary btn-sm"
             >
               <Calendar size={12} />
               Last 14 days
@@ -265,12 +265,13 @@ export function Dashboard() {
             <BarChart data={chartData} barSize={12} barGap={3}>
               <XAxis
                 dataKey="date"
-                tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }}
+                interval="equidistantPreserveStart"
+                tick={{ fontSize: 12, fill: 'var(--color-text-muted)' }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }}
+                tick={{ fontSize: 12, fill: 'var(--color-text-muted)' }}
                 axisLine={false}
                 tickLine={false}
                 width={30}
@@ -296,7 +297,7 @@ export function Dashboard() {
 
         <div className="card flex flex-col">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-[15px] font-semibold">Task Status Distribution</h2>
+            <h2>Task Status Distribution</h2>
             <button
               type="button"
               className="text-text-muted hover:text-text-primary transition-colors"
@@ -326,10 +327,10 @@ export function Dashboard() {
       {/* Recent Tasks Table */}
       <div className="card">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-[15px] font-semibold">Recent Tasks</h2>
+          <h2>Recent Tasks</h2>
           <Link
             to="/tasks"
-            className="text-[13px] text-accent hover:text-accent-dark flex items-center gap-1 font-medium transition-colors"
+            className="flex items-center gap-1 text-sm font-medium text-accent transition-colors hover:text-accent-dark"
           >
             View all <ArrowRight size={13} />
           </Link>
@@ -346,46 +347,48 @@ export function Dashboard() {
             className="py-8"
           />
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Agent</th>
-                <th>Status</th>
-                <th>Duration</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {allTasks.slice(0, 10).map((task) => {
-                const seconds = secondsTaken(task, recentReadAt)
-                return (
-                  <tr key={task.id}>
-                    <td>
-                      <Link
-                        to={`/tasks/${task.id}`}
-                        className="text-[13px] font-medium text-text-primary hover:text-accent transition-colors"
-                      >
-                        {task.title}
-                      </Link>
-                    </td>
-                    <td className="text-text-secondary text-[13px]">
-                      {task.agent?.name ?? '—'}
-                    </td>
-                    <td>
-                      <StatusBadge status={task.status} />
-                    </td>
-                    <td className="whitespace-nowrap text-[13px] tabular-nums text-text-secondary">
-                      {seconds === null ? '—' : elapsedClock(seconds)}
-                    </td>
-                    <td className="text-text-muted text-[12px]">
-                      <RelativeTime timestamp={task.created_at} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Agent</th>
+                  <th>Status</th>
+                  <th>Duration</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allTasks.slice(0, 10).map((task) => {
+                  const seconds = secondsTaken(task, recentReadAt)
+                  return (
+                    <tr key={task.id}>
+                      <td>
+                        <Link
+                          to={`/tasks/${task.id}`}
+                          className="font-bold text-text-primary transition-colors hover:text-accent"
+                        >
+                          {task.title}
+                        </Link>
+                      </td>
+                      <td className="text-sm text-text-secondary">
+                        {task.agent?.name ?? '—'}
+                      </td>
+                      <td>
+                        <StatusBadge status={task.status} />
+                      </td>
+                      <td className="whitespace-nowrap text-sm tabular-nums text-text-secondary">
+                        {seconds === null ? '—' : elapsedClock(seconds)}
+                      </td>
+                      <td className="whitespace-nowrap text-sm text-text-secondary">
+                        <RelativeTime timestamp={task.created_at} />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

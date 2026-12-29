@@ -9,9 +9,9 @@ import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { TabSection } from '../../../components/ui/TabSection'
 import { EvidenceBadge } from '../../../components/evidence/EvidenceBadge'
-import { cn } from '../../../lib/utils'
 import type { ReleaseRecord } from '../../../types'
 import { useT } from '../../../i18n/context'
+import { Tag } from '../../../components/ui/Tag'
 
 /**
  * What we agreed to ship, as opposed to what is running.
@@ -69,7 +69,7 @@ export function ReleasesTab({ projectId }: { projectId: string }) {
       >
         {cutting && (
           <div className="mb-3 space-y-2 rounded-lg border border-border bg-surface-muted p-3">
-            <p className="text-[12px] text-text-muted">
+            <p className="text-sm text-text-secondary">
               Copies every service the environment runs, with its image, commit and BOM version,
               as they are now.
             </p>
@@ -110,7 +110,7 @@ export function ReleasesTab({ projectId }: { projectId: string }) {
         )}
 
         {isLoading ? (
-          <p className="py-8 text-center text-[13px] text-text-muted">Loading…</p>
+          <p className="py-8 text-center text-base text-text-secondary">Loading…</p>
         ) : items.length === 0 ? (
           <EmptyState
             icon={Rocket}
@@ -194,14 +194,14 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
   return (
     <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[14px] font-semibold text-text-primary">{release.name}</span>
+        <span className="font-bold text-text-primary">{release.name}</span>
         {release.candidate && (
-          <span className="rounded-full border border-border bg-bg px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+          <Tag className="font-mono text-sm font-normal">
             {release.candidate}
-          </span>
+          </Tag>
         )}
         {release.environment && (
-          <span className="text-[12px] text-text-muted">cut from {release.environment}</span>
+          <span className="text-sm text-text-secondary">cut from {release.environment}</span>
         )}
         {readiness && <ReadinessBadge readiness={readiness} />}
         <EvidenceBadge value="FACT" />
@@ -212,25 +212,25 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
         >
           {t('release.manifest.button', { env: 'UAT' })}
         </button>
-        <span className="text-[12px] text-text-muted">
+        <span className="text-sm text-text-secondary">
           {release.artifacts.length} services
         </span>
       </div>
 
       {proposal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setProposal(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4" onClick={() => setProposal(null)}>
           <div
             className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface p-4 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="mb-1 text-[13.5px] font-semibold text-text-primary">
+            <h2 className="mb-1 text-text-primary">
               {t('release.manifest.title', { release: proposal.release, env: proposal.target_environment.toUpperCase() })}
-            </p>
-            <p className="mb-3 font-mono text-[11px] text-text-muted">
+            </h2>
+            <p className="mb-3 font-mono text-sm text-text-secondary">
               {proposal.repository}:{proposal.path} · {proposal.base_branch}
               {proposal.base_commit ? ` @ ${proposal.base_commit.slice(0, 10)}` : ''}
             </p>
-            <p className="mb-2 text-[12px] text-text-secondary">
+            <p className="mb-2 text-sm text-text-secondary">
               {t('release.manifest.changes', {
                 n: String(proposal.changes.length),
                 u: String(proposal.unchanged),
@@ -238,15 +238,15 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
               })}
             </p>
             {proposal.changes.length === 0 ? (
-              <p className="text-[12.5px] text-text-muted">{t('release.manifest.none')}</p>
+              <p className="text-sm text-text-secondary">{t('release.manifest.none')}</p>
             ) : (
               <ul className="mb-2 space-y-1">
                 {proposal.changes.map((change) => (
-                  <li key={change.service} className="rounded border border-border bg-bg px-2 py-1 font-mono text-[11px]">
+                  <li key={change.service} className="rounded border border-border bg-bg px-2 py-1 font-mono text-sm">
                     <span className="font-semibold text-text-primary">{change.service}</span>
                     <br />
-                    <span className="text-red-700 line-through">{change.from}</span>{' '}
-                    <span className="text-green-700">{change.to}</span>
+                    <span className="text-bad-fg line-through">{change.from}</span>{' '}
+                    <span className="text-good-fg">{change.to}</span>
                   </li>
                 ))}
               </ul>
@@ -254,7 +254,7 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
             {proposal.skipped.length > 0 && (
               <ul className="mb-2 space-y-0.5">
                 {proposal.skipped.map((skip) => (
-                  <li key={skip.service} className="text-[11px] text-amber-700">
+                  <li key={skip.service} className="text-sm text-warning-fg">
                     {skip.service}: {skip.why}
                   </li>
                 ))}
@@ -294,40 +294,36 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
       {scope && (
         <div className="mt-2 rounded-md border border-border bg-bg px-2.5 py-2">
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <span className="text-xs font-semibold text-text-secondary">
               {t('release.scope.title')}
             </span>
-            <span
-              className={cn(
-                'rounded-full border px-2 py-0.5 text-[10.5px] font-medium',
-                scope.verdict === 'READY'
-                  ? 'border-green-300 bg-green-50 text-green-800'
-                  : 'border-amber-300 bg-amber-50 text-amber-800'
-              )}
+            <Tag
+              tone={scope.verdict === 'READY' ? 'good' : 'warning'}
+              icon={scope.verdict === 'READY' ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
             >
               {t('release.scope.ready', { ready: String(scope.ready), total: String(scope.total) })}
-            </span>
+            </Tag>
             <EvidenceBadge value="POLICY" />
           </div>
           {scope.changes.length === 0 ? (
-            <p className="text-[12px] text-text-muted">{t('release.scope.empty')}</p>
+            <p className="text-sm text-text-secondary">{t('release.scope.empty')}</p>
           ) : (
             <ul className="space-y-1">
               {scope.changes.map((change) => (
-                <li key={change.id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <li key={change.id} className="flex flex-wrap items-center gap-2">
                   {change.ready ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-status-done" />
                   ) : (
-                    <span className="h-1.5 w-1.5 rounded-full border border-amber-400 bg-amber-100" />
+                    <span className="h-1.5 w-1.5 rounded-full border border-status-waiting bg-warning-bg" />
                   )}
-                  <Link to={`/change-sets/${change.id}`} className="font-medium text-text-primary hover:text-accent">
+                  <Link to={`/change-sets/${change.id}`} className="font-bold text-text-primary hover:text-accent">
                     {change.work_item_ref ?? change.title}
                   </Link>
-                  <span className="rounded-full border border-border bg-surface px-1.5 py-0.5 text-[10.5px] text-text-secondary">
+                  <Tag>
                     {change.state}
-                  </span>
+                  </Tag>
                   <button
-                    className="text-[11px] text-text-muted hover:text-red-700"
+                    className="text-sm text-text-secondary hover:text-danger-fg"
                     title={t('release.scope.remove')}
                     onClick={() => updateScope.mutate({ remove: [change.id] })}
                   >
@@ -339,7 +335,7 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
           )}
           {candidates.length > 0 && (
             <select
-              className="mt-2 rounded-md border border-border bg-surface px-2 py-1 text-[12px] text-text-secondary"
+              className="mt-2 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text-secondary"
               value=""
               disabled={updateScope.isPending}
               onChange={(event) => {
@@ -360,7 +356,7 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
       {readiness && (readiness.reasons?.length ?? 0) > 0 && (
         <ul className="mt-1.5 space-y-0.5">
           {readiness.reasons!.map((reason) => (
-            <li key={reason} className="text-[12px] text-amber-800">
+            <li key={reason} className="text-sm text-warning-fg">
               · {reason}
             </li>
           ))}
@@ -368,7 +364,7 @@ function ReleaseRow({ release }: { release: ReleaseRecord }) {
       )}
 
       {drift && (
-        <p className="mt-1.5 text-[12px] text-text-muted">
+        <p className="mt-1.5 text-sm text-text-secondary">
           {drift.moved.length === 0 && drift.added.length === 0 ? (
             <>
               {drift.environment} has not moved since this was cut.
@@ -394,16 +390,15 @@ function ReadinessBadge({ readiness }: { readiness: { status: string; risk?: str
   // them is how a release goes out on evidence nobody checked.
   const style =
     readiness.status === 'PASS'
-      ? { className: 'border-accent/30 bg-accent-light text-accent', icon: CheckCircle2, label: 'Ready' }
+      ? { tone: 'good' as const, icon: CheckCircle2, label: 'Ready' }
       : readiness.status === 'UNKNOWN'
-        ? { className: 'border-border bg-surface-muted text-text-muted', icon: HelpCircle, label: 'Not enough evidence' }
-        : { className: 'border-amber-200 bg-amber-50 text-amber-800', icon: AlertTriangle, label: 'Blocked' }
+        ? { tone: 'quiet' as const, icon: HelpCircle, label: 'Not enough evidence' }
+        : { tone: 'warning' as const, icon: AlertTriangle, label: 'Blocked' }
   const Icon = style.icon
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium', style.className)}>
-      <Icon size={11} />
+    <Tag tone={style.tone} icon={<Icon size={12} />}>
       {style.label}
-      {readiness.risk && <span className="opacity-70">· risk {readiness.risk}</span>}
-    </span>
+      {readiness.risk && <span>· risk {readiness.risk}</span>}
+    </Tag>
   )
 }

@@ -79,6 +79,8 @@ import type {
   ProjectSlackChannelCreateRequest,
   SlackChannelOption,
 } from '../../types'
+import { Tag, type Tone } from '../../components/ui/Tag'
+import { ActiveTag } from '../../components/ui/ActiveTag'
 
 const SLUG_REGEX = /^[a-z0-9-]+$/
 
@@ -219,7 +221,7 @@ export function ProjectWorkspace() {
 
   if (isLoading) {
     return (
-      <div className="py-20 text-center text-text-muted text-[13px]">
+      <div className="py-20 text-center text-text-secondary text-base">
         Loading project...
       </div>
     )
@@ -228,8 +230,8 @@ export function ProjectWorkspace() {
   if (isError || !project) {
     return (
       <div className="py-20 text-center">
-        <p className="text-[14px] font-semibold text-text-primary">Project not found</p>
-        <p className="mt-1 text-[13px] text-text-muted">
+        <p className="text-base font-semibold text-text-primary">Project not found</p>
+        <p className="mt-1 text-base text-text-secondary">
           It may have been removed, or it belongs to another workspace.
         </p>
         <Link to="/projects" className="btn btn-secondary mt-4">
@@ -323,7 +325,7 @@ function ProjectWorkspaceView({
       <div className="px-4 py-5 sm:px-6 lg:pl-8 lg:pr-6">
         <Link
           to="/projects"
-          className="mb-4 inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary"
+          className="mb-4 inline-flex items-center gap-1 text-text-secondary hover:text-text-primary"
         >
           <ArrowLeft size={13} /> Back to Projects
         </Link>
@@ -332,24 +334,13 @@ function ProjectWorkspaceView({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate">{project.name}</h1>
-              <span className="rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] font-semibold text-accent">
-                Software system
-              </span>
-              <span
-                className={cn(
-                  'text-[12px] px-2 py-0.5 rounded-full',
-                  project.is_active
-                    ? 'bg-green-50 text-green-700'
-                    : 'bg-gray-100 text-gray-500'
-                )}
-              >
-                {project.is_active ? 'Active' : 'Inactive'}
-              </span>
+              <Tag>Software system</Tag>
+              <ActiveTag active={project.is_active} />
               <SnapshotPill status={snapshotStatus} completedAt={snapshotCompletedAt} />
             </div>
-            <p className="text-[13px] text-text-muted font-mono">{project.slug}</p>
+            <p className="text-sm text-text-secondary font-mono">{project.slug}</p>
             {project.description && (
-              <p className="mt-1 max-w-2xl text-[13px] text-text-secondary">{project.description}</p>
+              <p className="mt-1 max-w-2xl text-text-secondary">{project.description}</p>
             )}
           </div>
           <div className="flex flex-shrink-0 items-center gap-2">
@@ -409,14 +400,14 @@ function ProjectWorkspaceView({
 
 // ─── Workspace chrome ─────────────────────────────────────────────────────────
 
-const SNAPSHOT_LABELS: Record<string, { label: string; className: string }> = {
-  completed: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
-  fresh: { label: 'Snapshot fresh', className: 'border-green-200 bg-green-50 text-green-700' },
-  running: { label: 'Scanning…', className: 'border-accent/30 bg-accent-light text-accent' },
-  queued: { label: 'Scan queued', className: 'border-accent/30 bg-accent-light text-accent' },
-  stale: { label: 'Snapshot stale', className: 'border-amber-200 bg-amber-50 text-amber-700' },
-  failed: { label: 'Scan failed', className: 'border-red-200 bg-red-50 text-red-700' },
-  never_scanned: { label: 'Never scanned', className: 'border-border bg-surface-muted text-text-muted' },
+const SNAPSHOT_LABELS: Record<string, { label: string; tone: Tone }> = {
+  completed: { label: 'Snapshot fresh', tone: 'good' },
+  fresh: { label: 'Snapshot fresh', tone: 'good' },
+  running: { label: 'Scanning…', tone: 'running' },
+  queued: { label: 'Scan queued', tone: 'quiet' },
+  stale: { label: 'Snapshot stale', tone: 'warning' },
+  failed: { label: 'Scan failed', tone: 'bad' },
+  never_scanned: { label: 'Never scanned', tone: 'quiet' },
 }
 
 /**
@@ -433,21 +424,15 @@ function SnapshotPill({ status, completedAt }: { status: string; completedAt?: s
   const age = completedAt ? now - new Date(completedAt).getTime() : null
   const isScanned = status === 'completed' || status === 'fresh'
   const label = isScanned && age !== null ? `Scanned ${formatAge(age)}` : meta.label
-  const className =
-    isScanned && age !== null && age > 24 * 3_600_000
-      ? 'border-amber-200 bg-amber-50 text-amber-700'
-      : meta.className
+  const isOld = isScanned && age !== null && age > 24 * 3_600_000
   return (
-    <span
+    <Tag
+      tone={isOld ? 'warning' : meta.tone}
+      icon={<Radar size={12} />}
       title={completedAt ? `Last scan completed ${new Date(completedAt).toLocaleString()}` : undefined}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
-        className
-      )}
     >
-      <Radar size={10} />
       {label}
-    </span>
+    </Tag>
   )
 }
 
@@ -493,32 +478,23 @@ function ProjectSectionNav({
       className="mb-5 lg:mb-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto"
     >
       {/* Mobile: single horizontal strip so the rail never eats vertical space */}
-      <div className="-mx-4 overflow-x-auto px-4 pb-1 lg:hidden">
-        <div className="flex w-max items-center gap-1 border-b border-border">
-          {allItems.map((item) => (
-            <NavLink
-              key={item.key}
-              to={`/projects/${projectId}/${item.key}`}
-              className={({ isActive }) =>
-                cn(
-                  '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px] transition-colors',
-                  isActive
-                    ? 'border-accent font-medium text-text-primary'
-                    : 'border-transparent text-text-secondary hover:text-text-primary'
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
+      <div className="tab-list lg:hidden">
+        {allItems.map((item) => (
+          <NavLink
+            key={item.key}
+            to={`/projects/${projectId}/${item.key}`}
+            className={({ isActive }) => cn('tab transition-colors', isActive && 'tab-selected')}
+          >
+            {item.label}
+          </NavLink>
+        ))}
       </div>
 
       {/* Desktop: grouped rail */}
       <div className="hidden lg:block">
         {sections.map((group) => (
           <div key={group.label} className="mb-4 last:mb-0">
-            <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+            <p className="mb-1 px-2.5 text-xs font-semibold text-text-muted">
               {group.label}
             </p>
             <div className="space-y-px">
@@ -531,19 +507,17 @@ function ProjectSectionNav({
                     title={item.hint}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-[13px] transition-colors',
+                        'flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 transition-colors',
                         isActive
-                          ? 'bg-accent-light font-semibold text-accent ring-1 ring-accent/20'
-                          : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
+                          ? 'bg-accent-light font-bold text-accent ring-1 ring-inset ring-accent/[0.14]'
+                          : 'font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary'
                       )
                     }
                   >
                     <item.icon size={14} className="flex-shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {count != null && count > 0 && (
-                      <span className="rounded-full border border-border bg-bg px-1.5 text-[10px] text-text-muted">
-                        {count}
-                      </span>
+                      <span className="tab-count">{count}</span>
                     )}
                   </NavLink>
                 )
@@ -693,7 +667,7 @@ export function ProjectSettingsSection() {
               <div className="form-group">
                 <label className="form-label">Slug</label>
                 <input
-                  className="input font-mono text-[13px] bg-bg text-text-muted"
+                  className="input font-mono text-sm bg-bg text-text-secondary"
                   readOnly
                   {...register('slug')}
                 />
@@ -712,7 +686,7 @@ export function ProjectSettingsSection() {
 
             <div className="form-group">
               <label className="form-label">Conventions (Markdown)</label>
-              <p className="text-[11px] text-text-muted mb-1">
+              <p className="text-sm text-text-secondary mb-1">
                 Project-wide coding conventions injected into each task context
               </p>
               <textarea
@@ -730,7 +704,7 @@ export function ProjectSettingsSection() {
                   className="w-4 h-4 accent-accent"
                   {...register('is_active')}
                 />
-                <span className="text-[13px] text-text-primary">Active</span>
+                <span className="text-text-primary">Active</span>
               </label>
             </div>
 
@@ -872,9 +846,9 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
         title={t('repositories.title')}
         description="Repositories that belong to this project"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {total > 0 && (
-              <span className="hidden text-[12px] text-text-muted sm:inline">
+              <span className="hidden text-sm text-text-secondary sm:inline">
                 {total} {total === 1 ? 'repository' : 'repositories'}
                 {query ? ' matching' : ''}
               </span>
@@ -900,12 +874,12 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
           }}
         />
         {isLoading ? (
-          <div className="py-10 text-center text-text-muted text-[13px]">
+          <div className="py-10 text-center text-text-secondary text-base">
             Loading repositories...
           </div>
         ) : repositories.length === 0 ? (
           query ? (
-            <p className="py-10 text-center text-[13px] text-text-muted">
+            <p className="py-10 text-center text-base text-text-secondary">
               No repository matches “{query}”.
             </p>
           ) : (
@@ -921,51 +895,44 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
             {repositories.map((repo) => (
               <div
                 key={repo.id}
-                className="flex items-start justify-between gap-4 rounded-lg border border-border bg-bg/50 px-4 py-3"
+                className="flex items-start justify-between gap-4 rounded-lg border border-border px-4 py-3"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <Link
                       to={`/projects/${projectId}/repositories/${repo.id}`}
-                      className="text-[14px] font-semibold text-text-primary hover:text-accent"
+                      className="font-bold text-text-primary hover:text-accent"
                     >
                       {repo.name}
                     </Link>
-                    <code className="rounded bg-bg border border-border px-1.5 py-0.5 text-[11px] font-mono text-text-secondary">
+                    <code className="rounded bg-bg border border-border px-1.5 text-sm font-mono text-text-secondary">
                       {repo.slug}
                     </code>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent/20 bg-accent-light px-2 py-0.5 text-[11px] text-accent">
-                      <GitBranch size={10} />
-                      {repo.default_branch}
-                    </span>
+                    <Tag icon={<GitBranch size={12} />}>{repo.default_branch}</Tag>
                     {current?.repositories?.find((item) => item.repository_id === repo.id)?.commit_sha && (
-                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+                      <Tag className="font-mono text-sm font-normal">
                         {current.repositories.find((item) => item.repository_id === repo.id)!.commit_sha.slice(0, 10)}
-                      </span>
+                      </Tag>
                     )}
                     {repo.tech_stack && (
-                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+                      <Tag>
                         {repo.tech_stack}
-                      </span>
+                      </Tag>
                     )}
                     {repo.roles?.includes(MANIFEST_ROLE) && (
-                      <span
-                        className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] font-medium text-accent"
-                        title={t('repositories.role.manifests.hint')}
-                      >
-                        <FileCode2 size={10} />
+                      <Tag icon={<FileCode2 size={12} />} title={t('repositories.role.manifests.hint')}>
                         {t('repositories.role.manifests')}
-                      </span>
+                      </Tag>
                     )}
                   </div>
                   <a
                     href={repo.repo_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[12px] text-text-muted hover:text-text-secondary truncate max-w-xs"
+                    className="flex w-fit max-w-full items-center gap-1 text-sm text-text-secondary hover:text-text-primary"
                   >
-                    <ExternalLink size={10} />
-                    {repo.repo_url.replace(/^https?:\/\//, '')}
+                    <ExternalLink size={10} className="flex-shrink-0" />
+                    <span className="truncate">{repo.repo_url.replace(/^https?:\/\//, '')}</span>
                   </a>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
@@ -984,7 +951,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
             ))}
             {pageCount > 1 && (
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[12px] text-text-muted">
+                <span className="text-sm text-text-secondary">
                   Rows {page * REPO_PAGE_SIZE + 1}–
                   {Math.min((page + 1) * REPO_PAGE_SIZE, total)} of {total}
                 </span>
@@ -996,7 +963,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
                   >
                     Previous
                   </button>
-                  <span className="text-[12px] text-text-muted">
+                  <span className="text-sm text-text-secondary">
                     {page + 1} / {pageCount}
                   </span>
                   <button
@@ -1055,7 +1022,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
             <div className="form-group">
               <label className="form-label">Slug *</label>
               <input
-                className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''}`}
+                className={`input font-mono text-sm ${errors.slug ? 'input-error' : ''}`}
                 {...register('slug')}
               />
               {errors.slug && <p className="form-error">{errors.slug.message}</p>}
@@ -1096,7 +1063,7 @@ function ProjectRepositoriesTab({ projectId }: { projectId: string }) {
 
           <div className="form-group">
             <label className="form-label">Repository Conventions (Markdown)</label>
-            <p className="text-[11px] text-text-muted mb-1">
+            <p className="text-sm text-text-secondary mb-1">
               Repository-specific conventions — supplements project-wide conventions
             </p>
             <textarea
@@ -1178,7 +1145,7 @@ function ProjectAgentsTab({
       }
     >
       {assigned.length === 0 && !addOpen ? (
-        <p className="text-[13px] text-text-muted py-4 text-center">
+        <p className="text-base text-text-secondary py-4 text-center">
           No agents assigned yet
         </p>
       ) : (
@@ -1191,17 +1158,17 @@ function ProjectAgentsTab({
               <div className="flex items-center gap-3">
                 <AgentAvatar slug={agent.slug} name={agent.name} size="sm" />
                 <div>
-                  <p className="text-[13px] font-medium">{agent.name}</p>
-                  <p className="text-[11px] font-mono text-text-muted">
+                  <p className="font-bold">{agent.name}</p>
+                  <p className="text-sm font-mono text-text-secondary">
                     {agent.slug}
                     {agent.role && (
-                      <span className="ml-2 text-text-secondary">· {agent.role}</span>
+                      <span className="ml-2">· {agent.role}</span>
                     )}
                   </p>
                 </div>
               </div>
               <button
-                className="btn btn-secondary btn-sm text-red-600"
+                className="btn btn-secondary btn-sm text-danger-fg"
                 onClick={() => removeMutation.mutate(agent.id)}
               >
                 <Trash2 size={12} />
@@ -1329,7 +1296,7 @@ function ProjectConnectionsTab({ projectId }: { projectId: string }) {
       }
     >
       {overrides.length === 0 && !addOpen ? (
-        <p className="text-[13px] text-text-muted py-4 text-center">
+        <p className="text-base text-text-secondary py-4 text-center">
           No connection overrides configured
         </p>
       ) : (
@@ -1341,17 +1308,17 @@ function ProjectConnectionsTab({ projectId }: { projectId: string }) {
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <p className="text-[13px] font-medium">{conn.connection_label}</p>
-                  <span className="text-[11px] px-1.5 py-0.5 bg-bg border border-border rounded text-text-muted capitalize">
+                  <p className="font-bold">{conn.connection_label}</p>
+                  <Tag className="capitalize">
                     {conn.purpose}
-                  </span>
+                  </Tag>
                 </div>
-                <p className="text-[12px] text-text-muted">
+                <p className="text-sm text-text-secondary">
                   {conn.connection_provider}
                 </p>
               </div>
               <button
-                className="btn btn-secondary btn-sm text-red-600"
+                className="btn btn-secondary btn-sm text-danger-fg"
                 onClick={() =>
                   removeMutation.mutate(conn.purpose as ConnectionPurpose)
                 }
@@ -1449,7 +1416,7 @@ function ProjectTasksTab({
       }
     >
       {isLoading ? (
-        <div className="px-5 py-10 text-center text-text-muted text-[13px]">
+        <div className="px-5 py-10 text-center text-text-secondary text-base">
           Loading tasks...
         </div>
       ) : tasks.length === 0 ? (
@@ -1475,21 +1442,21 @@ function ProjectTasksTab({
                 <td>
                   <Link
                     to={`/tasks/${task.id}`}
-                    className="text-[13px] font-medium text-text-primary hover:text-accent transition-colors"
+                    className="font-bold text-text-primary hover:text-accent transition-colors"
                   >
                     {task.title}
                   </Link>
                 </td>
-                <td className="text-text-secondary text-[13px]">
+                <td className="text-sm text-text-secondary">
                   {task.agent?.name ?? '—'}
                 </td>
                 <td>
                   <StatusBadge status={task.status} />
                 </td>
-                <td className="text-[12px] text-text-muted">
+                <td className="text-sm text-text-secondary">
                   {task.repository?.name ?? '—'}
                 </td>
-                <td className="text-text-muted text-[12px]">
+                <td className="whitespace-nowrap text-sm text-text-secondary">
                   <RelativeTime timestamp={task.created_at} />
                 </td>
               </tr>
@@ -1618,7 +1585,7 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
         </button>
       }    >
       {isLoading ? (
-        <div className="py-8 text-center text-text-muted text-[13px]">Loading...</div>
+        <div className="py-8 text-center text-text-secondary text-base">Loading...</div>
       ) : !channels || channels.length === 0 ? (
         <EmptyState
           title={t('settings.slack.none')}
@@ -1639,24 +1606,24 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
             <tbody>
               {channels.map((ch: ProjectSlackChannel) => (
                 <tr key={ch.id} className="hover:bg-surface-muted">
-                  <td className="text-[13px] font-medium text-text-primary">
+                  <td className="font-bold text-text-primary">
                     {ch.channel_name ?? ch.channel_id}
                   </td>
-                  <td className="text-[13px] text-text-secondary">
+                  <td className="text-sm text-text-secondary">
                     {getConnectionLabel(ch.connection_id)}
                   </td>
                   <td>
                     {ch.is_default_outbound ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                      <Tag>
                         ★ Default
-                      </span>
+                      </Tag>
                     ) : (
-                      <span className="text-[12px] text-text-muted">—</span>
+                      <span className="text-sm text-text-secondary">—</span>
                     )}
                   </td>
                   <td>
                     <button
-                      className="btn btn-secondary btn-sm text-red-600"
+                      className="btn btn-secondary btn-sm text-danger-fg"
                       onClick={() => {
                         if (confirm('Remove this channel?')) deleteMutation.mutate(ch.id)
                       }}
@@ -1668,7 +1635,7 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
               ))}
             </tbody>
           </table>
-          <p className="text-[12px] text-text-muted mt-3 flex items-center gap-1.5">
+          <p className="text-sm text-text-secondary mt-3 flex items-center gap-1.5">
             <Info size={12} />
             A Slack channel can only be linked to one project. Both task intake and outbound notification channels are configured here.
           </p>
@@ -1702,7 +1669,7 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
       >
         <div className="space-y-4">
           {slackConnections.length === 0 ? (
-            <div className="rounded-[8px] bg-amber-50 border border-amber-200 px-3 py-2.5 text-[13px] text-amber-800">
+            <div className="note note-warning">
               Önce bir Slack bağlantısı oluşturun.
             </div>
           ) : (
@@ -1727,11 +1694,11 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
                 <div className="form-group">
                   <label className="form-label">Channel</label>
                   {loadingChannels ? (
-                    <p className="text-[13px] text-text-muted">Loading channels...</p>
+                    <p className="text-base text-text-secondary">Loading channels...</p>
                   ) : listError ? (
-                    <p className="text-[13px] text-red-600">{listError}</p>
+                    <p className="text-base text-bad-fg">{listError}</p>
                   ) : channelOptions.length === 0 ? (
-                    <p className="text-[13px] text-text-muted">No channels found.</p>
+                    <p className="text-base text-text-secondary">No channels found.</p>
                   ) : (
                     <select
                       className="select"
@@ -1759,9 +1726,9 @@ function ProjectSlackChannelsTab({ projectId }: { projectId: string }) {
                     checked={isDefaultOutbound}
                     onChange={(e) => setIsDefaultOutbound(e.target.checked)}
                   />
-                  <span className="text-[13px] text-text-primary">Set as default outbound channel</span>
+                  <span className="text-text-primary">Set as default outbound channel</span>
                 </label>
-                <p className="text-[11px] text-text-muted mt-1 ml-6">
+                <p className="text-sm text-text-secondary mt-1 ml-6">
                   Tasks created outside of Slack will send completion notifications to this channel.
                 </p>
               </div>

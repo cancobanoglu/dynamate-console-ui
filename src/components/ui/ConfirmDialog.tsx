@@ -26,16 +26,16 @@ export function ConfirmDialog({
   const t = useT()
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim p-4" onClick={onCancel}>
       <div
         className="w-full max-w-md rounded-xl border border-border bg-surface p-4 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-2 flex items-center gap-2">
-          <ShieldAlert size={16} className="text-amber-600" />
-          <span className="text-[13.5px] font-semibold text-text-primary">{t('confirm.title')}</span>
+          <ShieldAlert size={16} className="text-warning-fg" />
+          <span className="text-base font-bold text-text-primary">{t('confirm.title')}</span>
         </div>
-        <p className="mb-4 text-[12.5px] leading-relaxed text-text-secondary">{body}</p>
+        <p className="mb-4 text-base text-text-secondary">{body}</p>
         <div className="flex items-center justify-end gap-2">
           <button className="btn btn-secondary btn-sm" onClick={onCancel} disabled={busy}>
             {t('confirm.cancel')}

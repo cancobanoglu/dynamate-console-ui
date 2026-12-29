@@ -149,30 +149,30 @@ export function SystemMap({ projectId }: SystemMapProps) {
             {focus ? `Exit focus: ${focus.name}` : 'Clear'}
           </button>
         )}
-        <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-text-secondary">
+        <label className="flex cursor-pointer items-center gap-1.5 text-sm text-text-secondary">
           <input
             type="checkbox"
             checked={includeExternal}
             onChange={(e) => setIncludeExternal(e.target.checked)}
           />
           External deps
-          {stats && <span className="text-text-muted">({stats.external_entities})</span>}
+          {stats && <span>({stats.external_entities})</span>}
         </label>
         {unresolvedCount > 0 && (
           <button
             type="button"
             onClick={() => setHighlightUnresolved((v) => !v)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition',
               highlightUnresolved
-                ? 'border-red-300 bg-red-50 text-red-700'
-                : 'border-border bg-bg/50 text-text-secondary hover:border-red-200'
+                ? 'border-danger-border bg-bad-bg text-bad-fg'
+                : 'border-border text-text-secondary hover:border-danger-border'
             )}
             title="Dependencies whose effective version the scan could not determine"
           >
             <AlertTriangle size={11} />
             {unresolvedCount} unresolved
-            <span className="text-text-muted">
+            <span>
               ({Math.round((unresolvedCount / Math.max(1, dependencyEdgeCount)) * 100)}%)
             </span>
           </button>
@@ -200,8 +200,8 @@ export function SystemMap({ projectId }: SystemMapProps) {
               type="button"
               onClick={() => toggle(entityKinds, kind, setEntityKinds)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
-                on ? 'border-border-strong bg-surface text-text-primary' : 'border-border bg-bg/50 text-text-muted'
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition',
+                on ? 'border-border-strong bg-surface text-text-primary' : 'border-border text-text-muted'
               )}
               title={style.description}
             >
@@ -210,7 +210,7 @@ export function SystemMap({ projectId }: SystemMapProps) {
                 style={{ background: on ? style.color : 'transparent', border: `1.5px solid ${style.color}` }}
               />
               {style.label}
-              <span className="text-text-muted">{count}</span>
+              <span className="font-normal tabular-nums">{count}</span>
             </button>
           )
         })}
@@ -226,8 +226,8 @@ export function SystemMap({ projectId }: SystemMapProps) {
               type="button"
               onClick={() => toggle(edgeKinds, kind, setEdgeKinds)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
-                on ? 'border-border-strong bg-surface text-text-primary' : 'border-border bg-bg/50 text-text-muted'
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition',
+                on ? 'border-border-strong bg-surface text-text-primary' : 'border-border text-text-muted'
               )}
               title={style.description}
             >
@@ -240,7 +240,7 @@ export function SystemMap({ projectId }: SystemMapProps) {
                 />
               </svg>
               {style.label}
-              <span className="text-text-muted">{count}</span>
+              <span className="font-normal tabular-nums">{count}</span>
             </button>
           )
         })}
@@ -249,9 +249,9 @@ export function SystemMap({ projectId }: SystemMapProps) {
       {!showing && search.trim().length > 1 && (
         <div className="rounded-lg border border-border bg-surface p-2">
           {candidates.isLoading ? (
-            <p className="px-2 py-1.5 text-[12.5px] text-text-muted">Looking…</p>
+            <p className="px-2 py-1.5 text-sm text-text-secondary">Looking…</p>
           ) : (candidates.data?.nodes?.length ?? 0) === 0 ? (
-            <p className="px-2 py-1.5 text-[12.5px] text-text-muted">
+            <p className="px-2 py-1.5 text-sm text-text-secondary">
               Nothing in the snapshot matches “{search.trim()}”.
             </p>
           ) : (
@@ -262,9 +262,9 @@ export function SystemMap({ projectId }: SystemMapProps) {
                     className="flex w-full items-baseline gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-muted"
                     onClick={() => setFocus({ key: node.stable_key, name: node.name })}
                   >
-                    <span className="text-[13px] font-medium text-text-primary">{node.name}</span>
-                    <span className="font-mono text-[11px] text-text-muted">{node.kind}</span>
-                    <span className="truncate font-mono text-[11px] text-text-muted">
+                    <span className="font-bold text-text-primary">{node.name}</span>
+                    <span className="font-mono text-sm text-text-secondary">{node.kind}</span>
+                    <span className="truncate font-mono text-sm text-text-secondary">
                       {node.qualified_name}
                     </span>
                   </button>
@@ -279,22 +279,22 @@ export function SystemMap({ projectId }: SystemMapProps) {
         {/* Canvas */}
         <div className="relative h-[min(72vh,780px)] min-h-[520px] flex-1 overflow-hidden rounded-lg border border-border bg-canvas">
           {graphQuery.isLoading ? (
-            <div className="flex h-full items-center justify-center text-[13px] text-text-muted">
+            <div className="flex h-full items-center justify-center text-base text-text-secondary">
               <Radar size={14} className="mr-2 animate-pulse" />
               Loading the graph…
             </div>
           ) : graphQuery.isError ? (
-            <div className="flex h-full items-center justify-center px-6 text-center text-[13px] text-text-muted">
+            <div className="flex h-full items-center justify-center px-6 text-center text-base text-text-secondary">
               No published snapshot yet — run a scan, and the map draws itself from it.
             </div>
           ) : !showing ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
               <Search size={20} className="text-text-muted" />
               <div>
-                <p className="text-[14px] font-medium text-text-primary">
+                <p className="font-bold text-text-primary">
                   What do you want to see?
                 </p>
-                <p className="mx-auto mt-1 max-w-[46ch] text-[12.5px] text-text-muted">
+                <p className="mx-auto mt-1 max-w-[46ch] text-sm text-text-secondary">
                   Search above and pick a component — the graph draws its neighbourhood.
                   {stats?.entities_by_kind && (
                     <> There are {Object.values(stats.entities_by_kind).reduce((a, b) => a + b, 0)} to
@@ -321,10 +321,10 @@ export function SystemMap({ projectId }: SystemMapProps) {
             />
           )}
 
-          <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-text-muted">
+          <div className="pointer-events-none absolute bottom-2 left-3 text-xs text-text-muted">
             {nodes.length} nodes · {edges.length} edges
-            {graph?.truncated && <span className="text-amber-600"> · truncated</span>}
-            <span className="ml-2 opacity-70">⌘/ctrl + scroll to zoom · drag to move · double-click to focus</span>
+            {graph?.truncated && <span className="text-warning-fg"> · truncated</span>}
+            <span className="ml-2">⌘/ctrl + scroll to zoom · drag to move · double-click to focus</span>
           </div>
 
           {showLegend && <Legend onClose={() => setShowLegend(false)} />}
@@ -347,16 +347,16 @@ export function SystemMap({ projectId }: SystemMapProps) {
 
 function Legend({ onClose }: { onClose: () => void }) {
   return (
-    <div className="absolute right-3 top-3 w-56 rounded-lg border border-border bg-surface/95 p-3 shadow-sm backdrop-blur">
+    <div className="absolute right-3 top-3 w-56 rounded-lg border border-border bg-surface p-3 shadow-sm">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">Ontology</p>
+        <p className="font-bold text-text-primary">Ontology</p>
         <button onClick={onClose} className="text-text-muted hover:text-text-primary">
           <X size={12} />
         </button>
       </div>
       <ul className="space-y-1">
         {Object.entries(ENTITY_STYLES).map(([kind, style]) => (
-          <li key={kind} className="flex items-center gap-2 text-[11px] text-text-secondary">
+          <li key={kind} className="flex items-center gap-2 text-xs text-text-secondary">
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: style.color }} />
             {style.label}
           </li>
@@ -365,7 +365,7 @@ function Legend({ onClose }: { onClose: () => void }) {
       <div className="my-2 h-px bg-border" />
       <ul className="space-y-1">
         {Object.entries(EDGE_STYLES).map(([kind, style]) => (
-          <li key={kind} className="flex items-center gap-2 text-[11px] text-text-secondary">
+          <li key={kind} className="flex items-center gap-2 text-xs text-text-secondary">
             <svg width="16" height="6" className="shrink-0">
               <line
                 x1="0" y1="3" x2="16" y2="3"
@@ -379,7 +379,7 @@ function Legend({ onClose }: { onClose: () => void }) {
         ))}
       </ul>
       <div className="my-2 h-px bg-border" />
-      <p className="text-[10px] leading-relaxed text-text-secondary">
+      <p className="text-xs text-text-secondary">
         Hollow nodes live outside this system. Node size grows with how many things
         connect to it.
       </p>
@@ -410,27 +410,27 @@ function NodeDetail({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: style.color }} />
-            <span className="text-[11px] font-medium text-text-muted">{style.label}</span>
+            <span className="text-xs font-semibold text-text-secondary">{style.label}</span>
           </div>
-          <p className="mt-0.5 break-words text-[14px] font-semibold text-text-primary">{node.name}</p>
+          <p className="mt-0.5 break-words font-bold text-text-primary">{node.name}</p>
         </div>
         <button onClick={onClose} className="text-text-muted hover:text-text-primary">
           <X size={14} />
         </button>
       </div>
 
-      <dl className="space-y-1.5 text-[12px]">
+      <dl className="space-y-1.5 text-sm">
         {node.qualified_name && (
           <Row label="Coordinate">
-            <code className="break-all text-[11px]">{node.qualified_name}</code>
+            <code className="break-all font-mono text-sm">{node.qualified_name}</code>
           </Row>
         )}
-        {node.version && <Row label="Version"><code className="text-[11px]">{node.version}</code></Row>}
-        {node.path && <Row label="Path"><code className="break-all text-[11px]">{node.path}</code></Row>}
+        {node.version && <Row label="Version"><code className="font-mono text-sm">{node.version}</code></Row>}
+        {node.path && <Row label="Path"><code className="break-all font-mono text-sm">{node.path}</code></Row>}
         <Row label="Evidence"><EvidenceBadge value={node.class} /></Row>
         {node.external && (
           <Row label="Scope">
-            <span className="text-text-muted">External — referenced, not scanned</span>
+            <span>External — referenced, not scanned</span>
           </Row>
         )}
       </dl>
@@ -449,8 +449,8 @@ function NodeDetail({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-2">
-      <dt className="w-20 shrink-0 text-text-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 text-text-secondary">{children}</dd>
+      <dt className="w-20 shrink-0 text-text-secondary">{label}</dt>
+      <dd className="min-w-0 flex-1 text-text-primary">{children}</dd>
     </div>
   )
 }
@@ -469,7 +469,7 @@ function EdgeList({
   if (items.length === 0) return null
   return (
     <div className="mt-4">
-      <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text-secondary">
         <Layers size={11} />
         {title} ({items.length})
       </p>
@@ -478,21 +478,21 @@ function EdgeList({
           const other = nodeById.get(edge[otherSide])
           const state = edge.version_state ? VERSION_STATE_STYLES[edge.version_state] : null
           return (
-            <li key={edge.id} className="rounded border border-border bg-bg/40 px-2 py-1.5 text-[11px]">
+            <li key={edge.id} className="rounded border border-border px-2 py-1.5 text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-text-secondary">{other?.name ?? '—'}</span>
-                <span className="shrink-0 text-text-muted">{edgeStyle(edge.kind).label}</span>
+                <span className="truncate text-text-primary">{other?.name ?? '—'}</span>
+                <span className="shrink-0 text-xs text-text-secondary">{edgeStyle(edge.kind).label}</span>
               </div>
               {(edge.version || state) && (
                 <div className="mt-0.5 flex items-center gap-1.5">
-                  {edge.version && <code className="text-[10px] text-text-muted">{edge.version}</code>}
+                  {edge.version && <code className="font-mono text-sm text-text-secondary">{edge.version}</code>}
                   {state && (
-                    <span className="text-[10px] font-medium" style={{ color: state.color }}>
+                    <span className="text-xs font-semibold" style={{ color: state.color }}>
                       {state.label}
                     </span>
                   )}
                   {edge.declaration_count > 1 && (
-                    <span className="text-[10px] text-text-muted">
+                    <span className="text-xs text-text-muted">
                       ×{edge.declaration_count} declarations
                     </span>
                   )}

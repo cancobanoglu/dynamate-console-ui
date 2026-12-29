@@ -71,7 +71,7 @@ export function ModelsPage() {
       />
 
       {isLoading ? (
-        <div className="py-16 text-center text-text-muted text-[13px]">Loading models...</div>
+        <div className="py-16 text-center text-text-secondary text-base">Loading models...</div>
       ) : models.length === 0 ? (
         <div className="card">
           <EmptyState
@@ -125,25 +125,25 @@ interface ModelCardProps {
 function ModelCard({ model, notice, testing, onTest, onEdit, onDelete }: ModelCardProps) {
   return (
     <li aria-label={model.name} className="card overflow-hidden p-0">
-      <div className="flex items-start gap-4 px-5 py-4">
+      <div className="flex flex-wrap items-start gap-4 px-5 py-4">
         <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[12px] border border-border bg-bg">
           <Cpu size={20} className="text-text-muted" />
         </div>
 
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-text-primary">{model.name}</p>
-          <p className="mb-2 text-[12px] font-mono text-text-muted">{model.model_name}</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
-            <dt className="text-text-muted">Gateway</dt>
-            <dd className="truncate font-mono text-text-secondary">{model.base_url}</dd>
-            <dt className="text-text-muted">Context window</dt>
-            <dd className="text-text-secondary">
+        <div className="min-w-48 flex-1">
+          <p className="font-bold text-text-primary">{model.name}</p>
+          <p className="mb-2 text-sm font-mono text-text-secondary">{model.model_name}</p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+            <dt className="text-text-secondary">Gateway</dt>
+            <dd className="truncate font-mono text-text-primary">{model.base_url}</dd>
+            <dt className="text-text-secondary">Context window</dt>
+            <dd className="text-text-primary">
               {model.context_window != null
                 ? `${model.context_window.toLocaleString('en-US')} tokens`
                 : 'Not stated'}
             </dd>
-            <dt className="text-text-muted">Key</dt>
-            <dd className="font-mono text-text-secondary">{model.api_key_masked}</dd>
+            <dt className="text-text-secondary">Key</dt>
+            <dd className="font-mono text-text-primary">{model.api_key_masked}</dd>
           </dl>
         </div>
 
@@ -167,8 +167,8 @@ function ModelCard({ model, notice, testing, onTest, onEdit, onDelete }: ModelCa
         <p
           role={notice.ok ? 'status' : 'alert'}
           className={cn(
-            'border-t border-border px-5 py-2.5 text-[12px]',
-            notice.ok ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+            'border-t border-border px-5 py-2.5 text-sm',
+            notice.ok ? 'bg-good-bg text-good-fg' : 'bg-bad-bg text-bad-fg'
           )}
         >
           {notice.detail}
@@ -263,7 +263,7 @@ function ModelFormModal({ editing, onClose, onSaved }: ModelFormModalProps) {
     >
       <div className="space-y-4">
         {mutation.isError && (
-          <p role="alert" className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+          <p role="alert" className="note note-bad">
             {apiErrorDetail(mutation.error, 'The model could not be saved.')}
           </p>
         )}
@@ -283,12 +283,12 @@ function ModelFormModal({ editing, onClose, onSaved }: ModelFormModalProps) {
           <label className="form-label" htmlFor="model-base-url">Gateway address</label>
           <input
             id="model-base-url"
-            className={cn('input font-mono text-[13px]', errors.base_url && 'input-error')}
+            className={cn('input font-mono text-sm', errors.base_url && 'input-error')}
             placeholder="http://litellm.internal:4000"
             {...register('base_url')}
           />
           {errors.base_url && <p className="form-error">{errors.base_url.message}</p>}
-          <p className="text-[11px] text-text-muted">
+          <p className="text-sm text-text-secondary">
             The gateway's root address, without /v1. It must be reachable from where the platform
             runs: inside Docker, 127.0.0.1 is the container itself.
           </p>
@@ -298,12 +298,12 @@ function ModelFormModal({ editing, onClose, onSaved }: ModelFormModalProps) {
           <label className="form-label" htmlFor="model-model-name">Model name</label>
           <input
             id="model-model-name"
-            className={cn('input font-mono text-[13px]', errors.model_name && 'input-error')}
+            className={cn('input font-mono text-sm', errors.model_name && 'input-error')}
             placeholder="e.g. poc-coder"
             {...register('model_name')}
           />
           {errors.model_name && <p className="form-error">{errors.model_name.message}</p>}
-          <p className="text-[11px] text-text-muted">The name the gateway routes on</p>
+          <p className="text-sm text-text-secondary">The name the gateway routes on</p>
         </div>
 
         <div className="form-group">
@@ -315,7 +315,7 @@ function ModelFormModal({ editing, onClose, onSaved }: ModelFormModalProps) {
             error={errors.api_key?.message}
             {...register('api_key')}
           />
-          <p className="text-[11px] text-text-muted">
+          <p className="text-sm text-text-secondary">
             Stored encrypted. The agent's process receives this key, so use one that is limited to
             this purpose rather than the gateway's master key.
           </p>
@@ -332,7 +332,7 @@ function ModelFormModal({ editing, onClose, onSaved }: ModelFormModalProps) {
             {...register('context_window')}
           />
           {errors.context_window && <p className="form-error">{errors.context_window.message}</p>}
-          <p className="text-[11px] text-text-muted">
+          <p className="text-sm text-text-secondary">
             Optional. Tells the agent CLI when to compact its context
           </p>
         </div>

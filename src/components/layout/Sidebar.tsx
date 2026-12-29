@@ -18,6 +18,7 @@ import { useQuery } from '@tanstack/react-query'
 import { projectsApi, tasksApi } from '../../lib/api'
 import logoLightUrl from '../../assets/light_mode_logo_1.png'
 import logoDarkUrl from '../../assets/dark_mode_logo_1.png'
+import { Tag } from '../ui/Tag'
 import { ProfileCard } from './ProfileCard'
 
 const NAV_ITEMS = [
@@ -33,6 +34,22 @@ const SECONDARY_ITEMS = [
   { to: '/rules', icon: Zap, label: 'Automation Rules', phase2: true },
   { to: '/setup', icon: Activity, label: 'Setup & Diagnostics' },
 ]
+
+/** A row of the menu, whether it leads to a page or to a project. */
+function menuRowLook(selected: boolean) {
+  return cn(
+    'text-base transition-colors',
+    selected
+      ? 'bg-accent-light font-bold text-accent ring-1 ring-inset ring-accent/[0.14]'
+      : 'font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary'
+  )
+}
+
+function MenuHeading({ children, className }: { children: string; className?: string }) {
+  return (
+    <p className={cn('mb-1 px-2.5 text-xs font-semibold text-text-muted', className)}>{children}</p>
+  )
+}
 
 interface SidebarProps {
   collapsed: boolean
@@ -104,13 +121,11 @@ function SidebarNavItem({
       }}
       className={({ isActive: active }) =>
         cn(
-          'group relative flex items-center overflow-hidden text-[13px] transition-all duration-200',
+          'relative flex items-center overflow-hidden',
           collapsed
             ? 'justify-center rounded-[10px] px-0 py-1.5'
-            : 'gap-2.5 rounded-[8px] px-3 py-1.5',
-          active || isActivePath(to, exact)
-            ? 'bg-accent-light text-accent font-semibold shadow-sm ring-1 ring-accent/20'
-            : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
+            : 'min-h-9 gap-[11px] rounded-[8px] px-2.5',
+          menuRowLook(active || isActivePath(to, exact))
         )
       }
     >
@@ -118,20 +133,16 @@ function SidebarNavItem({
         const current = active || isActivePath(to, exact)
         return (
           <>
-            {current && (
-              <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent" />
-            )}
-
             <div
               className={cn(
-                'relative flex items-center justify-center transition-colors',
-                collapsed ? 'h-8 w-8' : 'h-7 w-7 rounded-[6px]',
+                'relative flex shrink-0 items-center justify-center',
+                collapsed && 'h-8 w-8',
                 current ? 'text-accent-dark' : 'text-text-primary'
               )}
             >
               <Icon size={collapsed ? 17 : 16} strokeWidth={current ? 2.2 : 2} />
               {collapsed && badge != null && badge > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-white bg-accent" />
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-surface bg-accent" />
               )}
             </div>
 
@@ -141,25 +152,14 @@ function SidebarNavItem({
                 {badge != null && badge > 0 && (
                   <span
                     className={cn(
-                      'min-w-[20px] rounded-full px-1.5 py-px text-center text-[10px] font-semibold leading-[16px]',
-                      current ? 'bg-accent text-white' : 'bg-accent-light text-accent'
+                      'min-w-[20px] rounded-full px-1.5 text-center text-xs font-bold',
+                      current ? 'bg-accent text-accent-contrast' : 'bg-accent-light text-accent'
                     )}
                   >
                     {badge}
                   </span>
                 )}
-                {phase2 && (
-                  <span
-                    className={cn(
-                      'rounded-full border px-1.5 py-px text-[9px] font-medium leading-[14px]',
-                      current
-                        ? 'border-accent/20 bg-accent/10 text-accent'
-                        : 'border-amber-200 bg-amber-50 text-amber-700'
-                    )}
-                  >
-                    Soon
-                  </span>
-                )}
+                {phase2 && <Tag>Soon</Tag>}
               </>
             )}
           </>
@@ -218,7 +218,7 @@ export function Sidebar({
           type="button"
           aria-label="Close sidebar overlay"
           onClick={onClose}
-          className="fixed inset-0 z-30 bg-[#0F0F0E]/45 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-30 bg-scrim backdrop-blur-[2px] lg:hidden"
         />
       )}
 
@@ -260,10 +260,10 @@ export function Sidebar({
                   className="h-8 w-auto shrink-0 hidden dark:block"
                 />
                 <div className="min-w-0">
-                  <p style={{ fontFamily: "'Space Grotesk', sans-serif" }} className="text-[17px] font-bold tracking-[-0.01em] text-text-primary leading-tight">
+                  <p className="font-display text-lg font-bold leading-tight tracking-[-0.01em] text-text-primary">
                     Dynamate
                   </p>
-                  <p className="text-[11px] text-text-muted leading-tight">Console</p>
+                  <p className="text-xs leading-tight text-text-muted">Console</p>
                 </div>
               </div>
 
@@ -297,15 +297,9 @@ export function Sidebar({
             isCollapsed ? 'px-2' : 'px-3'
           )}
         >
-          {!isCollapsed && (
-            <div className="mb-0.5 px-2 pt-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-                Menu
-              </p>
-            </div>
-          )}
+          {!isCollapsed && <MenuHeading className="mt-1">Menu</MenuHeading>}
 
-          <div className={cn('space-y-px', isCollapsed && 'flex flex-col items-center')}>
+          <div className={cn('space-y-0.5', isCollapsed && 'flex flex-col items-center')}>
             {NAV_ITEMS.map(({ to, icon, label, exact }) => (
               <SidebarNavItem
                 key={to}
@@ -323,16 +317,10 @@ export function Sidebar({
             ))}
           </div>
 
-          {!isCollapsed && (
-            <div className="mb-0.5 mt-4 px-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-                Operations
-              </p>
-            </div>
-          )}
+          {!isCollapsed && <MenuHeading className="mt-4">Operations</MenuHeading>}
           {isCollapsed && <div className="my-2" />}
 
-          <div className={cn('space-y-px', isCollapsed && 'flex flex-col items-center')}>
+          <div className={cn('space-y-0.5', isCollapsed && 'flex flex-col items-center')}>
             {SECONDARY_ITEMS.map(({ to, icon, label, phase2 }) => (
               <SidebarNavItem
                 key={to}
@@ -351,26 +339,17 @@ export function Sidebar({
 
           {projects.length > 0 && !isCollapsed && (
             <>
-              <div className="mb-0.5 mt-4 px-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-                  Software systems
-                </p>
-              </div>
-              <div className="space-y-px">
+              <MenuHeading className="mt-4">Software systems</MenuHeading>
+              <div className="space-y-0.5">
                 {projects.slice(0, 5).map((project) => (
                   <NavLink
                     key={project.id}
                     to={`/projects/${project.id}/overview`}
                     className={({ isActive: active }) =>
-                      cn(
-                        'flex items-center gap-2.5 rounded-[8px] px-3 py-1.5 text-[13px] transition-colors',
-                        active
-                          ? 'bg-accent-light text-accent font-semibold shadow-sm ring-1 ring-accent/20'
-                          : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
-                      )
+                      cn('flex min-h-9 items-center gap-2 rounded-[8px] px-2', menuRowLook(active))
                     }
                   >
-                    <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-[4px] bg-surface-muted text-[10px] font-bold text-text-secondary">
+                    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-[5px] bg-surface-muted text-xs font-bold text-text-secondary">
                       {project.name.slice(0, 2).toUpperCase()}
                     </span>
                     <span className="min-w-0 truncate">{project.name}</span>
@@ -401,7 +380,7 @@ export function Sidebar({
           />
           <div
             className={cn(
-              'rounded-[8px] border px-2.5 py-1.5 text-[12px] font-medium shadow-lg animate-sidebar-tooltip-in',
+              'rounded-[8px] border px-2.5 py-1.5 text-xs font-medium shadow-lg animate-sidebar-tooltip-in',
               tooltip.active
                 ? 'border-accent/30 bg-accent-light text-accent'
                 : 'border-border bg-surface text-text-primary'

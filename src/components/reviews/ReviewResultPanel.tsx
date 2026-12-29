@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import type { ReviewInlineComment, TaskContext } from '../../types'
+import { Tag } from '../ui/Tag'
 
 /**
  * A finished review, read the way a reviewer reads one.
@@ -30,10 +31,10 @@ import type { ReviewInlineComment, TaskContext } from '../../types'
 const SEVERITY_ORDER = ['blocking', 'high', 'low', 'positive'] as const
 
 const SEVERITY_STYLE: Record<string, { label: string; className: string; icon: typeof AlertTriangle }> = {
-  blocking: { label: 'Blocking', className: 'border-red-200 bg-red-50 text-red-700', icon: ShieldAlert },
-  high: { label: 'High', className: 'border-amber-200 bg-amber-50 text-amber-800', icon: AlertTriangle },
+  blocking: { label: 'Blocking', className: 'border-danger-border bg-bad-bg text-bad-fg', icon: ShieldAlert },
+  high: { label: 'High', className: 'border-warning-border bg-warning-bg text-warning-fg', icon: AlertTriangle },
   low: { label: 'Low', className: 'border-border bg-surface-muted text-text-secondary', icon: MessageSquare },
-  positive: { label: 'Positive', className: 'border-accent/30 bg-accent-light text-accent', icon: CheckCircle2 },
+  positive: { label: 'Positive', className: 'border-border bg-good-bg text-good-fg', icon: CheckCircle2 },
 }
 
 interface ReviewResult {
@@ -66,26 +67,23 @@ export function ReviewResultPanel({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {policy?.ai_may_approve === false ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-amber-800">
-            <ShieldAlert size={12} />
+          <Tag tone="warning" icon={<ShieldAlert size={12} />}>
             Not approved — policy reserves sign-off for a person
-          </span>
+          </Tag>
         ) : blocking > 0 ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-amber-800">
-            <AlertTriangle size={12} />
+          <Tag tone="warning" icon={<AlertTriangle size={12} />}>
             {blocking} finding{blocking === 1 ? '' : 's'} to address
-          </span>
+          </Tag>
         ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-light px-2.5 py-1 text-[12px] font-medium text-accent">
-            <CheckCircle2 size={12} />
+          <Tag tone="good" icon={<CheckCircle2 size={12} />}>
             No blocking findings
-          </span>
+          </Tag>
         )}
 
         {policy?.risk && (
-          <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] text-text-secondary">
+          <Tag>
             risk {policy.risk}
-          </span>
+          </Tag>
         )}
 
         <PostState result={result} />
@@ -95,7 +93,7 @@ export function ReviewResultPanel({
             href={pr?.web_url || result.mr_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-auto inline-flex items-center gap-1 text-[12px] font-medium text-accent"
+            className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-accent"
           >
             <ExternalLink size={11} />
             {pr?.number ? `!${pr.number}` : 'Pull request'}
@@ -107,7 +105,7 @@ export function ReviewResultPanel({
         <div className="space-y-3">
           {grouped.map(({ severity, items }) => (
             <div key={severity}>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              <p className="mb-1.5 text-xs font-semibold text-text-secondary">
                 {SEVERITY_STYLE[severity].label}
                 <span className="ml-1.5 font-mono">{items.length}</span>
               </p>
@@ -144,26 +142,23 @@ export function ReviewResultPanel({
 function PostState({ result }: { result: ReviewResult }) {
   if (result.mr_url) {
     return (
-      <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] text-text-secondary">
+      <Tag>
         posted by the agent
-      </span>
+      </Tag>
     )
   }
   if (result.review_posted) {
     return (
-      <span className="rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] text-accent">
+      <Tag tone="good" icon={<CheckCircle2 size={12} />}>
         posted to the pull request
         {result.inline_posted ? ` · ${result.inline_posted} inline` : ''}
-      </span>
+      </Tag>
     )
   }
   return (
-    <span
-      className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[11px] text-text-muted"
-      title={result.review_post_detail ?? 'This review has not been written back to the pull request.'}
-    >
+    <Tag title={result.review_post_detail ?? 'This review has not been written back to the pull request.'}>
       not posted
-    </span>
+    </Tag>
   )
 }
 
@@ -175,17 +170,17 @@ function Finding({ finding }: { finding: ReviewInlineComment }) {
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <Icon size={11} />
         {finding.path && (
-          <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+          <span className="inline-flex items-center gap-1 font-mono text-sm">
             <FileCode2 size={10} />
             {finding.path}
             {finding.line ? `:${finding.line}` : ''}
           </span>
         )}
         {finding.posted === false && (
-          <span className="rounded border border-current/30 px-1 text-[10px] opacity-80">not posted</span>
+          <span className="rounded border border-current px-1 text-xs">not posted</span>
         )}
       </div>
-      <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed">{finding.body}</p>
+      <p className="whitespace-pre-wrap leading-relaxed">{finding.body}</p>
     </div>
   )
 }
@@ -195,7 +190,7 @@ function EvidenceSummary({ context }: { context: TaskContext }) {
   const policy = context.policy ?? {}
   const name = (entity: Record<string, unknown>) => String(entity.name ?? entity.stable_key ?? '')
   return (
-    <dl className="space-y-2 text-[12px]">
+    <dl className="space-y-2 text-sm">
       {(impact.primary?.length ?? 0) > 0 && (
         <Row label="Changes" value={impact.primary!.map(name).join(', ')} />
       )}
@@ -214,7 +209,7 @@ function EvidenceSummary({ context }: { context: TaskContext }) {
       {(policy.blockers?.length ?? 0) > 0 && (
         <Row label="Policy blockers" value={policy.blockers!.map((b) => b.message).join(' · ')} />
       )}
-      <p className="pt-1 text-[11px] text-text-muted">
+      <p className="pt-1 text-sm text-text-secondary">
         Derived from the published snapshot — Maven manifests only, so this is a floor on
         what the change reaches, not a ceiling.
       </p>
@@ -225,8 +220,8 @@ function EvidenceSummary({ context }: { context: TaskContext }) {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid grid-cols-[128px_1fr] gap-2">
-      <dt className="text-[11px] uppercase tracking-wide text-text-muted">{label}</dt>
-      <dd className="font-mono text-[11.5px] text-text-secondary">{value}</dd>
+      <dt className="text-text-secondary">{label}</dt>
+      <dd className="font-mono text-sm text-text-secondary">{value}</dd>
     </div>
   )
 }
@@ -244,7 +239,7 @@ function Collapsible({
   return (
     <div className="rounded-md border border-border">
       <button
-        className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-medium text-text-secondary"
+        className="flex w-full items-center gap-1.5 px-3 py-2 text-left font-bold text-text-primary"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
       >

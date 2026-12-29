@@ -22,6 +22,8 @@ import type {
   McpTool,
   ModelEndpoint,
 } from '../../types'
+import { Tag } from '../../components/ui/Tag'
+import { ActiveTag } from '../../components/ui/ActiveTag'
 
 const MCP_TOOLS: { value: McpTool; label: string; description: string }[] = [
   { value: 'gitlab',     label: 'GitLab',      description: 'MRs, issues, pipelines, repos' },
@@ -224,7 +226,7 @@ export function AgentsPage() {
       />
 
       {isLoading ? (
-        <div className="py-16 text-center text-text-muted text-[13px]">
+        <div className="py-16 text-center text-text-secondary text-base">
           Loading agents...
         </div>
       ) : agentList.length === 0 ? (
@@ -250,64 +252,50 @@ export function AgentsPage() {
 
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center gap-2 flex-wrap">
-                    <p className="text-[15px] font-semibold text-text-primary">
+                    <p className="font-bold text-text-primary">
                       {agent.name}
                     </p>
-                    <span
-                      className={cn(
-                        'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                        agent.is_active
-                          ? 'border border-green-200 bg-green-50 text-green-700'
-                          : 'border border-gray-200 bg-gray-100 text-gray-500'
-                      )}
-                    >
-                      {agent.is_active ? 'Active' : 'Inactive'}
-                    </span>
+                    <ActiveTag active={agent.is_active} />
                   </div>
 
-                  <p className="mb-2 text-[12px] font-mono text-text-muted">
+                  <p className="mb-2 text-sm font-mono text-text-secondary">
                     {agent.slug}
                   </p>
 
                   {agent.description ? (
-                    <p className="mb-3 line-clamp-2 text-[13px] text-text-secondary">
+                    <p className="mb-3 line-clamp-2 text-base text-text-secondary">
                       {agent.description}
                     </p>
                   ) : (
-                    <p className="mb-3 text-[13px] italic text-text-muted">
+                    <p className="mb-3 text-base italic text-text-secondary">
                       No description provided.
                     </p>
                   )}
 
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+                    <Tag>
                       {cliOption(agent.cli).label}
-                    </span>
-                    <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-mono text-text-muted">
+                    </Tag>
+                    <Tag className="block max-w-full truncate font-mono text-sm font-normal" title={modelLabel(agent, endpoints)}>
                       {modelLabel(agent, endpoints)}
-                    </span>
+                    </Tag>
                     {agent.max_turns != null && (
-                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+                      <Tag>
                         {agent.max_turns} turns
-                      </span>
+                      </Tag>
                     )}
                     {agent.timeout_seconds != null && (
-                      <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+                      <Tag>
                         {agent.timeout_seconds}s timeout
-                      </span>
+                      </Tag>
                     )}
                     {agent.mcp_tools.length === 0 && (
-                      <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] text-text-muted">
+                      <Tag>
                         No tools
-                      </span>
+                      </Tag>
                     )}
                     {agent.mcp_tools.map((tool) => (
-                      <span
-                        key={tool}
-                        className="rounded-full border border-accent/15 bg-accent-light px-2 py-0.5 text-[11px] text-accent"
-                      >
-                        {tool}
-                      </span>
+                      <Tag key={tool}>{tool}</Tag>
                     ))}
                   </div>
                 </div>
@@ -321,11 +309,11 @@ export function AgentsPage() {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-border bg-bg/60 px-5 py-2.5">
-                <p className="text-[11px] text-text-muted">
+              <div className="flex items-center justify-between border-t border-border px-5 py-2.5">
+                <p className="text-sm text-text-secondary">
                   {agent.created_at ? `Created ${relativeTime(agent.created_at)}` : 'Recently added'}
                 </p>
-                <p className="text-[11px] text-text-secondary">
+                <p className="text-sm text-text-secondary">
                   {agent.mcp_tools.length} tool{agent.mcp_tools.length === 1 ? '' : 's'}
                 </p>
               </div>
@@ -386,7 +374,7 @@ export function AgentsPage() {
           <div className="form-group">
             <label className="form-label">Slug *</label>
             <input
-              className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''} ${editing ? 'bg-bg text-text-muted cursor-not-allowed' : ''}`}
+              className={`input font-mono text-sm ${errors.slug ? 'input-error' : ''} ${editing ? 'bg-bg text-text-muted cursor-not-allowed' : ''}`}
               readOnly={!!editing}
               {...register('slug')}
             />
@@ -394,7 +382,7 @@ export function AgentsPage() {
               <p className="form-error">{errors.slug.message}</p>
             )}
             {editing && (
-              <p className="text-[11px] text-text-muted">
+              <p className="text-sm text-text-secondary">
                 Slug cannot be changed after creation
               </p>
             )}
@@ -414,7 +402,7 @@ export function AgentsPage() {
           {/* Persona */}
           <div className="form-group">
             <label className="form-label">Persona (CLAUDE.md) *</label>
-            <p className="text-[11px] text-text-muted mb-1">
+            <p className="text-sm text-text-secondary mb-1">
               System prompt that defines agent behavior and expertise
             </p>
             <textarea
@@ -436,7 +424,7 @@ export function AgentsPage() {
               value={selectedCli}
               onChange={(chosen) => setSelectedCli(chosen ?? 'claude_code')}
             />
-            <p className="text-[11px] text-text-muted">
+            <p className="text-sm text-text-secondary">
               The coding-agent program that does this agent's work
             </p>
           </div>
@@ -462,7 +450,7 @@ export function AgentsPage() {
                 {cli.label} works only with a model endpoint.
               </p>
             ) : (
-              <p className="text-[11px] text-text-muted">
+              <p className="text-sm text-text-secondary">
                 A model behind your gateway, defined on the Models page
               </p>
             )}
@@ -472,7 +460,7 @@ export function AgentsPage() {
           <div className={cli.needsEndpoint && !selectedEndpoint ? 'hidden' : 'form-group'}>
             <label className="form-label">Model</label>
             {selectedEndpoint ? (
-              <p className="text-[13px] text-text-secondary">
+              <p className="text-base text-text-secondary">
                 The endpoint's own model is used: {selectedEndpoint.model_name}
               </p>
             ) : cli.needsEndpoint ? null : (
@@ -485,7 +473,7 @@ export function AgentsPage() {
                   nullLabel="CLI default (claude-sonnet-4-6)"
                   placeholder="Use CLI default"
                 />
-                <p className="text-[11px] text-text-muted">
+                <p className="text-sm text-text-secondary">
                   Leave as default unless this agent needs a specific model
                 </p>
               </>
@@ -504,7 +492,7 @@ export function AgentsPage() {
                 value={maxTurns}
                 onChange={(e) => setMaxTurns(e.target.value)}
               />
-              <p className="text-[11px] text-text-muted">
+              <p className="text-sm text-text-secondary">
                 {cli.limitsTurns
                   ? 'Empty = global AGENT_MAX_TURNS'
                   : `${cli.label} cannot limit turns; the timeout is its only limit`}
@@ -520,7 +508,7 @@ export function AgentsPage() {
                 value={timeoutSeconds}
                 onChange={(e) => setTimeoutSeconds(e.target.value)}
               />
-              <p className="text-[11px] text-text-muted">
+              <p className="break-words text-sm text-text-secondary">
                 Empty = global AGENT_TIMEOUT_SECONDS
               </p>
             </div>
@@ -539,7 +527,7 @@ export function AgentsPage() {
               value={baselineMinutes}
               onChange={(e) => setBaselineMinutes(e.target.value)}
             />
-            <p className="text-[11px] text-text-muted">
+            <p className="text-sm text-text-secondary">
               How long this agent's work takes a person to do by hand. Recorded for reporting;
               nothing in the console shows a figure derived from it right now.
             </p>
@@ -567,12 +555,12 @@ export function AgentsPage() {
                   />
                   <span className="flex flex-col min-w-0">
                     <span className={cn(
-                      'text-[13px] font-medium leading-tight',
+                      'font-bold',
                       selectedTools.includes(tool.value) ? 'text-text-primary' : 'text-text-secondary'
                     )}>
                       {tool.label}
                     </span>
-                    <span className="text-[11px] text-text-muted mt-0.5 leading-tight">
+                    <span className="mt-0.5 text-sm text-text-secondary">
                       {tool.description}
                     </span>
                   </span>
@@ -580,7 +568,7 @@ export function AgentsPage() {
               ))}
             </div>
             {cli.getsMcpTools ? null : (
-              <p className="text-[11px] text-text-muted">
+              <p className="text-sm text-text-secondary">
                 {`${cli.label} gets the platform's own tools only; the tools chosen here are not passed on to it yet`}
               </p>
             )}
@@ -594,7 +582,7 @@ export function AgentsPage() {
                 className="w-4 h-4 accent-accent"
                 {...register('is_active')}
               />
-              <span className="text-[13px] text-text-primary">Active</span>
+              <span className="text-text-primary">Active</span>
             </label>
           </div>
         </div>

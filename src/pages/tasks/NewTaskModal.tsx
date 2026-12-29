@@ -12,6 +12,7 @@ import { CLI_OPTIONS, NO_GATEWAY, cliOption, endpointLabel } from '../../domain/
 import { AgentAvatar } from '../../components/ui/AgentAvatar'
 import { Drawer } from '../../components/ui/Drawer'
 import { RichSelect } from '../../components/ui/RichSelect'
+import { Tag } from '../../components/ui/Tag'
 import { cn } from '../../lib/utils'
 import type { Agent, AgentCli, ModelEndpoint, TaskKind } from '../../types'
 
@@ -223,7 +224,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
       width={620}
       footer={
         <div className="flex items-center justify-between w-full">
-          <p className="text-[11px] text-text-muted">
+          <p className="text-xs text-text-muted">
             Press <kbd className="font-mono bg-bg border border-border rounded px-1">Esc</kbd> to close
           </p>
           <div className="flex items-center gap-3">
@@ -243,7 +244,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
     >
       <div className="space-y-4">
           {mutation.isError && (
-            <p role="alert" className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+            <p role="alert" className="note note-bad">
               {apiErrorDetail(mutation.error, 'The task could not be created.')}
             </p>
           )}
@@ -290,7 +291,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
           {/* Instructions */}
           <div className="form-group">
             <label className="form-label">Instructions</label>
-            <p className="text-[12px] text-text-muted -mt-1">
+            <p className="-mt-1 text-sm text-text-secondary">
               Describe in detail what the agent should do. The more context you
               provide, the better the result.
             </p>
@@ -306,11 +307,11 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
           <div className="form-group">
             <label className="form-label">Project</label>
             {initialProjectSlug ? (
-              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-[13px]">
-                <span className="text-text-primary font-medium">
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-base">
+                <span className="font-bold text-text-primary">
                   {projects.find((p) => p.slug === initialProjectSlug)?.name ?? initialProjectSlug}
                 </span>
-                <span className="text-[11px] text-text-muted ml-auto">locked to project</span>
+                <span className="ml-auto text-xs text-text-muted">locked to project</span>
               </div>
             ) : (
               <select className="select" {...register('project_slug')}>
@@ -330,8 +331,8 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
               <label className="form-label">Repository</label>
 
               {hasNoRepos && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-800">
-                  <AlertTriangle size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />
+                <div className="note note-warning">
+                  <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
                   <span>
                     This project has no repositories. Add a repository from the
                     project settings before creating a task.
@@ -340,12 +341,12 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
               )}
 
               {hasOneRepo && (
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2.5 text-[13px]">
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2.5 text-base">
                   <GitBranch size={13} className="text-text-muted flex-shrink-0" />
-                  <span className="text-text-primary font-medium">
+                  <span className="font-bold text-text-primary">
                     {projectRepos[0].name}
                   </span>
-                  <span className="text-[11px] text-text-muted">
+                  <span className="text-xs text-text-muted">
                     — auto-selected (only repository in this project)
                   </span>
                 </div>
@@ -377,15 +378,15 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
             <div className="flex items-center justify-between">
               <label className="form-label">Agent *</label>
               {selectedProjectSlug && (
-                <span className="text-[11px] text-text-muted">
+                <span className="text-xs text-text-muted">
                   Showing agents assigned to this project
                 </span>
               )}
             </div>
 
             {hasNoProjectAgents ? (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-800">
-                <AlertTriangle size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />
+              <div className="note note-warning">
+                <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
                 <span>
                   No agents are assigned to this project. Add an agent from the
                   project settings before creating a task.
@@ -395,22 +396,22 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
               <div className="flex items-center gap-3 rounded-[8px] border border-accent bg-accent-light px-3 py-2.5">
                 <AgentAvatar slug={availableAgents[0].slug} name={availableAgents[0].name} size="sm" className="flex-shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-medium text-text-primary leading-tight">
+                  <p className="text-base font-bold text-text-primary">
                     {availableAgents[0].name}
                   </p>
                   {availableAgents[0].description && (
-                    <p className="text-[11px] text-text-muted mt-0.5 leading-tight line-clamp-1">
+                    <p className="line-clamp-1 text-sm text-text-secondary">
                       {availableAgents[0].description}
                     </p>
                   )}
                 </div>
-                <span className="text-[11px] text-text-muted flex-shrink-0 flex items-center gap-1">
-                  <User size={10} />
+                <span className="text-xs text-text-muted flex-shrink-0 flex items-center gap-1">
+                  <User size={12} />
                   auto-selected
                 </span>
               </div>
             ) : availableAgents.length === 0 ? (
-              <p className="text-[13px] text-text-muted">Loading agents...</p>
+              <p className="text-text-secondary">Loading agents...</p>
             ) : (
               <div className="space-y-1.5">
                 {availableAgents.map((agent: Agent) => {
@@ -429,26 +430,16 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
                     >
                       <AgentAvatar slug={agent.slug} name={agent.name} size="sm" className="mt-0.5" />
                       <div className="flex-1 min-w-0">
-                        <p className={cn(
-                          'text-[13px] font-medium leading-tight',
-                          selected ? 'text-text-primary' : 'text-text-secondary'
-                        )}>
-                          {agent.name}
-                        </p>
+                        <p className="text-base font-bold text-text-primary">{agent.name}</p>
                         {agent.description && (
-                          <p className="text-[11px] text-text-muted mt-0.5 leading-tight line-clamp-1">
+                          <p className="line-clamp-1 text-sm text-text-secondary">
                             {agent.description}
                           </p>
                         )}
                         {agent.mcp_tools.length > 0 && (
                           <div className="flex items-center gap-1 mt-1.5 flex-wrap">
                             {agent.mcp_tools.map((tool) => (
-                              <span
-                                key={tool}
-                                className="text-[10px] px-1.5 py-0.5 bg-surface border border-border rounded-full text-text-muted"
-                              >
-                                {tool}
-                              </span>
+                              <Tag key={tool}>{tool}</Tag>
                             ))}
                           </div>
                         )}
@@ -478,7 +469,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="flex items-center gap-1.5 text-[12px] text-text-muted hover:text-text-secondary transition-colors"
+            className="flex items-center gap-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary"
           >
             {showAdvanced ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
             Advanced options
@@ -558,7 +549,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
                     {relatedFiles.map((f) => (
                       <span
                         key={f}
-                        className="inline-flex items-center gap-1 text-[12px] bg-bg border border-border rounded px-2 py-0.5 font-mono"
+                        className="inline-flex items-center gap-1 rounded border border-border bg-bg px-2 py-0.5 font-mono text-sm"
                       >
                         {f}
                         <button
@@ -600,7 +591,7 @@ export function NewTaskModal({ open, onClose, initialProjectSlug }: NewTaskModal
                     {acceptanceCriteria.map((c) => (
                       <span
                         key={c}
-                        className="inline-flex items-center gap-1 text-[12px] bg-bg border border-border rounded px-2 py-0.5"
+                        className="inline-flex items-center gap-1 rounded border border-border bg-bg px-2 py-0.5 text-sm"
                       >
                         {c}
                         <button

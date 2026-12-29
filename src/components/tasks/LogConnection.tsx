@@ -9,8 +9,8 @@ export function LogConnection({ state }: { state: TaskLogState }) {
     <span
       role="status"
       className={cn(
-        'flex items-center gap-1.5 text-[12.5px]',
-        state === 'lost' ? 'text-status-failed' : 'text-text-secondary'
+        'flex items-center gap-1.5 text-sm',
+        state === 'lost' ? 'text-bad-fg' : 'text-text-secondary'
       )}
     >
       {state === 'live' && <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-status-running" />}

@@ -31,9 +31,9 @@ export function EmptyState({
           <Icon size={22} className="text-text-muted" />
         </div>
       )}
-      <p className="text-[15px] font-semibold text-text-primary mb-1">{title}</p>
+      <p className="mb-1 font-display text-lg font-bold text-text-primary">{title}</p>
       {description && (
-        <p className="text-[13px] text-text-secondary mb-5 max-w-xs">{description}</p>
+        <p className="mb-5 max-w-xs text-base text-text-secondary">{description}</p>
       )}
       {action && (
         <button className="btn btn-primary btn-sm" onClick={action.onClick}>

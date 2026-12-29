@@ -27,13 +27,13 @@ export function SectionPrerequisites({ projectId }: { projectId: string }) {
   if (hasRepos && hasSnapshot) return null
 
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-      <AlertTriangle size={15} className="mt-0.5 flex-shrink-0 text-amber-600" />
-      <div className="text-[13px] text-amber-900">
-        <p className="font-semibold">
+    <div className="note note-warning">
+      <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
+      <div>
+        <p className="font-bold">
           {!hasRepos ? 'No repositories attached yet' : 'No published system snapshot yet'}
         </p>
-        <p className="mt-0.5 text-amber-800">
+        <p className="mt-0.5">
           {!hasRepos
             ? 'Impact analysis is derived from repository contents, so this section stays empty until at least one repository is attached.'
             : 'Impact, ordering, and readiness are read from a published snapshot. Run a scan to populate them.'}
@@ -42,12 +42,12 @@ export function SectionPrerequisites({ projectId }: { projectId: string }) {
           {!hasRepos ? (
             <Link
               to={`/projects/${projectId}/repositories`}
-              className="text-[12px] font-medium underline"
+              className="text-sm font-semibold underline"
             >
               Add a repository
             </Link>
           ) : (
-            <Link to={`/projects/${projectId}/system`} className="text-[12px] font-medium underline">
+            <Link to={`/projects/${projectId}/system`} className="text-sm font-semibold underline">
               Go to System Map and scan
             </Link>
           )}

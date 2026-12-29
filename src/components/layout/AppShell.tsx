@@ -105,13 +105,13 @@ export function AppShell() {
         className="h-screen flex-1 overflow-y-auto transition-[margin] duration-300"
         style={{ marginLeft: sidebarWidth }}
       >
-        <div className="sticky top-0 z-20 border-b border-border bg-canvas/90 backdrop-blur lg:hidden">
+        <div className="sticky top-0 z-20 border-b border-border bg-canvas lg:hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-muted">
+              <p className="text-xs font-semibold text-text-muted">
                 Dynamate
               </p>
-              <p className="text-[15px] font-semibold text-text-primary">{currentPageTitle}</p>
+              <p className="text-base font-bold text-text-primary">{currentPageTitle}</p>
             </div>
 
             <button

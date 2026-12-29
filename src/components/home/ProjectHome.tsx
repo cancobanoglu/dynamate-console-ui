@@ -1,13 +1,24 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Bot, Layers, Network, Radar, Rocket, ShieldAlert } from 'lucide-react'
+import {
+  AlertTriangle,
+  Bot,
+  Layers,
+  Network,
+  Radar,
+  Rocket,
+  ShieldAlert,
+  CircleCheck,
+  CircleQuestionMark,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { homeApi, systemApi } from '../../lib/api'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { ProjectHome as ProjectHomeData } from '../../types'
+import { Tag } from '../ui/Tag'
 
 /**
  * What is happening in this system right now.
@@ -29,7 +40,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
   })
 
   if (isLoading) {
-    return <p className="py-10 text-center text-[13px] text-text-muted">{t('home.loading')}</p>
+    return <p className="py-10 text-center text-base text-text-secondary">{t('home.loading')}</p>
   }
   if (!data) return null
 
@@ -90,7 +101,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
           {data.changes.recent.length > 0 && (
             <ul className="mt-3 space-y-1">
               {data.changes.recent.map((change) => (
-                <li key={change.id} className="flex items-center gap-2 text-[12.5px]">
+                <li key={change.id} className="flex items-center gap-2">
                   {change.work_item_ref && (
                     <span className="font-mono font-medium text-text-primary">
                       {change.work_item_ref}
@@ -99,9 +110,9 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                   <Link to={`/change-sets/${change.id}`} className="min-w-0 flex-1 truncate text-text-secondary hover:text-accent">
                     {change.title}
                   </Link>
-                  <span className="text-[11px] text-text-muted">{t('home.repositoriesChanged', { count: change.repositories })}</span>
+                  <span className="text-xs text-text-muted">{t('home.repositoriesChanged', { count: change.repositories })}</span>
                   {change.stale && (
-                    <span className="text-[11px] text-amber-700">{t('home.snapshotMoved')}</span>
+                    <span className="text-xs text-warning-fg">{t('home.snapshotMoved')}</span>
                   )}
                 </li>
               ))}
@@ -110,19 +121,19 @@ export function ProjectHome({ projectId }: { projectId: string }) {
         </Block>
 
         <Block icon={Rocket} title={t('home.delivery')} question={t('home.delivery.q')}>
-          <ul className="space-y-1">
+          <ul className="space-y-2">
             {data.delivery.environments.map((environment) => (
-              <li key={environment.label} className="text-[12.5px]">
+              <li key={environment.label}>
                <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to={`/projects/${projectId}/environments`}
-                  className="min-w-0 font-medium text-text-primary hover:text-accent"
+                  className="min-w-0 font-bold text-text-primary hover:text-accent"
                 >
                   {environment.label}
                 </Link>
-                <span className="text-text-muted">{t('home.env.services', { count: environment.services })}</span>
+                <span className="text-sm text-text-secondary">{t('home.env.services', { count: environment.services })}</span>
                 {environment.drifted > 0 && (
-                  <span className="text-amber-700" title="Running a commit on the branch the scan reads, but not the one it read">
+                  <span className="text-sm text-warning-fg" title="Running a commit on the branch the scan reads, but not the one it read">
                     {t('home.env.otherCommits', { count: environment.drifted })}
                   </span>
                 )}
@@ -132,7 +143,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                     named only when it explains the whole environment — one
                     unresolvable service among twenty-two is a different story. */}
                 {environment.not_read > 0 && (
-                  <span className="text-text-muted">
+                  <span className="text-sm text-text-secondary">
                     {t('home.env.notRead', { count: environment.not_read })}
                     {environment.not_read === environment.services && environment.branches.length === 1
                       ? ` (${t('home.env.builtFrom', { branch: environment.branches[0] })})`
@@ -143,7 +154,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
                   // One environment running many BOM versions is not obviously
                   // wrong, but it is worth knowing before anyone says "test is
                   // on 0.1.x".
-                  <span className="text-text-muted">{t('home.env.bomVersions', { count: environment.bom_versions.length })}</span>
+                  <span className="text-sm text-text-secondary">{t('home.env.bomVersions', { count: environment.bom_versions.length })}</span>
                 )}
                </div>
                <EnvHealthBar environment={environment} />
@@ -153,12 +164,12 @@ export function ProjectHome({ projectId }: { projectId: string }) {
           {data.delivery.releases.length > 0 && (
             <ul className="mt-3 space-y-1">
               {data.delivery.releases.map((release) => (
-                <li key={release.id} className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                  <Link to={`/projects/${projectId}/releases`} className="font-semibold text-text-primary hover:text-accent">
+                <li key={release.id} className="flex flex-wrap items-center gap-2">
+                  <Link to={`/projects/${projectId}/releases`} className="font-bold text-text-primary hover:text-accent">
                     {release.name}
                   </Link>
                   {release.candidate && (
-                    <span className="font-mono text-[11px] text-text-muted">{release.candidate}</span>
+                    <span className="font-mono text-sm text-text-secondary">{release.candidate}</span>
                   )}
                   <ReadinessChip status={release.status} risk={release.risk} />
                 </li>
@@ -185,7 +196,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
             ]}
           />
           {data.automation.avg_duration_seconds != null && (
-            <p className="mt-2 text-[12px] text-text-secondary">
+            <p className="mt-2 text-sm text-text-secondary">
               Average run {formatDuration(data.automation.avg_duration_seconds)}
               {data.automation.total > 0 && ` · ${data.automation.total} in the last 14 days`}
             </p>
@@ -195,25 +206,25 @@ export function ProjectHome({ projectId }: { projectId: string }) {
 
         <Block icon={AlertTriangle} title={t('home.attention')} question={t('home.attention.q')}>
           {data.attention.findings.length === 0 && blockers.length === 0 ? (
-            <p className="text-[13px] text-text-muted">{t('home.attention.clear')}</p>
+            <p className="text-base text-text-secondary">{t('home.attention.clear')}</p>
           ) : (
             <ul className="space-y-1">
               {data.attention.findings.map((finding) => (
-                <li key={finding.kind} className="flex items-center gap-2 text-[12.5px]">
+                <li key={finding.kind} className="flex items-center gap-2">
                   <span
                     className={cn(
                       'inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full',
                       finding.severity === 'high'
-                        ? 'bg-red-500'
+                        ? 'bg-status-failed'
                         : finding.severity === 'medium'
-                          ? 'bg-amber-500'
+                          ? 'bg-status-waiting'
                           : 'bg-text-muted'
                     )}
                   />
                   <Link to={`/projects/${projectId}/findings`} className="min-w-0 flex-1 truncate text-text-secondary hover:text-accent">
                     {finding.title}
                   </Link>
-                  <span className="font-mono text-[11px] text-text-muted">{finding.count}</span>
+                  <span className="font-mono text-sm text-text-secondary">{finding.count}</span>
                 </li>
               ))}
             </ul>
@@ -221,7 +232,7 @@ export function ProjectHome({ projectId }: { projectId: string }) {
         </Block>
       </div>
 
-      <p className="text-[11.5px] text-text-muted">
+      <p className="text-sm text-text-secondary">
         <EvidenceBadge value="FACT" /> {t('home.factNote')}
       </p>
     </div>
@@ -250,8 +261,8 @@ function NeverScanned({ projectId, repositories }: { projectId: string; reposito
   return (
     <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center">
       <Radar size={20} className="mx-auto mb-3 text-text-muted" />
-      <h3 className="text-[15px] font-semibold text-text-primary">{t('home.neverRead.title')}</h3>
-      <p className="mx-auto mt-1 max-w-md text-[13px] text-text-secondary">
+      <h2 className="text-text-primary">{t('home.neverRead.title')}</h2>
+      <p className="mx-auto mt-1 max-w-md text-text-secondary">
         {repositories > 0
           ? t('home.neverRead.withRepos', { count: repositories })
           : t('home.neverRead.withoutRepos')}
@@ -260,7 +271,7 @@ function NeverScanned({ projectId, repositories }: { projectId: string; reposito
         <button
           onClick={() => scan.mutate()}
           disabled={scan.isPending}
-          className="mt-4 rounded-md bg-accent px-4 py-2 text-[13px] font-medium text-white disabled:opacity-60"
+          className="btn btn-primary mt-4"
         >
           {scan.isPending ? t('home.neverRead.scanning') : t('home.neverRead.scan')}
         </button>
@@ -268,7 +279,7 @@ function NeverScanned({ projectId, repositories }: { projectId: string; reposito
       {repositories === 0 && (
         <Link
           to={`/projects/${projectId}/repositories`}
-          className="mt-4 inline-block rounded-md border border-border px-4 py-2 text-[13px] font-medium text-text-primary"
+          className="btn btn-secondary mt-4"
         >
           {t('home.neverRead.addRepos')}
         </Link>
@@ -291,12 +302,12 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
 
   const t = useT()
   return (
-    <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-      <ShieldAlert size={16} className="mt-0.5 flex-shrink-0 text-amber-700" />
-      <div className="min-w-0 text-[13px] text-amber-900">
+    <div className="note note-warning">
+      <ShieldAlert size={16} className="mt-0.5 flex-shrink-0" />
+      <div className="min-w-0">
         {blocker && (
           <p>
-            <Link to={`/projects/${projectId}/releases`} className="font-semibold underline">
+            <Link to={`/projects/${projectId}/releases`} className="font-bold underline">
               {blocker.release}
             </Link>{' '}
             {t('home.notReady', {
@@ -309,13 +320,13 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
         )}
         {high && (
           <p>
-            <Link to={`/projects/${projectId}/findings`} className="font-semibold underline">
+            <Link to={`/projects/${projectId}/findings`} className="font-bold underline">
               {high.title}
             </Link>{' '}
             — {t('home.highFinding', { count: high.count })}
           </p>
         )}
-        <p className="mt-0.5 text-[11px] opacity-80">
+        <p className="mt-0.5 text-sm">
           {t('home.policyNote')}
         </p>
       </div>
@@ -325,17 +336,15 @@ function Headline({ data, projectId }: { data: ProjectHomeData; projectId: strin
 
 /** Fourteen days of runs, as bars. Nothing to read when nothing ran. */
 /**
- * Status colors, validated and documented: green #047857 (aligned),
- * amber #b45309 (drifted), neutral gray #9ca3af (not read — deliberately
- * low-chroma: absence of knowledge should read as gray). The green↔amber
- * CVD distance sits in the 6–8 band, which is legal only with secondary
- * encoding — supplied twice, by the 2px surface gaps between segments and
- * by the counts always present as text beside the bar.
+ * The console's status colours: green (aligned), amber (drifted) and gray (not
+ * read: absence of knowledge should read as gray). Green and amber are close
+ * for a colour-blind reader, so the bar never speaks alone: the segments have
+ * gaps between them and the counts are always beside it as text.
  */
 const ENV_STATUS = [
-  { key: 'aligned', color: '#047857', labelKey: 'home.env.aligned' },
-  { key: 'drifted', color: '#b45309', labelKey: 'home.env.drifted.short' },
-  { key: 'not_read', color: '#9ca3af', labelKey: 'home.env.notRead.short' },
+  { key: 'aligned', color: 'var(--color-status-done)', labelKey: 'home.env.aligned' },
+  { key: 'drifted', color: 'var(--color-status-waiting)', labelKey: 'home.env.drifted.short' },
+  { key: 'not_read', color: 'var(--color-status-pending)', labelKey: 'home.env.notRead.short' },
 ] as const
 
 function EnvHealthBar({
@@ -382,32 +391,29 @@ function PipelineBar({ pipeline }: { pipeline: Record<string, number> }) {
   if (!total) return null
   return (
     <div className="mt-3">
-      <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">
+      <p className="mb-1 font-semibold text-xs text-text-secondary">
         {t('home.pipeline')}
       </p>
       <div className="flex h-[14px] w-full gap-[2px]">
         {present.map((phase) => (
           <div
             key={phase.key}
-            className="flex h-full items-center justify-center rounded-[4px]"
+            className="h-full rounded-[4px]"
             style={{
               width: `${((pipeline[phase.key] ?? 0) / total) * 100}%`,
               background: phase.color,
               minWidth: 22,
             }}
             title={`${t(`change.phase.${phase.key}` as Parameters<typeof t>[0])}: ${pipeline[phase.key]}`}
-          >
-            <span className="text-[9.5px] font-semibold text-white">
-              {pipeline[phase.key]}
-            </span>
-          </div>
+          />
         ))}
       </div>
       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
         {present.map((phase) => (
-          <span key={phase.key} className="inline-flex items-center gap-1 text-[10.5px] text-text-muted">
+          <span key={phase.key} className="inline-flex items-center gap-1 text-xs text-text-secondary">
             <span className="h-2 w-2 rounded-[2px]" style={{ background: phase.color }} />
             {t(`change.phase.${phase.key}` as Parameters<typeof t>[0])}
+            <span className="font-bold tabular-nums text-text-primary">{pipeline[phase.key]}</span>
           </span>
         ))}
       </div>
@@ -432,7 +438,7 @@ function Activity({ daily }: { daily: ProjectHomeData['automation']['daily'] }) 
           >
             {day.failed > 0 && (
               <div
-                className="w-full rounded-t-[3px] bg-[#e34948]"
+                className="w-full rounded-t-[3px] bg-status-failed"
                 style={{ height: `${(day.failed / peak) * 36}px`, minHeight: 2 }}
               />
             )}
@@ -443,12 +449,12 @@ function Activity({ daily }: { daily: ProjectHomeData['automation']['daily'] }) 
           </div>
         ))}
       </div>
-      <div className="mt-1 flex items-center gap-3 text-[10.5px] text-text-muted">
+      <div className="mt-1 flex items-center gap-3 text-xs text-text-secondary">
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-[2px] bg-accent" /> {t('home.activity.done')}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-[2px] bg-[#e34948]" /> {t('home.activity.failed')}
+          <span className="h-2 w-2 rounded-[2px] bg-status-failed" /> {t('home.activity.failed')}
         </span>
         <span className="ml-auto font-mono">
           {hover ? `${hover.date}: ${hover.done} ✓ · ${hover.failed} ✗` : '\u00a0'}
@@ -481,14 +487,14 @@ function Block({
   return (
     <section className="rounded-lg border border-border bg-surface p-4">
       <div className="mb-3">
-        <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-text-primary">
-          <Icon size={14} />
+        <h2 className="flex items-center gap-1.5 text-text-primary">
+          <Icon size={16} />
           {title}
-        </h3>
-        <p className="text-[12px] text-text-muted">{question}</p>
+        </h2>
+        <p className="text-sm text-text-secondary">{question}</p>
       </div>
       {children}
-      {footer && <p className="mt-3 text-[11.5px] text-text-muted">{footer}</p>}
+      {footer && <p className="mt-3 text-sm text-text-secondary">{footer}</p>}
     </section>
   )
 }
@@ -499,10 +505,10 @@ function Stats({ items }: { items: Array<{ label: string; value: number; to?: st
       {items.map((item) => {
         const body = (
           <>
-            <span className="block font-mono text-[20px] leading-tight tabular-nums text-text-primary">
+            <span className="block text-xl font-bold tabular-nums text-text-primary">
               {item.value}
             </span>
-            <span className="text-[11.5px] text-text-muted">{item.label}</span>
+            <span className="text-sm text-text-secondary">{item.label}</span>
           </>
         )
         return item.to ? (
@@ -520,15 +526,15 @@ function Stats({ items }: { items: Array<{ label: string; value: number; to?: st
 }
 
 function ReadinessChip({ status, risk }: { status: string; risk: string }) {
-  const style =
+  const { tone, icon: Icon } =
     status === 'PASS'
-      ? 'border-accent/30 bg-accent-light text-accent'
+      ? { tone: 'good' as const, icon: CircleCheck }
       : status === 'UNKNOWN'
-        ? 'border-border bg-surface-muted text-text-muted'
-        : 'border-amber-200 bg-amber-50 text-amber-800'
+        ? { tone: 'quiet' as const, icon: CircleQuestionMark }
+        : { tone: 'warning' as const, icon: AlertTriangle }
   return (
-    <span className={cn('rounded-full border px-2 py-0.5 text-[11px]', style)}>
+    <Tag tone={tone} icon={<Icon size={12} />}>
       {status === 'UNKNOWN' ? 'not enough evidence' : status.toLowerCase()} · risk {risk}
-    </span>
+    </Tag>
   )
 }

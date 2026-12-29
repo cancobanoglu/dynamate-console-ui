@@ -19,19 +19,19 @@ export function TabSection({ title, description, actions, children, flush = fals
   return (
     <div className="card p-0 overflow-hidden">
       {hasHeader && (
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-border">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 py-4 border-b border-border">
+          <div className="min-w-40 flex-1">
             {title && (
-              <h2 className="text-[15px] font-semibold text-text-primary mb-0">{title}</h2>
+              <h2>{title}</h2>
             )}
             {description && (
-              <p className="text-[12px] text-text-muted mt-0.5">{description}</p>
+              <p className="mt-0.5 text-sm text-text-secondary">{description}</p>
             )}
           </div>
-          {actions && <div className="flex items-center gap-2 flex-shrink-0">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={flush ? '' : 'px-5 py-4'}>{children}</div>
+      <div className={flush ? 'overflow-x-auto' : 'px-5 py-4'}>{children}</div>
     </div>
   )
 }

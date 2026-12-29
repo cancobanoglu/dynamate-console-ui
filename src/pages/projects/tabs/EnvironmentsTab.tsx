@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ChevronDown, ChevronRight, RefreshCw, Rocket } from 'lucide-react'
+import { ChevronDown, ChevronRight, RefreshCw, Rocket, TriangleAlert } from 'lucide-react'
 import { systemApi } from '../../../lib/api'
 import { useProvideAskAnchor } from '../../../components/copilot/askAnchorContext'
 import { EmptyState } from '../../../components/ui/EmptyState'
@@ -11,6 +11,7 @@ import { ManifestPanel } from '../../../components/environments/ManifestPanel'
 import { useT } from '../../../i18n/context'
 import { cn } from '../../../lib/utils'
 import type { EnvironmentService, EnvironmentState } from '../../../types'
+import { Tag } from '../../../components/ui/Tag'
 
 /**
  * What is running where.
@@ -62,7 +63,7 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
       }
     >
       {isLoading ? (
-        <p className="py-8 text-center text-[13px] text-text-muted">{t('environments.syncing')}</p>
+        <p className="py-8 text-center text-base text-text-secondary">{t('environments.syncing')}</p>
       ) : environments.length === 0 ? (
         <EmptyState
           icon={Rocket}
@@ -78,10 +79,10 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
         {data?.manifest_source && environments[0]?.source_repository && (
           <p
             className={cn(
-              'mb-3 rounded-lg border px-3 py-2 text-[12px]',
+              'note mb-3 block',
               data.manifest_source.chosen_by === 'marked_repository'
                 ? 'border-border bg-surface-muted text-text-secondary'
-                : 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'note-warning'
             )}
           >
             {t(
@@ -95,7 +96,7 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
                 href={environments[0].source_url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-accent underline decoration-dotted underline-offset-2"
+                className="underline decoration-dotted underline-offset-2"
               >
                 {t('environments.source.open')} →
               </a>
@@ -137,13 +138,13 @@ export function EnvironmentsTab({ projectId }: { projectId: string }) {
  */
 const RELATION = {
   scanned: { className: 'text-accent', titleKey: 'environments.relation.scanned' },
-  other_commit: { className: 'text-amber-700', titleKey: 'environments.relation.otherCommit' },
-  other_branch: { className: 'text-text-muted', titleKey: 'environments.relation.otherBranch' },
+  other_commit: { className: 'text-warning-fg', titleKey: 'environments.relation.otherCommit' },
+  other_branch: { className: 'text-text-secondary', titleKey: 'environments.relation.otherBranch' },
   repository_not_scanned: {
-    className: 'text-text-muted',
+    className: 'text-text-secondary',
     titleKey: 'environments.relation.repositoryNotScanned',
   },
-  unknown: { className: 'text-text-muted', titleKey: 'environments.relation.unknown' },
+  unknown: { className: 'text-text-secondary', titleKey: 'environments.relation.unknown' },
 } as const
 
 function relationOf(service: EnvironmentService): keyof typeof RELATION {
@@ -168,19 +169,19 @@ function EnvironmentCard({
 
   return (
     <div className="rounded-lg border border-border bg-surface">
-      <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left" onClick={onToggle} aria-expanded={open}>
+      <button className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5 text-left" onClick={onToggle} aria-expanded={open}>
         {open ? (
           <ChevronDown size={14} className="flex-shrink-0 text-text-muted" />
         ) : (
           <ChevronRight size={14} className="flex-shrink-0 text-text-muted" />
         )}
-        <span className="text-[14px] font-medium text-text-primary">{environment.name}</span>
+        <span className="font-bold text-text-primary">{environment.name}</span>
         {environment.tenant && (
-          <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+          <Tag>
             {environment.tenant}
-          </span>
+          </Tag>
         )}
-        <span className="text-[12px] text-text-muted">
+        <span className="text-sm text-text-secondary">
           {t('environments.services', { count: environment.service_count })}
         </span>
         {environment.source_path && (
@@ -193,18 +194,18 @@ function EnvironmentCard({
         {environment.drifted > 0 && (
           // Running a commit on the branch we read, but not the one we read —
           // so every impact answer about this environment is about older code.
-          <span
-            className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800"
+          <Tag
+            tone="warning"
+            icon={<TriangleAlert size={12} />}
             title="Running a commit on the branch the scan reads, but not the one it read"
           >
             {t('environments.otherCommits', { count: environment.drifted })}
-          </span>
+          </Tag>
         )}
         {environment.not_read > 0 && (
           // Not a warning. Nothing is known about this code either way, and
           // dressing that up as divergence would hide the actual gap.
-          <span
-            className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[11px] text-text-secondary"
+          <Tag
             title={
               environment.branches.length > 0
                 ? `Built from ${environment.branches.join(', ')}; the scan reads each repository's default branch`
@@ -212,16 +213,16 @@ function EnvironmentCard({
             }
           >
             {t('environments.notRead', { count: environment.not_read })}
-          </span>
+          </Tag>
         )}
         {environment.branches.length > 0 && (
-          <span className="font-mono text-[11px] text-text-muted">
+          <span className="font-mono text-sm text-text-secondary">
             {environment.branches.join(', ')}
           </span>
         )}
         <EvidenceBadge value="FACT" />
         {environment.synced_at && (
-          <span className="ml-auto font-mono text-[11px] text-text-muted">
+          <span className="ml-auto font-mono text-sm text-text-secondary">
             {t('environments.synced', { date: new Date(environment.synced_at).toLocaleDateString() })}
           </span>
         )}
@@ -229,10 +230,10 @@ function EnvironmentCard({
 
       {open && (
         <div className="overflow-x-auto border-t border-border">
-          <table className="w-full text-left text-[12.5px]">
-            <thead className="text-[10.5px] uppercase tracking-wide text-text-muted">
+          <table>
+            <thead>
               <tr>
-                <th className="px-3 py-1.5">{t('environments.col.service')}</th>
+                <th>{t('environments.col.service')}</th>
                 <th>{t('environments.col.running')}</th>
                 <th>{t('environments.col.commit')}</th>
                 <th>{t('environments.col.branch')}</th>
@@ -241,9 +242,9 @@ function EnvironmentCard({
             </thead>
             <tbody>
               {environment.services.map((service) => (
-                <tr key={service.service_key} className="border-t border-border">
-                  <td className="px-3 py-1.5 text-text-primary">{service.service_key}</td>
-                  <td className="font-mono text-[11px] text-text-secondary">
+                <tr key={service.service_key}>
+                  <td className="font-bold text-text-primary">{service.service_key}</td>
+                  <td className="font-mono text-sm text-text-secondary">
                     {/* The image tag carries the build id; the build is where its
                         run, its logs and its commit all are. */}
                     {service.build_url && service.image ? (
@@ -261,7 +262,7 @@ function EnvironmentCard({
                     )}
                   </td>
                   <td
-                    className={cn('font-mono text-[11px]', RELATION[relationOf(service)].className)}
+                    className={cn('font-mono text-sm', RELATION[relationOf(service)].className)}
                     title={t(RELATION[relationOf(service)].titleKey)}
                   >
                     {service.commit_url && service.short_sha ? (
@@ -277,10 +278,10 @@ function EnvironmentCard({
                       (service.short_sha ?? '—')
                     )}
                   </td>
-                  <td className="font-mono text-[11px] text-text-muted">
+                  <td className="font-mono text-sm text-text-secondary">
                     {service.source_branch ?? '—'}
                   </td>
-                  <td className="font-mono text-[11px] text-text-muted">
+                  <td className="font-mono text-sm text-text-secondary">
                     {service.bom_version ?? '—'}
                   </td>
                 </tr>

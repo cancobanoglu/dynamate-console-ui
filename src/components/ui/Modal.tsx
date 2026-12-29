@@ -37,7 +37,7 @@ export function Modal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-black/20" />
+      <div className="absolute inset-0 bg-scrim" />
       <div
         className={cn(
           'relative bg-surface rounded-lg border border-border w-full shadow-lg',
@@ -47,7 +47,7 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
-          <h2 className="text-[16px] font-semibold text-text-primary">{title}</h2>
+          <h2>{title}</h2>
           <button
             onClick={onClose}
             className="text-text-muted hover:text-text-primary transition-colors"

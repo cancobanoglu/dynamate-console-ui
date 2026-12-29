@@ -12,6 +12,7 @@ import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { CopilotAnswer, CopilotCitation, CopilotThreadMessage } from '../../types'
+import { Tag } from '../ui/Tag'
 
 /**
  * A card that floats over the page, not a drawer that pushes it aside.
@@ -26,13 +27,13 @@ export const ASK_PANEL_WIDTH_PX = 400
 type CopilotMessage = CopilotThreadMessage
 
 const SNAPSHOT_LABELS = {
-  completed: { key: 'ask.snapshot.fresh', title: 'ask.snapshot.fresh.title', className: 'border-green-200 bg-green-50 text-green-700' },
-  fresh: { key: 'ask.snapshot.fresh', title: 'ask.snapshot.fresh.title', className: 'border-green-200 bg-green-50 text-green-700' },
-  running: { key: 'ask.snapshot.scanning', title: 'ask.snapshot.fresh.title', className: 'border-accent/30 bg-accent-light text-accent' },
-  queued: { key: 'ask.snapshot.queued', title: 'ask.snapshot.fresh.title', className: 'border-accent/30 bg-accent-light text-accent' },
-  stale: { key: 'ask.snapshot.stale', title: 'ask.snapshot.stale.title', className: 'border-amber-200 bg-amber-50 text-amber-700' },
-  failed: { key: 'ask.snapshot.failed', title: 'ask.snapshot.stale.title', className: 'border-red-200 bg-red-50 text-red-700' },
-  never_scanned: { key: 'ask.snapshot.never', title: 'ask.snapshot.never.title', className: 'border-border bg-surface-muted text-text-muted' },
+  completed: { key: 'ask.snapshot.fresh', title: 'ask.snapshot.fresh.title', tone: 'good' },
+  fresh: { key: 'ask.snapshot.fresh', title: 'ask.snapshot.fresh.title', tone: 'good' },
+  running: { key: 'ask.snapshot.scanning', title: 'ask.snapshot.fresh.title', tone: 'running' },
+  queued: { key: 'ask.snapshot.queued', title: 'ask.snapshot.fresh.title', tone: 'quiet' },
+  stale: { key: 'ask.snapshot.stale', title: 'ask.snapshot.stale.title', tone: 'warning' },
+  failed: { key: 'ask.snapshot.failed', title: 'ask.snapshot.stale.title', tone: 'bad' },
+  never_scanned: { key: 'ask.snapshot.never', title: 'ask.snapshot.never.title', tone: 'quiet' },
 } as const
 
 export interface AskDynamatePanelProps {
@@ -244,13 +245,13 @@ export function AskDynamatePanel({
         type="button"
         aria-label={t('ask.close')}
         onClick={onClose}
-        className="fixed inset-0 z-30 bg-[#0F0F0E]/40 backdrop-blur-[1px] sm:hidden"
+        className="fixed inset-0 z-30 bg-scrim sm:hidden"
       />
       <aside
         className={cn(
           'fixed z-40 flex flex-col overflow-hidden bg-surface',
           // Phone: a sheet from the bottom, rounded at the top only.
-          'inset-x-0 bottom-0 top-14 rounded-t-2xl border border-border shadow-2xl',
+          'inset-x-0 bottom-0 top-14 rounded-t-2xl border border-border shadow-2xl max-sm:!w-full',
           // Anywhere with room: a card sitting above the page, clear of every
           // edge. Pinned top and bottom rather than given a height, so a taller
           // window grows the thread upward instead of leaving the space empty —
@@ -278,9 +279,9 @@ export function AskDynamatePanel({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-accent">
               <Sparkles size={14} />
-              <p className="text-[13px] font-semibold text-text-primary">{t('ask.title')}</p>
+              <p className="font-bold text-text-primary">{t('ask.title')}</p>
             </div>
-            <p className="mt-0.5 truncate text-[12px] text-text-secondary">{projectName}</p>
+            <p className="mt-0.5 truncate text-sm text-text-secondary">{projectName}</p>
           </div>
           <div className="flex items-center gap-1">
             {messages.length > 0 && (
@@ -299,35 +300,29 @@ export function AskDynamatePanel({
           </div>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span
-            className={cn(
-              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium',
-              snapshotMeta.className
-            )}
-          >
-            <Radar size={10} />
+          <Tag tone={snapshotMeta.tone} icon={<Radar size={12} />}>
             {t(snapshotMeta.key)}
-          </span>
-          <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[10px] font-medium text-text-muted">
+          </Tag>
+          <Tag>
             {t('ask.mutateBlocked')}
-          </span>
+          </Tag>
           {scopeType !== 'project' && scopeLabel && (
-            <span
-              className="max-w-[190px] truncate rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[10px] font-medium text-accent"
+            <Tag
+              className="block max-w-[220px] truncate"
               title={`Answers start from the known facts about this ${scopeType.replace('_', ' ')}`}
             >
               {scopeType.replace('_', ' ')} · {scopeLabel}
-            </span>
+            </Tag>
           )}
         </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {!scanned && scopeType === 'project' && (
-          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+          <div className="note note-warning mb-3 block">
             Answers come from the published system snapshot. Scan this project first, or questions will
             return “no inferred production state”.
-            <Link to={`/projects/${projectId}/system`} className="mt-1 block font-medium underline">
+            <Link to={`/projects/${projectId}/system`} className="mt-1 block font-semibold underline">
               Open System Map
             </Link>
           </div>
@@ -335,7 +330,7 @@ export function AskDynamatePanel({
 
         {messages.length === 0 && !pending ? (
           <div className="space-y-2">
-            <p className="text-[12px] text-text-muted">
+            <p className="text-sm text-text-secondary">
               {t('ask.intro')}
             </p>
             <div className="flex flex-col gap-1.5">
@@ -343,7 +338,7 @@ export function AskDynamatePanel({
                 <button
                   key={prompt}
                   type="button"
-                  className="rounded-lg border border-border bg-bg/60 px-3 py-2 text-left text-[12px] text-text-secondary hover:border-accent/40 hover:text-text-primary"
+                  className="rounded-lg border border-border px-3 py-2 text-left text-sm text-text-secondary hover:border-accent/40 hover:text-text-primary"
                   onClick={() => submit(prompt)}
                 >
                   {prompt}
@@ -358,14 +353,14 @@ export function AskDynamatePanel({
             ))}
             {pending && <PendingTurn turn={pending} />}
             {latest?.degraded_reason && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900">
-                <p className="mb-0.5 font-semibold">{t('ask.answeredWithoutModel')}</p>
+              <div className="note note-warning block">
+                <p className="mb-0.5 font-bold">{t('ask.answeredWithoutModel')}</p>
                 {latest.degraded_reason}
               </div>
             )}
             {unanswered.length > 0 && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                <p className="mb-1 font-semibold">{t('ask.notCovered')}</p>
+              <div className="note note-warning block">
+                <p className="mb-1 font-bold">{t('ask.notCovered')}</p>
                 <ul className="list-disc space-y-1 pl-4">
                   {unanswered.map((item) => (
                     <li key={item}>{item}</li>
@@ -378,12 +373,12 @@ export function AskDynamatePanel({
 
             {followups.length > 0 && !ask.isPending && (
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-text-muted">{t('ask.askNext')}</p>
+                <p className="text-xs font-semibold text-text-secondary">{t('ask.askNext')}</p>
                 {followups.map((item) => (
                   <button
                     key={item}
                     type="button"
-                    className="block w-full rounded-lg border border-border bg-bg/60 px-3 py-2 text-left text-[12px] text-text-secondary hover:border-accent/40 hover:text-text-primary"
+                    className="block w-full rounded-lg border border-border px-3 py-2 text-left text-sm text-text-secondary hover:border-accent/40 hover:text-text-primary"
                     onClick={() => submit(item)}
                   >
                     {item}
@@ -432,8 +427,8 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
 
   const t = useT()
   return (
-    <div className={cn('rounded-lg px-3 py-2 text-[13px]', isUser ? 'bg-accent-light/60 text-text-primary' : 'border border-border bg-bg/50')}>
-      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+    <div className={cn('rounded-lg px-3 py-2', isUser ? 'bg-accent-light text-text-primary' : 'border border-border')}>
+      <p className="mb-1 text-xs font-semibold text-text-secondary">
         {isUser ? t('ask.you') : 'Dynamate'}
       </p>
       <Answer text={message.content} />
@@ -444,25 +439,20 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
           {facts.some((item) => evidenceClass(item) === 'POLICY') && <EvidenceBadge value="POLICY" />}
           {assessments.length > 0 && <EvidenceBadge value="AI_ASSESSMENT" />}
           {degraded && (
-            <span
-              className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[10px] font-medium text-text-muted"
-              title={t('ask.limitedMode.title')}
-            >
-              {t('ask.limitedMode')}
-            </span>
+            <Tag title={t('ask.limitedMode.title')}>{t('ask.limitedMode')}</Tag>
           )}
         </div>
       )}
 
       {!isUser && facts.length > 0 && (
-        <ul className="mt-2 space-y-1 border-t border-border pt-2 text-[11px] text-text-secondary">
+        <ul className="mt-2 space-y-1 border-t border-border pt-2 text-sm text-text-secondary">
           {facts.map((fact, index) => (
             <li key={`${fact.statement}-${index}`} className="flex gap-1.5">
-              <span className="mt-px text-emerald-600">•</span>
+              <span className="text-good-fg">•</span>
               <span>
                 {fact.statement}
                 {fact.source_tool && (
-                  <code className="ml-1 rounded bg-surface-muted px-1 text-[10px] text-text-muted">
+                  <code className="ml-1 rounded bg-surface-muted px-1 font-mono text-sm text-text-secondary">
                     {fact.source_tool}
                   </code>
                 )}
@@ -473,7 +463,7 @@ function ThreadMessage({ message }: { message: CopilotMessage }) {
       )}
 
       {!isUser && assessments.length > 0 && (
-        <ul className="mt-2 space-y-1.5 border-t border-border pt-2 text-[11px] text-text-secondary">
+        <ul className="mt-2 space-y-1.5 border-t border-border pt-2 text-sm text-text-secondary">
           {assessments.map((item, index) => (
             <li key={`${item.statement}-${index}`} className="flex items-start gap-1.5">
               <ConfidenceBadge value={item.confidence} />
@@ -502,18 +492,15 @@ function PendingTurn({
   const t = useT()
   return (
     <div className="space-y-2">
-      <div className="ml-auto w-fit max-w-[85%] rounded-lg bg-accent-light px-3 py-2 text-[12.5px] text-text-primary">
+      <div className="ml-auto w-fit max-w-[85%] rounded-lg bg-accent-light px-3 py-2 text-text-primary">
         {turn.question}
       </div>
       {turn.activity.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {turn.activity.map((item, index) => (
-            <span
-              key={`${item}-${index}`}
-              className="rounded-full border border-border bg-bg px-2 py-0.5 font-mono text-[10px] text-text-muted"
-            >
+            <Tag key={`${item}-${index}`} className="font-mono text-sm font-normal">
               {item}
-            </span>
+            </Tag>
           ))}
         </div>
       )}
@@ -523,7 +510,7 @@ function PendingTurn({
           <span className="ml-0.5 inline-block h-3 w-[2px] animate-pulse bg-accent align-middle" />
         </div>
       ) : (
-        <p className="text-[12px] text-text-muted">
+        <p className="text-sm text-text-secondary">
           {turn.activity.length > 0 ? t('ask.reading') : t('ask.thinking')}
         </p>
       )}
@@ -545,7 +532,7 @@ function PendingTurn({
  */
 function Answer({ text }: { text: string }) {
   return (
-    <div className="text-[12.5px] leading-relaxed text-text-primary [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+    <div className="leading-relaxed text-text-primary [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -553,17 +540,17 @@ function Answer({ text }: { text: string }) {
           ul: ({ children }) => <ul className="my-1.5 list-disc space-y-0.5 pl-4">{children}</ul>,
           ol: ({ children }) => <ol className="my-1.5 list-decimal space-y-0.5 pl-4">{children}</ol>,
           li: ({ children }) => <li className="marker:text-text-muted">{children}</li>,
-          h1: ({ children }) => <h4 className="mb-1 mt-3 text-[13px] font-semibold">{children}</h4>,
-          h2: ({ children }) => <h4 className="mb-1 mt-3 text-[13px] font-semibold">{children}</h4>,
-          h3: ({ children }) => <h4 className="mb-1 mt-3 text-[13px] font-semibold">{children}</h4>,
+          h1: ({ children }) => <h4 className="mb-1 mt-3 font-bold">{children}</h4>,
+          h2: ({ children }) => <h4 className="mb-1 mt-3 font-bold">{children}</h4>,
+          h3: ({ children }) => <h4 className="mb-1 mt-3 font-bold">{children}</h4>,
           strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
           code: ({ children }) => (
-            <code className="rounded bg-surface-muted px-1 py-px font-mono text-[11px]">
+            <code className="rounded bg-surface-muted px-1 py-px font-mono text-sm">
               {children}
             </code>
           ),
           pre: ({ children }) => (
-            <pre className="my-1.5 overflow-x-auto rounded border border-border bg-surface-muted p-2 font-mono text-[11px]">
+            <pre className="my-1.5 overflow-x-auto rounded border border-border bg-surface-muted p-2 font-mono text-sm">
               {children}
             </pre>
           ),
@@ -571,7 +558,7 @@ function Answer({ text }: { text: string }) {
           // instead of pushing the whole thread sideways.
           table: ({ children }) => (
             <div className="my-2 overflow-x-auto">
-              <table className="w-full border-collapse text-[11.5px]">{children}</table>
+              <table>{children}</table>
             </div>
           ),
           th: ({ children }) => (
@@ -580,7 +567,7 @@ function Answer({ text }: { text: string }) {
             </th>
           ),
           td: ({ children }) => (
-            <td className="border-b border-border/60 px-1.5 py-1 align-top">{children}</td>
+            <td className="border-b border-border px-1.5 py-1 align-top text-sm">{children}</td>
           ),
           a: ({ href, children }) => (
             <a href={href} className="text-accent underline" target="_blank" rel="noreferrer">
@@ -609,40 +596,28 @@ function Answer({ text }: { text: string }) {
  * skimmed past entirely. An assessment differs from a fact precisely in having
  * one, so it belongs where the eye lands first.
  *
- * The bands are labelled, not just coloured: 93% and 41% are different kinds of
- * statement, and someone deciding whether to act on one should not have to
- * compare shades to find out which they are holding.
+ * The band is named in the tooltip rather than coloured: a confidence is not one
+ * of the console's states, so it keeps the quiet look of every other label.
  */
 function ConfidenceBadge({ value }: { value?: number | null }) {
   if (typeof value !== 'number' || Number.isNaN(value)) {
     // No number offered is its own answer, and quietly showing nothing would
     // make an unqualified guess look like a measured one.
     return (
-      <span
-        className="mt-px flex-shrink-0 rounded border border-border bg-surface-muted px-1 py-px font-mono text-[9.5px] text-text-muted"
-        title="The model gave no confidence for this assessment"
-      >
+      <Tag className="flex-shrink-0 px-1.5 py-0" title="The model gave no confidence for this assessment">
         ?
-      </span>
+      </Tag>
     )
   }
   const percent = Math.round((value > 1 ? value / 100 : value) * 100)
-  const band =
-    percent >= 80
-      ? { label: 'high', className: 'border-violet-300 bg-violet-50 text-violet-700' }
-      : percent >= 50
-        ? { label: 'moderate', className: 'border-violet-200 bg-violet-50/60 text-violet-600' }
-        : { label: 'low', className: 'border-border bg-surface-muted text-text-muted' }
+  const band = percent >= 80 ? 'high' : percent >= 50 ? 'moderate' : 'low'
   return (
-    <span
-      className={cn(
-        'mt-px flex-shrink-0 rounded border px-1 py-px font-mono text-[9.5px] font-medium tabular-nums',
-        band.className
-      )}
-      title={`The model's own confidence in this assessment: ${percent}% (${band.label})`}
+    <Tag
+      className="flex-shrink-0 px-1.5 py-0 tabular-nums"
+      title={`The model's own confidence in this assessment: ${percent}% (${band})`}
     >
       {percent}%
-    </span>
+    </Tag>
   )
 }
 
@@ -650,15 +625,15 @@ function ConfidenceBadge({ value }: { value?: number | null }) {
 function CitationList({ citations }: { citations: CopilotCitation[] }) {
   const t = useT()
   return (
-    <details className="rounded-lg border border-border bg-bg/40 px-3 py-2">
-      <summary className="cursor-pointer text-[11px] font-semibold text-text-muted">
+    <details className="rounded-lg border border-border px-3 py-2">
+      <summary className="cursor-pointer text-xs font-semibold text-text-secondary">
         {t('ask.evidence', { count: citations.length })}
       </summary>
       <ul className="mt-2 space-y-2">
         {citations.map((item) => {
           const sha = item.metadata?.commit_sha
           return (
-            <li key={item.id} className="text-[11px]">
+            <li key={item.id} className="text-sm">
               <div className="flex flex-wrap items-center gap-1.5">
                 <EvidenceBadge value={item.class} />
                 {/* A citation exists to be checked, so where the provider has a
@@ -673,17 +648,17 @@ function CitationList({ citations }: { citations: CopilotCitation[] }) {
                     title={t('ask.openInAzure')}
                   >
                     <code>{item.citation ?? item.path ?? '—'}</code>
-                    <ExternalLink size={9} className="flex-shrink-0 opacity-70" />
+                    <ExternalLink size={11} className="flex-shrink-0" />
                   </a>
                 ) : (
                   <code className="text-text-secondary">{item.citation ?? item.path ?? '—'}</code>
                 )}
                 {typeof sha === 'string' && (
-                  <span className="text-text-muted">@ {sha.slice(0, 7)}</span>
+                  <span className="font-mono text-text-secondary">@ {sha.slice(0, 7)}</span>
                 )}
               </div>
               {item.excerpt && (
-                <p className="mt-0.5 truncate font-mono text-[10px] text-text-muted" title={item.excerpt}>
+                <p className="mt-0.5 truncate font-mono text-sm text-text-secondary" title={item.excerpt}>
                   {item.excerpt}
                 </p>
               )}
@@ -708,7 +683,7 @@ export function AskDynamateChip({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="fixed bottom-6 right-6 z-20 flex items-center gap-2 rounded-full border border-accent/30 bg-surface px-3 py-2 text-[13px] font-semibold text-accent shadow-sm hover:bg-accent-light"
+      className="fixed bottom-6 right-6 z-20 flex items-center gap-2 rounded-full border border-accent/30 bg-surface px-3 py-2 font-semibold text-accent shadow-sm hover:bg-accent-light"
       aria-label={t('ask.open')}
     >
       <Sparkles size={14} />

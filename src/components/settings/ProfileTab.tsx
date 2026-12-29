@@ -1,4 +1,5 @@
 import { LogOut, User } from 'lucide-react'
+import { Tag } from '../ui/Tag'
 
 const USER = {
   name: 'Can Cobanoglu',
@@ -20,15 +21,15 @@ export function ProfileTab() {
     <div className="space-y-6">
       {/* Avatar + identity */}
       <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-accent text-[20px] font-bold text-white shadow">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-accent text-xl font-bold text-accent-contrast">
           {getInitials(USER.name)}
         </div>
         <div>
-          <p className="text-[16px] font-semibold text-text-primary">{USER.name}</p>
-          <p className="text-[13px] text-text-secondary">{USER.email}</p>
-          <span className="mt-1 inline-flex items-center rounded-full bg-accent-light px-2 py-0.5 text-[11px] font-semibold text-accent">
+          <p className="text-lg font-bold text-text-primary">{USER.name}</p>
+          <p className="text-text-secondary">{USER.email}</p>
+          <Tag className="mt-1">
             {USER.role}
-          </span>
+          </Tag>
         </div>
       </div>
 
@@ -58,7 +59,7 @@ export function ProfileTab() {
         Sign out
       </button>
 
-      <p className="text-[11px] text-text-muted">
+      <p className="text-sm text-text-secondary">
         Account management and team settings will be available in a future release.
       </p>
     </div>

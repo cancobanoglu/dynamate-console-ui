@@ -55,7 +55,7 @@ export function SettingsModal({ open, onClose, defaultTab = 'profile' }: Setting
       onClick={onClose}
     >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-[#0F0F0E]/40 backdrop-blur-[2px]" />
+      <div className="absolute inset-0 bg-scrim" />
 
       {/* Panel — fixed dimensions so tabs don't resize the dialog */}
       <div
@@ -66,7 +66,7 @@ export function SettingsModal({ open, onClose, defaultTab = 'profile' }: Setting
         {/* Left tab rail */}
         <div className="flex w-[188px] shrink-0 flex-col border-r border-border bg-surface-muted">
           <div className="px-4 pb-2 pt-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+            <p className="text-xs font-semibold text-text-secondary">
               Settings
             </p>
           </div>
@@ -80,10 +80,10 @@ export function SettingsModal({ open, onClose, defaultTab = 'profile' }: Setting
                   type="button"
                   onClick={() => setActiveTab(id)}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-[13px] transition-colors',
+                    'flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 transition-colors',
                     active
-                      ? 'bg-accent-light font-semibold text-accent'
-                      : 'text-text-secondary hover:bg-border hover:text-text-primary'
+                      ? 'bg-accent-light font-bold text-accent'
+                      : 'font-medium text-text-secondary hover:bg-border hover:text-text-primary'
                   )}
                 >
                   <Icon size={15} strokeWidth={active ? 2.2 : 1.8} />
@@ -97,9 +97,7 @@ export function SettingsModal({ open, onClose, defaultTab = 'profile' }: Setting
         {/* Right content pane — fills fixed height, content scrolls internally */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
-            <p className="font-display text-[16px] font-semibold text-text-primary">
-              {TABS.find((t) => t.id === activeTab)?.label}
-            </p>
+            <h2 className="text-text-primary">{TABS.find((t) => t.id === activeTab)?.label}</h2>
             <button
               type="button"
               onClick={onClose}

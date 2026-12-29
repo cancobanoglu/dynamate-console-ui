@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Vitest empties stylesheets; one that a test imports as text keeps its content.
+    css: { include: [/\.css\?raw$/] },
     // Node 25+ defines its own localStorage global (undefined unless started with
     // --localstorage-file), which hides jsdom's. Turn it off so tests get jsdom's.
     poolOptions: {

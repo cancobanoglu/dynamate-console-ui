@@ -13,8 +13,8 @@ interface FileDiffProps {
 const SIGNS: Record<DiffLine['kind'], string> = { added: '+', removed: '−', context: ' ' }
 
 const LINE_CLASSES: Record<DiffLine['kind'], string> = {
-  added: 'bg-green-50 text-green-950 dark:bg-green-950/40 dark:text-green-100',
-  removed: 'bg-red-50 text-red-950 dark:bg-red-950/40 dark:text-red-100',
+  added: 'bg-good-bg text-text-primary',
+  removed: 'bg-bad-bg text-text-primary',
   context: 'text-text-secondary',
 }
 
@@ -35,9 +35,9 @@ export function FileDiff({ file, open, onToggle }: FileDiffProps) {
         className="flex w-full items-center gap-2 bg-surface-muted px-3 py-2 text-left"
       >
         {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span className="min-w-0 flex-1 break-all font-mono text-[12.5px] text-text-primary">{file.path}</span>
+        <span className="min-w-0 flex-1 break-all font-mono text-sm text-text-primary">{file.path}</span>
         {file.change !== 'modified' && (
-          <span className="flex-shrink-0 text-[11.5px] text-text-secondary">{t(`task.changes.kind.${file.change}`)}</span>
+          <span className="flex-shrink-0 text-xs text-text-secondary">{t(`task.changes.kind.${file.change}`)}</span>
         )}
         <ChangeCounts added={file.added} removed={file.removed} />
       </button>
@@ -49,14 +49,14 @@ export function FileDiff({ file, open, onToggle }: FileDiffProps) {
 
       {lineCount > 0 && !open && (
         <div className="border-t border-border px-3 py-2">
-          <button type="button" className="text-[12.5px] font-medium text-text-primary underline" onClick={onToggle}>
+          <button type="button" className="text-sm font-medium text-text-primary underline" onClick={onToggle}>
             {t('task.changes.showLines', { n: lineCount })}
           </button>
         </div>
       )}
       {lineCount > 0 && open && (
         <div className="overflow-x-auto border-t border-border">
-          <div className="min-w-max font-mono text-[12px] leading-[1.6] [font-variant-ligatures:none]">
+          <div className="min-w-max font-mono text-sm leading-5 [font-variant-ligatures:none]">
             {file.hunks.map((hunk, index) => (
               <Hunk key={index} hunk={hunk} />
             ))}
@@ -72,7 +72,7 @@ function Hunk({ hunk }: { hunk: DiffHunk }) {
   const t = useT()
   return (
     <>
-      <div className="flex bg-bg text-[11.5px] text-text-secondary">
+      <div className="flex bg-bg text-text-secondary">
         <span className="w-[7.5rem] flex-shrink-0 select-none border-r border-border px-2 text-right">⋯</span>
         <span className="whitespace-pre px-3">{hunk.section || ' '}</span>
       </div>
@@ -100,5 +100,5 @@ function LineNumber({ value }: { value: number | null }) {
 }
 
 function Remark({ children }: { children: React.ReactNode }) {
-  return <p className="border-t border-border px-3 py-2 text-[12.5px] text-text-secondary">{children}</p>
+  return <p className="border-t border-border px-3 py-2 text-sm text-text-secondary">{children}</p>
 }

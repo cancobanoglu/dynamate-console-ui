@@ -10,6 +10,7 @@ import { cn } from '../../lib/utils'
 import { toast } from 'sonner'
 import type { CatalogueEntry, DeployedVersion } from '../../types'
 import { useT } from '../../i18n/context'
+import { Tag } from '../ui/Tag'
 
 const PAGE_SIZE = 20
 
@@ -87,7 +88,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
   ).length
 
   if (isLoading) {
-    return <p className="py-10 text-center text-[13px] text-text-muted">{t('services.loading')}</p>
+    return <p className="py-10 text-center text-base text-text-secondary">{t('services.loading')}</p>
   }
   if (isError) {
     return (
@@ -133,8 +134,8 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
         </button>
         <label
           className={cn(
-            'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-[12px]',
-            conflictsOnly ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-border text-text-secondary'
+            'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm',
+            conflictsOnly ? 'border-warning-border bg-warning-bg text-warning-fg' : 'border-border text-text-secondary'
           )}
         >
           <input
@@ -150,7 +151,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
         </label>
       </div>
 
-      <div className="flex flex-wrap gap-4 text-[12px] text-text-muted">
+      <div className="flex flex-wrap gap-4 text-sm text-text-secondary">
         <span>
           {t('services.deployable', { count: items.length })}
           {data?.repositories_scanned
@@ -163,22 +164,22 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
           </span>
         )}
         {conflictCount > 0 && (
-          <span className="inline-flex items-center gap-1 text-amber-700">
+          <span className="inline-flex items-center gap-1 text-warning-fg">
             <TriangleAlert size={12} />
             {t('services.conflicts', { count: conflictCount })}
           </span>
         )}
         {deployedEntries.length > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <Rocket size={12} />
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <Rocket size={12} className="flex-shrink-0" />
             {t('services.deploymentsKnown', { count: deployedEntries.length })}
             {drifted > 0 && (
-              <span className="text-amber-700">
+              <span className="text-warning-fg">
                 · {t('services.onOtherCommit', { count: drifted })}
               </span>
             )}
             {unread > 0 && (
-              <span className="text-text-muted">· {t('services.cannotSpeakFor', { count: unread })}</span>
+              <span>· {t('services.cannotSpeakFor', { count: unread })}</span>
             )}
           </span>
         )}
@@ -195,10 +196,10 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
       >
         <div className="min-w-0 space-y-3">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead className="text-[11px] uppercase tracking-wide text-text-muted">
+        <table>
+          <thead>
             <tr>
-              <th className="py-2">{t('services.col.service')}</th>
+              <th>{t('services.col.service')}</th>
               <th className="text-right">{t('services.col.port')}</th>
               <th className="text-right">{t('services.col.endpoints')}</th>
               <th className="text-right">{t('services.col.calls')}</th>
@@ -210,37 +211,37 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
               <tr
                 key={entry.id}
                 className={cn(
-                  'cursor-pointer border-t border-border hover:bg-surface-muted',
+                  'cursor-pointer hover:bg-surface-muted',
                   selected?.id === entry.id && 'bg-surface-muted'
                 )}
                 onClick={() => setSelected(selected?.id === entry.id ? null : entry)}
               >
-                <td className="py-2">
+                <td>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-text-primary">{entry.name}</span>
+                    <span className="font-bold text-text-primary">{entry.name}</span>
                     {entry.conflicts.name && (
                       <span title={t('services.duplicateName')}>
-                        <AlertTriangle size={12} className="text-amber-600" />
+                        <AlertTriangle size={12} className="text-warning-fg" />
                       </span>
                     )}
                   </div>
-                  <div className="font-mono text-[11px] text-text-muted">
+                  <div className="font-mono text-sm text-text-secondary">
                     {entry.repository_slug ?? '—'}
                   </div>
                 </td>
-                <td className="text-right font-mono tabular-nums">
+                <td className="text-right font-mono text-sm tabular-nums">
                   {entry.port ? (
-                    <span className={cn(entry.conflicts.port && 'text-amber-700')}>{entry.port}</span>
+                    <span className={cn(entry.conflicts.port && 'text-warning-fg')}>{entry.port}</span>
                   ) : (
                     <span className="text-text-muted" title={t('services.noPort')}>
                       —
                     </span>
                   )}
                 </td>
-                <td className="text-right font-mono tabular-nums text-text-secondary">
+                <td className="text-right font-mono text-sm tabular-nums text-text-secondary">
                   {entry.endpoint_count || '—'}
                 </td>
-                <td className="text-right font-mono tabular-nums text-text-secondary">
+                <td className="text-right font-mono text-sm tabular-nums text-text-secondary">
                   {entry.calls.length || '—'}
                 </td>
                 <td className="whitespace-nowrap">
@@ -253,19 +254,19 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
       </div>
 
       {filtered.length === 0 && (
-        <p className="py-6 text-center text-[13px] text-text-muted">No service matches that filter.</p>
+        <p className="py-6 text-center text-base text-text-secondary">No service matches that filter.</p>
       )}
 
       {pageCount > 1 && (
         <div className="flex items-center justify-between pt-1">
-          <span className="text-[12px] text-text-muted">
+          <span className="text-sm text-text-secondary">
             Rows {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
           </span>
           <div className="flex items-center gap-2">
             <button className="btn btn-secondary btn-sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
               Previous
             </button>
-            <span className="text-[12px] text-text-muted">{page + 1} / {pageCount}</span>
+            <span className="text-sm text-text-secondary">{page + 1} / {pageCount}</span>
             <button
               className="btn btn-secondary btn-sm"
               disabled={page >= pageCount - 1}
@@ -302,7 +303,7 @@ export function ServiceCatalogue({ projectId }: { projectId: string }) {
  */
 function DeployedCell({ deployed }: { deployed: Record<string, DeployedVersion> }) {
   const entries = Object.entries(deployed ?? {})
-  if (entries.length === 0) return <span className="text-[12px] text-text-muted">—</span>
+  if (entries.length === 0) return <span className="text-sm text-text-secondary">—</span>
   return (
     <div className="flex flex-wrap gap-1">
       {entries.map(([name, version]) => (
@@ -314,11 +315,11 @@ function DeployedCell({ deployed }: { deployed: Record<string, DeployedVersion> 
               : `${name}: version unknown`
           }
           className={cn(
-            'rounded border px-1.5 py-0.5 font-mono text-[11px]',
+            'rounded border px-1.5 py-0.5 font-mono text-sm',
             version.in_current_snapshot
               ? 'border-accent/30 bg-accent-light text-accent'
               : version.snapshot_relation === 'other_commit'
-                ? 'border-amber-300 bg-amber-50 text-amber-800'
+                ? 'border-warning-border bg-warning-bg text-warning-fg'
                 : 'border-border bg-bg text-text-muted'
           )}
         >
@@ -347,9 +348,9 @@ function ServiceDetail({
     <div className="rounded-lg border border-border bg-surface p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="truncate text-[15px] font-semibold text-text-primary">{entry.name}</h4>
+          <h4 className="truncate font-bold text-text-primary">{entry.name}</h4>
           {entry.main_class && (
-            <p className="truncate font-mono text-[11px] text-text-muted" title={entry.main_class}>
+            <p className="truncate font-mono text-sm text-text-secondary" title={entry.main_class}>
               {entry.main_class}
             </p>
           )}
@@ -368,28 +369,25 @@ function ServiceDetail({
         {entry.repository_id && (
           <Link
             to={`/projects/${projectId}/repositories/${entry.repository_id}`}
-            className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-medium text-accent"
+            className="hover:underline"
           >
-            {entry.repository_slug}
+            <Tag>{entry.repository_slug}</Tag>
           </Link>
         )}
         {entry.helm_chart && (
-          <span
-            title={entry.helm_chart}
-            className="max-w-full truncate rounded-full border border-border bg-bg px-2 py-0.5 font-mono text-[11px] text-text-secondary"
-          >
+          <Tag title={entry.helm_chart} className="block max-w-full truncate font-mono text-sm font-normal">
             {entry.helm_chart}
-          </span>
+          </Tag>
         )}
       </div>
 
-      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
+      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <Field label="Port" value={entry.port} />
         <Field label="Endpoints" value={entry.endpoint_count ? String(entry.endpoint_count) : null} />
         <Field label="Context path" value={entry.context_path} />
         <Field label="Profiles" value={entry.profiles.join(', ') || null} />
       </dl>
-      <div className="mb-3 text-[12px]">
+      <div className="mb-3 text-sm">
         <Field
           label="Module"
           value={entry.module_path === '.' ? 'repository root' : entry.module_path}
@@ -398,7 +396,7 @@ function ServiceDetail({
 
       {entry.evidence && (
         <div className="mb-3 rounded border border-border bg-bg px-2 py-1.5">
-          <p className="flex items-center gap-1.5 font-mono text-[11px] text-text-muted">
+          <p className="flex items-center gap-1.5 font-mono text-sm text-text-secondary">
             <FileCode2 size={11} className="flex-shrink-0" />
             <span className="truncate" title={entry.evidence.path}>
               {entry.evidence.path}
@@ -406,7 +404,7 @@ function ServiceDetail({
             </span>
           </p>
           {entry.evidence.commit_sha && (
-            <p className="mt-0.5 pl-[18px] font-mono text-[10.5px] text-text-muted">
+            <p className="mt-0.5 pl-[18px] font-mono text-sm text-text-secondary">
               @ {entry.evidence.commit_sha.slice(0, 10)}
             </p>
           )}
@@ -415,7 +413,7 @@ function ServiceDetail({
 
       {Object.keys(entry.deployed ?? {}).length > 0 && (
         <div className="mb-3">
-          <p className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-text-muted">
+          <p className="mb-1.5 font-semibold flex items-center gap-1.5 text-xs text-text-secondary">
             <Rocket size={11} />
             Deployed
           </p>
@@ -423,24 +421,24 @@ function ServiceDetail({
             {Object.entries(entry.deployed).map(([name, version]) => (
               <div key={name} className="rounded border border-border bg-bg px-2 py-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-medium text-text-primary">{name}</span>
+                  <span className="font-bold text-text-primary">{name}</span>
                   {version.deployed_at && (
-                    <span className="font-mono text-[10.5px] text-text-muted">
+                    <span className="font-mono text-sm text-text-secondary">
                       {new Date(version.deployed_at).toLocaleDateString()}
                     </span>
                   )}
                 </div>
-                <p className="truncate font-mono text-[11px] text-text-secondary" title={version.image ?? ''}>
+                <p className="truncate font-mono text-sm text-text-secondary" title={version.image ?? ''}>
                   {version.image ?? 'version unknown'}
                 </p>
                 {version.commit_sha && (
                   <p
                     className={cn(
-                      'font-mono text-[10.5px]',
+                      'font-mono text-sm',
                       version.in_current_snapshot
                         ? 'text-accent'
                         : version.snapshot_relation === 'other_commit'
-                          ? 'text-amber-700'
+                          ? 'text-warning-fg'
                           : 'text-text-muted'
                     )}
                   >
@@ -454,7 +452,7 @@ function ServiceDetail({
                   </p>
                 )}
                 {version.notes?.map((note) => (
-                  <p key={note} className="text-[10.5px] text-amber-700">
+                  <p key={note} className="text-sm text-warning-fg">
                     {note}
                   </p>
                 ))}
@@ -466,19 +464,19 @@ function ServiceDetail({
 
       {profiles.length > 0 && (
         <div className="mb-2">
-          <p className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-text-muted">
+          <p className="mb-1.5 font-semibold flex items-center gap-1.5 text-xs text-text-secondary">
             <Radio size={11} />
             Configured to call
           </p>
           {profiles.map((profile) => (
             <div key={profile} className="mb-2">
-              <p className="mb-1 font-mono text-[11px] text-text-secondary">{profile}</p>
+              <p className="mb-1 font-mono text-sm text-text-secondary">{profile}</p>
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(entry.feign_bindings[profile]).map(([name, url]) => (
                   <span
                     key={name}
                     title={url}
-                    className="rounded border border-border bg-bg px-1.5 py-0.5 font-mono text-[11px] text-text-secondary"
+                    className="rounded border border-border bg-bg px-1.5 py-0.5 font-mono text-sm text-text-secondary"
                   >
                     {name}
                   </span>
@@ -492,7 +490,7 @@ function ServiceDetail({
       {entry.warnings.length > 0 && (
         <ul className="mt-2 space-y-1">
           {entry.warnings.map((warning) => (
-            <li key={warning} className="flex items-center gap-1.5 text-[12px] text-amber-700">
+            <li key={warning} className="flex items-center gap-1.5 text-sm text-warning-fg">
               <AlertTriangle size={11} />
               {warning}
             </li>
@@ -506,7 +504,7 @@ function ServiceDetail({
 function Field({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10.5px] uppercase tracking-wide text-text-muted">{label}</dt>
+      <dt className="text-xs font-semibold text-text-secondary">{label}</dt>
       <dd
         className={cn('truncate font-mono', value ? 'text-text-primary' : 'text-text-muted')}
         title={value ?? undefined}

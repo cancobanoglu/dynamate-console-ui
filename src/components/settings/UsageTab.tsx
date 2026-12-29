@@ -45,8 +45,8 @@ export function UsageTab() {
       <div>
         <div className="mb-2 flex items-end justify-between">
           <div>
-            <p className="text-[14px] font-semibold text-text-primary">Monthly token usage</p>
-            <p className="text-[13px] text-text-secondary">
+            <p className="font-bold text-text-primary">Monthly token usage</p>
+            <p className="text-text-secondary">
               <span className="font-semibold text-text-primary">{formatTokens(monthlyUsed)}</span>
               {' '}of {formatTokens(monthlyQuota)} tokens used
             </p>
@@ -54,8 +54,8 @@ export function UsageTab() {
           <span
             className={
               isHigh
-                ? 'text-[13px] font-semibold text-status-warning'
-                : 'text-[13px] font-semibold text-status-done'
+                ? 'font-semibold text-warning-fg'
+                : 'font-semibold text-good-fg'
             }
           >
             {pct}%
@@ -75,7 +75,7 @@ export function UsageTab() {
           />
         </div>
 
-        <p className="mt-1.5 text-[11px] text-text-muted">
+        <p className="mt-1.5 text-sm text-text-secondary">
           Resets on the 1st of each month.
         </p>
       </div>
@@ -84,18 +84,18 @@ export function UsageTab() {
 
       {/* 7-day chart */}
       <div>
-        <p className="mb-3 text-[13px] font-semibold text-text-primary">Last 7 days</p>
+        <p className="mb-3 font-bold text-text-primary">Last 7 days</p>
         <div className="overflow-hidden rounded-[10px] border border-border bg-surface-muted px-4 py-4">
           <Sparkline values={daily} />
           <div className="mt-1.5 flex justify-between px-0.5">
             {DAY_LABELS.map((d, i) => (
-              <span key={i} className="text-[10px] text-text-muted">
+              <span key={i} className="text-xs text-text-muted">
                 {d}
               </span>
             ))}
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-between text-[12px] text-text-secondary">
+        <div className="mt-2 flex items-center justify-between text-sm text-text-secondary">
           <span>Peak: <strong className="text-text-primary">{formatTokens(Math.max(...daily))}</strong></span>
           <span>Today: <strong className="text-text-primary">{formatTokens(daily[daily.length - 1])}</strong></span>
         </div>
@@ -107,8 +107,8 @@ export function UsageTab() {
       <div className="flex items-start gap-3 rounded-[10px] border border-border bg-surface-muted px-4 py-3">
         <CreditCard size={16} className="mt-0.5 shrink-0 text-text-muted" />
         <div>
-          <p className="text-[13px] font-semibold text-text-primary">Billing & limits</p>
-          <p className="mt-0.5 text-[12px] text-text-secondary">
+          <p className="font-bold text-text-primary">Billing & limits</p>
+          <p className="mt-0.5 text-sm text-text-secondary">
             Spend limits, alerts, and billing history are coming in a future release.
           </p>
         </div>

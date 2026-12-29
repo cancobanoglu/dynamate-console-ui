@@ -34,12 +34,12 @@ export function Drawer({
     <>
       {open && (
         <div className="fixed inset-0 z-40" onClick={onClose}>
-          <div className="absolute inset-0 bg-black/15" />
+          <div className="absolute inset-0 bg-scrim" />
         </div>
       )}
       <div
         className={cn(
-          'fixed top-0 right-0 h-full z-50 bg-surface border-l border-border flex flex-col shadow-xl',
+          'fixed top-0 right-0 h-full max-w-full z-50 bg-surface border-l border-border flex flex-col shadow-xl',
           'transition-transform duration-250 ease-in-out',
           open ? 'translate-x-0' : 'translate-x-full'
         )}
@@ -47,9 +47,9 @@ export function Drawer({
       >
         <div className="flex items-start justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
           <div>
-            <h2 className="text-[16px] font-semibold text-text-primary">{title}</h2>
+            <h2>{title}</h2>
             {subtitle && (
-              <p className="text-[12px] text-text-secondary mt-0.5">{subtitle}</p>
+              <p className="mt-0.5 text-sm text-text-secondary">{subtitle}</p>
             )}
           </div>
           <button

@@ -1,6 +1,7 @@
 import { CheckCircle2, Circle, Loader2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import type { ActiveScan } from '../../types'
+import { Tag } from '../ui/Tag'
 
 /**
  * What a running scan is doing, while it does it.
@@ -31,17 +32,17 @@ export function ScanProgressPanel({ scan }: { scan: ActiveScan }) {
   const failed = progress.repositories_failed ?? 0
 
   return (
-    <div className="rounded-lg border border-accent/30 bg-accent-light/40 p-3">
+    <div className="rounded-lg border border-accent/30 bg-accent-light p-3">
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
         <Loader2 size={13} className="animate-spin text-accent" />
-        <span className="text-[13px] font-medium text-text-primary">Scan in progress</span>
+        <span className="font-bold text-text-primary">Scan in progress</span>
         {scan.trigger && (
-          <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] text-text-muted">
+          <Tag>
             {scan.trigger}
-          </span>
+          </Tag>
         )}
         {progress.current_repository && (
-          <span className="truncate font-mono text-[11px] text-text-muted">
+          <span className="truncate font-mono text-sm text-text-secondary">
             {progress.current_repository}
           </span>
         )}
@@ -54,9 +55,9 @@ export function ScanProgressPanel({ scan }: { scan: ActiveScan }) {
             <li
               key={step.key}
               className={cn(
-                'flex items-center gap-1.5 text-[12px]',
+                'flex items-center gap-1.5 text-sm',
                 state === 'done' && 'text-accent',
-                state === 'active' && 'font-medium text-text-primary',
+                state === 'active' && 'font-semibold text-text-primary',
                 state === 'todo' && 'text-text-muted'
               )}
             >
@@ -75,11 +76,11 @@ export function ScanProgressPanel({ scan }: { scan: ActiveScan }) {
 
       {phase === 'resolving' && total > 0 && (
         <div className="mb-2">
-          <div className="mb-1 flex items-center justify-between text-[11px] text-text-muted">
+          <div className="mb-1 flex items-center justify-between text-sm text-text-secondary">
             <span>
               <span className="font-mono text-text-primary">{done}</span> of{' '}
               <span className="font-mono">{total}</span> repositories cloned
-              {failed > 0 && <span className="ml-1 text-amber-700">· {failed} failed</span>}
+              {failed > 0 && <span className="ml-1 text-warning-fg">· {failed} failed</span>}
             </span>
             <span className="font-mono">{Math.round((done / total) * 100)}%</span>
           </div>
@@ -92,7 +93,7 @@ export function ScanProgressPanel({ scan }: { scan: ActiveScan }) {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-text-muted">
+      <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-text-secondary">
         {progress.modules_found != null && (
           <span><span className="font-mono text-text-primary">{progress.modules_found}</span> modules</span>
         )}

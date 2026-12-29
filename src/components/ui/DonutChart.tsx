@@ -45,11 +45,11 @@ export function DonutChart({
         </ResponsiveContainer>
         {centerLabel && (
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-[22px] font-semibold text-text-primary leading-none">
+            <span className="text-xl font-bold leading-none text-text-primary">
               {centerLabel}
             </span>
             {centerSub && (
-              <span className="text-[11px] text-text-muted mt-0.5">{centerSub}</span>
+              <span className="mt-0.5 text-xs text-text-muted">{centerSub}</span>
             )}
           </div>
         )}
@@ -62,7 +62,7 @@ export function DonutChart({
               className="inline-block h-2 w-2 rounded-full"
               style={{ backgroundColor: entry.color }}
             />
-            <span className="text-[11px] text-text-secondary">
+            <span className="text-xs text-text-secondary">
               {entry.name}: {entry.value}
             </span>
           </div>

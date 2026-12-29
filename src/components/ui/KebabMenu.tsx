@@ -56,7 +56,7 @@ export function KebabMenu({ items, className }: KebabMenuProps) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 min-w-[160px] rounded-[8px] border border-border bg-surface py-1 shadow-[0_4px_16px_rgba(0,0,0,0.10)]">
+        <div className="absolute right-0 top-full z-50 mt-1 min-w-[160px] rounded-[8px] border border-border bg-surface py-1 shadow-lg">
           {items.map((item, i) => (
             <button
               key={i}
@@ -69,9 +69,9 @@ export function KebabMenu({ items, className }: KebabMenuProps) {
                 item.onClick(e)
               }}
               className={cn(
-                'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors',
+                'flex w-full items-center gap-2.5 px-3 py-2 text-left text-base font-medium transition-colors',
                 item.danger
-                  ? 'text-red-600 hover:bg-red-50'
+                  ? 'text-danger-fg hover:bg-danger-bg'
                   : 'text-text-primary hover:bg-bg',
                 item.disabled && 'opacity-40 cursor-not-allowed pointer-events-none'
               )}

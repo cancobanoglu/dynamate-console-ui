@@ -22,11 +22,11 @@ export function AppearanceTab() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="flex items-center gap-1.5 text-[14px] font-semibold text-text-primary">
+        <p className="flex items-center gap-1.5 font-bold text-text-primary">
           <Languages size={14} />
           {t('settings.language.title')}
         </p>
-        <p className="mt-0.5 text-[13px] text-text-secondary">
+        <p className="mt-0.5 text-text-secondary">
           {t('settings.language.description')}
         </p>
       </div>
@@ -40,7 +40,7 @@ export function AppearanceTab() {
               type="button"
               onClick={() => setLanguage(value)}
               className={cn(
-                'flex-1 rounded-[10px] border px-3 py-3 text-[13px] font-medium transition-all',
+                'flex-1 rounded-[10px] border px-3 py-3 font-medium transition-all',
                 active
                   ? 'border-accent bg-accent-light text-accent shadow-sm ring-1 ring-accent/20'
                   : 'border-border bg-surface text-text-secondary hover:border-border-strong hover:bg-surface-muted'
@@ -55,8 +55,8 @@ export function AppearanceTab() {
       <hr className="border-border" />
 
       <div>
-        <p className="text-[14px] font-semibold text-text-primary">Theme</p>
-        <p className="mt-0.5 text-[13px] text-text-secondary">
+        <p className="font-bold text-text-primary">Theme</p>
+        <p className="mt-0.5 text-text-secondary">
           Choose how the interface looks. "System" follows your OS preference.
         </p>
       </div>
@@ -70,7 +70,7 @@ export function AppearanceTab() {
               type="button"
               onClick={() => setTheme(value)}
               className={cn(
-                'flex flex-1 flex-col items-center gap-2 rounded-[10px] border px-3 py-4 text-[13px] font-medium transition-all',
+                'flex flex-1 flex-col items-center gap-2 rounded-[10px] border px-3 py-4 font-medium transition-all',
                 active
                   ? 'border-accent bg-accent-light text-accent shadow-sm ring-1 ring-accent/20'
                   : 'border-border bg-surface text-text-secondary hover:border-border-strong hover:bg-surface-muted'
@@ -86,15 +86,15 @@ export function AppearanceTab() {
       <div className="h-px bg-border" />
 
       <div>
-        <p className="text-[14px] font-semibold text-text-primary">Typography</p>
-        <p className="mt-0.5 text-[13px] text-text-secondary">
+        <p className="font-bold text-text-primary">Typography</p>
+        <p className="mt-0.5 text-text-secondary">
           Page headings use <span className="font-display font-semibold">Space Grotesk</span>; body
           text uses <span className="font-semibold">Plus Jakarta Sans</span>; code uses{' '}
-          <code className="font-mono text-[12px]">JetBrains Mono</code>.
+          <code className="font-mono text-sm">JetBrains Mono</code>.
         </p>
       </div>
 
-      <p className="text-[11px] text-text-muted">
+      <p className="text-sm text-text-secondary">
         Additional appearance controls (sidebar density, compact mode) are coming soon.
       </p>
     </div>

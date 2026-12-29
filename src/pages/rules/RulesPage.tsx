@@ -10,6 +10,7 @@ import { Modal } from '../../components/ui/Modal'
 import { ToggleSwitch } from '../../components/ui/ToggleSwitch'
 import type { RuleCreateRequest, RuleUpdateRequest, SlackMentionTriggerFilter } from '../../types'
 import { cn } from '../../lib/utils'
+import { Tag } from '../../components/ui/Tag'
 
 const TRIGGER_TYPES = [
   { value: 'slack_mention', label: 'Slack Mention' },
@@ -45,19 +46,16 @@ function ChipInput({
       <label className="form-label">{label}</label>
       <div className="flex flex-wrap gap-1 mb-1 min-h-[28px]">
         {values.map((v) => (
-          <span
-            key={v}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-accent-light border border-accent/20 text-accent font-medium"
-          >
+          <Tag key={v}>
             {v}
             <button
               type="button"
               onClick={() => onChange(values.filter((x) => x !== v))}
               className="hover:opacity-70"
             >
-              <X size={10} />
+              <X size={11} />
             </button>
-          </span>
+          </Tag>
         ))}
       </div>
       <div className="flex gap-2">
@@ -88,9 +86,9 @@ function ChipInput({
 function RuleTriggerSummary({ rule }: { rule: { trigger_type: string; trigger_filter: Record<string, unknown> } }) {
   if (rule.trigger_type !== 'slack_mention') {
     return (
-      <span className="text-[12px] px-2 py-0.5 bg-bg border border-border rounded-full text-text-secondary font-mono">
+      <Tag className="font-mono text-sm font-normal">
         {rule.trigger_type}
-      </span>
+      </Tag>
     )
   }
 
@@ -112,10 +110,10 @@ function RuleTriggerSummary({ rule }: { rule: { trigger_type: string; trigger_fi
 
   return (
     <div>
-      <span className="text-[12px] px-2 py-0.5 bg-[#4A154B]/10 border border-[#4A154B]/20 rounded-full text-[#4A154B] font-medium">
+      <Tag>
         💬 slack_mention
-      </span>
-      <p className="text-[11px] text-text-muted mt-0.5">{parts.join(' · ')}</p>
+      </Tag>
+      <p className="text-sm text-text-secondary mt-0.5">{parts.join(' · ')}</p>
     </div>
   )
 }
@@ -328,7 +326,7 @@ export function RulesPage() {
       />
 
       {isLoading ? (
-        <div className="py-16 text-center text-text-muted text-[13px]">
+        <div className="py-16 text-center text-text-secondary text-base">
           Loading rules...
         </div>
       ) : rules.length === 0 ? (
@@ -356,16 +354,16 @@ export function RulesPage() {
             <tbody>
               {rules.map((rule) => (
                 <tr key={rule.id} className="hover:bg-surface-muted">
-                  <td className="text-[13px] font-medium text-text-primary">
+                  <td className="font-bold text-text-primary">
                     {rule.name}
                   </td>
                   <td>
                     <RuleTriggerSummary rule={rule} />
                   </td>
-                  <td className="text-[13px] text-text-secondary">
+                  <td className="text-sm text-text-secondary">
                     {getAgentName(rule.agent_id)}
                   </td>
-                  <td className="text-[13px] text-text-secondary">{rule.priority}</td>
+                  <td className="text-sm text-text-secondary">{rule.priority}</td>
                   <td>
                     <ToggleSwitch
                       checked={rule.is_active}
@@ -388,7 +386,7 @@ export function RulesPage() {
                         Edit
                       </button>
                       <button
-                        className="btn btn-secondary btn-sm text-red-600"
+                        className="btn btn-secondary btn-sm text-danger-fg"
                         onClick={() => {
                           if (confirm('Delete this rule?'))
                             deleteMutation.mutate(rule.id)
@@ -455,13 +453,13 @@ export function RulesPage() {
           {/* Slack-specific fields */}
           {triggerType === 'slack_mention' && (
             <>
-              <div className="rounded-[10px] border border-[#4A154B]/15 bg-[#4A154B]/5 p-4 space-y-4">
-                <p className="text-[12px] font-semibold text-[#4A154B] uppercase tracking-wide">
+              <div className="rounded-[10px] border border-border p-4 space-y-4">
+                <p className="font-bold text-text-primary">
                   💬 Channel Filter
                 </p>
 
                 {slackConnections.length === 0 ? (
-                  <p className="text-[12px] text-text-muted">
+                  <p className="text-sm text-text-secondary">
                     No Slack connections found. Add a Slack connection first to use channel filtering.
                   </p>
                 ) : (
@@ -474,8 +472,8 @@ export function RulesPage() {
                 )}
               </div>
 
-              <div className="rounded-[10px] border border-border bg-bg/60 p-4 space-y-4">
-                <p className="text-[12px] font-semibold text-text-secondary uppercase tracking-wide">
+              <div className="rounded-[10px] border border-border p-4 space-y-4">
+                <p className="font-bold text-text-primary">
                   Text Filter
                 </p>
 
@@ -496,15 +494,15 @@ export function RulesPage() {
                 <div className="form-group">
                   <label className="form-label">Regex (advanced)</label>
                   <input
-                    className="input font-mono text-[12px]"
+                    className="input font-mono text-sm"
                     placeholder="^fix:"
                     {...register('regex')}
                   />
                 </div>
               </div>
 
-              <div className="rounded-[10px] border border-border bg-bg/60 p-4 space-y-4">
-                <p className="text-[12px] font-semibold text-text-secondary uppercase tracking-wide">
+              <div className="rounded-[10px] border border-border p-4 space-y-4">
+                <p className="font-bold text-text-primary">
                   Routing
                 </p>
 
@@ -552,8 +550,8 @@ export function RulesPage() {
                 </div>
               </div>
 
-              <div className="rounded-[10px] border border-border bg-bg/60 p-4 space-y-4">
-                <p className="text-[12px] font-semibold text-text-secondary uppercase tracking-wide">
+              <div className="rounded-[10px] border border-border p-4 space-y-4">
+                <p className="font-bold text-text-primary">
                   Task Template
                 </p>
                 <div className="form-group">
@@ -563,7 +561,7 @@ export function RulesPage() {
                     placeholder="{text}"
                     {...register('task_title_template')}
                   />
-                  <p className="text-[11px] text-text-muted mt-1">Use {'{text}'} for the cleaned message text.</p>
+                  <p className="text-sm text-text-secondary mt-1">Use {'{text}'} for the cleaned message text.</p>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Description Template</label>
@@ -630,7 +628,7 @@ export function RulesPage() {
                   {...register('is_active')}
                   defaultChecked
                 />
-                <span className="text-[13px] text-text-primary">Active</span>
+                <span className="text-text-primary">Active</span>
               </label>
             </div>
           </div>

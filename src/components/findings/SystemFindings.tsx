@@ -7,6 +7,7 @@ import { EvidenceBadge } from '../evidence/EvidenceBadge'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { SystemFinding } from '../../types'
+import { Tag } from '../ui/Tag'
 
 /**
  * What the scan found wrong with the system.
@@ -23,9 +24,9 @@ import type { SystemFinding } from '../../types'
  */
 
 const SEVERITY = {
-  high: { labelKey: 'findings.severity.high', className: 'border-red-200 bg-red-50 text-red-700', icon: ShieldAlert },
-  medium: { labelKey: 'findings.severity.medium', className: 'border-amber-200 bg-amber-50 text-amber-800', icon: AlertTriangle },
-  low: { labelKey: 'findings.severity.low', className: 'border-border bg-surface-muted text-text-secondary', icon: Info },
+  high: { labelKey: 'findings.severity.high', tone: 'bad', icon: ShieldAlert },
+  medium: { labelKey: 'findings.severity.medium', tone: 'warning', icon: AlertTriangle },
+  low: { labelKey: 'findings.severity.low', tone: 'quiet', icon: Info },
 } as const
 
 export function SystemFindings({ projectId }: { projectId: string }) {
@@ -37,7 +38,7 @@ export function SystemFindings({ projectId }: { projectId: string }) {
   })
 
   if (isLoading) {
-    return <p className="py-8 text-center text-[13px] text-text-muted">{t('findings.loading')}</p>
+    return <p className="py-8 text-center text-base text-text-secondary">{t('findings.loading')}</p>
   }
   if (isError) {
     return (
@@ -57,7 +58,7 @@ export function SystemFindings({ projectId }: { projectId: string }) {
 
   if (findings.length === 0 && failed.length === 0) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent-light px-4 py-3 text-[13px] text-accent">
+      <div className="note items-center border-border bg-good-bg text-good-fg">
         <CheckCircle2 size={15} />
         {t('findings.clear')}
       </div>
@@ -72,36 +73,33 @@ export function SystemFindings({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3 text-[12px] text-text-muted">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-text-secondary">
         <span className="font-mono text-text-primary">
           {t('findings.across', { total: data?.total ?? 0, checks: findings.length })}
         </span>
         {(['high', 'medium', 'low'] as const).map((severity) =>
           counts[severity] > 0 ? (
-            <span
-              key={severity}
-              className={cn('rounded-full border px-2 py-0.5 text-[11px]', SEVERITY[severity].className)}
-            >
+            <Tag key={severity} tone={SEVERITY[severity].tone}>
               {counts[severity]} {t(SEVERITY[severity].labelKey).toLowerCase()}
-            </span>
+            </Tag>
           ) : null
         )}
         <EvidenceBadge value="FACT" />
       </div>
 
       {failed.length > 0 && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5">
-          <p className="mb-1 text-[13px] font-medium text-red-800">
+        <div className="note note-bad block">
+          <p className="mb-1 font-bold">
             {failed.length} repositor{failed.length === 1 ? 'y' : 'ies'} could not be read
           </p>
           <ul className="space-y-0.5">
             {failed.map((repo) => (
-              <li key={repo.slug ?? repo.repo_url} className="font-mono text-[11.5px] text-red-700">
+              <li key={repo.slug ?? repo.repo_url} className="font-mono text-sm text-bad-fg">
                 {repo.slug} — {repo.error}
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-[11px] text-red-700">
+          <p className="mt-1 text-sm text-bad-fg">
             Nothing in them is in the graph, so every answer here excludes them.
           </p>
         </div>
@@ -140,7 +138,7 @@ function FindingCard({ finding }: { finding: SystemFinding }) {
   const meta = SEVERITY[finding.severity] ?? SEVERITY.low
   const Icon = meta.icon
   return (
-    <div className={cn('rounded-lg border bg-surface', finding.severity === 'high' ? 'border-red-200' : 'border-border')}>
+    <div className={cn('rounded-lg border bg-surface', finding.severity === 'high' ? 'border-danger-border' : 'border-border')}>
       <button
         className="flex w-full items-start gap-2 px-3 py-2.5 text-left"
         onClick={() => setOpen((current) => !current)}
@@ -153,14 +151,13 @@ function FindingCard({ finding }: { finding: SystemFinding }) {
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cn('inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10.5px]', meta.className)}>
-              <Icon size={10} />
+            <Tag tone={meta.tone} icon={<Icon size={12} />}>
               {t(meta.labelKey)}
-            </span>
-            <span className="text-[13.5px] font-medium text-text-primary">{findingText(t, finding, 'title')}</span>
-            <span className="font-mono text-[12px] text-text-muted">{finding.count}</span>
+            </Tag>
+            <span className="font-bold text-text-primary">{findingText(t, finding, 'title')}</span>
+            <span className="font-mono text-sm text-text-secondary">{finding.count}</span>
           </div>
-          <p className="text-[12px] text-text-secondary">{findingText(t, finding, 'detail')}</p>
+          <p className="text-sm text-text-secondary">{findingText(t, finding, 'detail')}</p>
         </div>
       </button>
 
@@ -168,13 +165,13 @@ function FindingCard({ finding }: { finding: SystemFinding }) {
         <div className="space-y-2.5 border-t border-border px-3 py-2.5">
           <ul className="space-y-1">
             {finding.items.map((item, index) => (
-              <li key={index} className="rounded border border-border bg-bg px-2 py-1.5 font-mono text-[11.5px] text-text-secondary">
+              <li key={index} className="rounded border border-border bg-bg px-2 py-1.5 font-mono text-sm text-text-secondary">
                 <ItemLine item={item} />
               </li>
             ))}
           </ul>
-          <p className="text-[11.5px] leading-relaxed text-text-muted">
-            <span className="font-medium text-text-secondary">{t('findings.whyItMatters')} </span>
+          <p className="text-sm leading-relaxed text-text-secondary">
+            <span className="font-semibold text-text-primary">{t('findings.whyItMatters')} </span>
             {findingText(t, finding, 'why')}
           </p>
         </div>
@@ -194,7 +191,7 @@ function ItemLine({ item }: { item: Record<string, unknown> }) {
     return (
       <div className="space-y-0.5">
         <span className="text-text-primary">{String(item.client_name)}</span>
-        <span className="ml-1.5 text-[10.5px] text-text-muted">{String(item.profile)} profile</span>
+        <span className="ml-1.5 text-xs text-text-muted">{String(item.profile)} profile</span>
         {targets.map((target) => (
           <div key={target.service} className="pl-3">
             → <span className="text-text-primary">{target.service}</span>

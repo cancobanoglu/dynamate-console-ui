@@ -13,9 +13,9 @@ export function SlackOriginCard({ slack }: { slack: TaskExternalRefSlack }) {
 
   return (
     <div className="card space-y-3">
-      <p className="text-[14px] font-semibold text-text-primary">{t('task.slack.title')}</p>
+      <p className="text-base font-bold text-text-primary">{t('task.slack.title')}</p>
 
-      <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
+      <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base">
         {channel && (
           <>
             <span className="text-text-secondary">{t('task.slack.channel')}</span>
@@ -47,7 +47,7 @@ export function SlackOriginCard({ slack }: { slack: TaskExternalRefSlack }) {
         <div className="space-y-1">
           <p className="form-label">{t('task.slack.decision')}</p>
           <IntakeDecisionBadge decision={decision} />
-          {decision.reasoning && <p className="text-[12.5px] text-text-secondary">{decision.reasoning}</p>}
+          {decision.reasoning && <p className="text-sm text-text-secondary">{decision.reasoning}</p>}
         </div>
       )}
 
@@ -57,13 +57,13 @@ export function SlackOriginCard({ slack }: { slack: TaskExternalRefSlack }) {
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
-            className="flex items-center gap-1 text-[12.5px] text-text-secondary hover:text-text-primary"
+            className="flex items-center gap-1 text-sm font-medium text-text-secondary hover:text-text-primary"
           >
             {t('task.slack.message')}
             {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
           {expanded && (
-            <pre className="mt-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-[6px] border border-border bg-bg p-2 text-[12px] text-text-secondary">
+            <pre className="mt-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-[6px] border border-border bg-bg p-2 text-sm text-text-secondary">
               {slack.raw_text}
             </pre>
           )}

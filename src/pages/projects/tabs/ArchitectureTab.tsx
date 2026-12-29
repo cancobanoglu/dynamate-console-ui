@@ -72,7 +72,7 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
       <StaleScanBanner status={current?.status} error={snapshot?.error} />
       {current?.active_scan && <ScanProgressPanel scan={current.active_scan} />}
       {(current?.abandoned_scans?.length ?? 0) > 0 && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+        <p className="note note-warning block">
           {current!.abandoned_scans!.length} scan
           {current!.abandoned_scans!.length === 1 ? '' : 's'} were left unfinished — queued but
           never picked up, most likely by a worker that restarted. They are not blocking a new
@@ -84,8 +84,8 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
         title={t('architecture.title')}
         description="How the components of this system are connected, from the published snapshot"
         actions={
-          <div className="flex items-center gap-3">
-            <span className="hidden text-[12px] text-text-muted sm:inline">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="hidden text-sm text-text-secondary sm:inline">
               {current?.entity_count ?? 0} entities · {current?.relationship_count ?? 0} relationships
             </span>
             <div className="flex items-center rounded-md border border-border p-0.5">
@@ -98,9 +98,9 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
                 <button
                   key={option.key}
                   className={cn(
-                    'flex items-center gap-1.5 rounded px-2 py-1 text-[12px] transition-colors',
+                    'flex items-center gap-1.5 rounded px-2 py-1 text-sm font-semibold transition-colors',
                     view === option.key
-                      ? 'bg-accent-light font-medium text-accent'
+                      ? 'bg-accent-light text-accent'
                       : 'text-text-secondary hover:text-text-primary'
                   )}
                   onClick={() => setView(option.key)}
@@ -142,10 +142,10 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
               }}
             />
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
-                <thead className="text-[11px] uppercase tracking-wide text-text-muted">
+              <table>
+                <thead>
                   <tr>
-                    <th className="py-2">Name</th>
+                    <th>Name</th>
                     <th>Kind</th>
                     <th>Coordinate</th>
                     <th>Path</th>
@@ -160,13 +160,13 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
               </table>
             </div>
             {filtered.length === 0 && (
-              <p className="py-6 text-center text-[13px] text-text-muted">
+              <p className="py-6 text-center text-base text-text-secondary">
                 No entity matches that filter.
               </p>
             )}
             {pageCount > 1 && (
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[12px] text-text-muted">
+                <span className="text-sm text-text-secondary">
                   Rows {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of{' '}
                   {filtered.length}
                 </span>
@@ -178,7 +178,7 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
                   >
                     Previous
                   </button>
-                  <span className="text-[12px] text-text-muted">
+                  <span className="text-sm text-text-secondary">
                     {page + 1} / {pageCount}
                   </span>
                   <button
@@ -200,16 +200,16 @@ export function ArchitectureTab({ projectId }: { projectId: string }) {
 
 function EntityRow({ entity, projectId }: { entity: SystemEntity; projectId: string }) {
   return (
-    <tr className="border-t border-border">
-      <td className="py-2 font-medium text-text-primary">{entity.name}</td>
-      <td className="text-text-secondary">{entity.kind}</td>
-      <td className="font-mono text-[12px] text-text-muted">{entity.qualified_name}</td>
-      <td className="text-[12px] text-text-muted">{entity.path}</td>
+    <tr>
+      <td className="font-bold text-text-primary">{entity.name}</td>
+      <td className="text-sm text-text-secondary">{entity.kind}</td>
+      <td className="font-mono text-sm text-text-secondary">{entity.qualified_name}</td>
+      <td className="text-sm text-text-secondary">{entity.path}</td>
       <td>
         {entity.repository_id && (
           <Link
             to={`/projects/${projectId}/repositories/${entity.repository_id}`}
-            className="text-[12px] font-medium text-accent"
+            className="text-sm font-semibold text-accent"
           >
             Repo
           </Link>

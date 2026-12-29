@@ -9,9 +9,9 @@ interface AgentAvatarProps {
 }
 
 const SIZE = {
-  sm: 'w-6 h-6 text-[10px]',
-  md: 'w-8 h-8 text-[12px]',
-  lg: 'w-10 h-10 text-[14px]',
+  sm: 'w-6 h-6 text-xs',
+  md: 'w-8 h-8 text-xs',
+  lg: 'w-10 h-10 text-base',
 }
 
 export function AgentAvatar({ slug, name, size = 'md', className }: AgentAvatarProps) {

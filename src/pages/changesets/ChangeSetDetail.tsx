@@ -16,6 +16,7 @@ import type {
   LifecycleTimelineEntry,
   ReadyForDevState,
 } from '../../types'
+import { Tag } from '../../components/ui/Tag'
 
 /**
  * One change, with its whole lifecycle around it.
@@ -129,7 +130,7 @@ export function ChangeSetDetail() {
     onError: () => toast.error('Cannot approve this plan'),
   })
 
-  if (!data) return <p className="text-[13px] text-text-muted">…</p>
+  if (!data) return <p className="text-base text-text-secondary">…</p>
 
   const ci = data.ci
   const workItem = data.work_item
@@ -138,14 +139,14 @@ export function ChangeSetDetail() {
 
   return (
     <div>
-      <Link to={-1 as never} className="mb-3 inline-flex items-center gap-1 text-[13px] text-text-muted">
+      <Link to={-1 as never} className="mb-3 inline-flex items-center gap-1 text-base text-text-secondary">
         <ArrowLeft size={14} /> Back
       </Link>
       <PageHeader
         title={data.title}
         subtitle={data.objective || ''}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {data.items.length > 1 && data.items.some((item) => !item.task_id) && (
               <button
                 className="btn btn-secondary"
@@ -179,7 +180,7 @@ export function ChangeSetDetail() {
         }
       />
       {data.stale && (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+        <div className="note note-warning mb-4">
           {t('change.stale')}
         </div>
       )}
@@ -189,17 +190,17 @@ export function ChangeSetDetail() {
       {/* Decisions never live in a sidebar. Anything waiting on a person
           surfaces here, full width, between the state and the work. */}
       {pendingRfd && rfd?.checkpoint && (
-        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
+        <div className="note note-warning mb-4 block">
           <div className="flex flex-wrap items-center gap-2">
-            <Rocket size={14} className="flex-shrink-0 text-amber-700" />
-            <span className="text-[13px] font-semibold text-amber-900">
+            <Rocket size={14} className="flex-shrink-0" />
+            <span className="font-bold">
               {t('change.attention.title')}
             </span>
             {rfd.proposal?.class && <EvidenceBadge value={rfd.proposal.class as 'FACT'} />}
           </div>
-          <p className="mt-1 text-[12.5px] text-amber-900">{rfd.checkpoint.question}</p>
+          <p className="mt-1">{rfd.checkpoint.question}</p>
           {rfd.proposal && rfd.proposal.services.length > 0 && (
-            <p className="mt-1 font-mono text-[11px] text-amber-800/80">
+            <p className="mt-1 font-mono text-sm">
               {rfd.proposal.services.map((service) => service.service_key).join(' · ')}
             </p>
           )}
@@ -268,7 +269,7 @@ export function ChangeSetDetail() {
           <TabSection
             title={t('change.repositories')}
             actions={
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {data.work_item_ref && (
                   <button
                     className="btn btn-secondary btn-sm"
@@ -297,7 +298,7 @@ export function ChangeSetDetail() {
               </div>
             }
           >
-            <ul className="space-y-2 text-[13px]">
+            <ul className="space-y-2">
               {data.items.map((item) => {
                 const build = item.pull_request
                   ? ci?.by_pull_request?.[String(item.pull_request.number)]
@@ -311,7 +312,7 @@ export function ChangeSetDetail() {
                     className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
                   >
                     <div className="min-w-0">
-                      <span className="font-medium text-text-primary">
+                      <span className="font-bold text-text-primary">
                         {item.repository_slug ?? item.repository_id}
                       </span>
                       {item.pull_request && (
@@ -319,7 +320,7 @@ export function ChangeSetDetail() {
                           href={item.pull_request.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="ml-2 font-mono text-[12px] text-accent"
+                          className="ml-2 font-mono text-sm text-accent"
                         >
                           !{item.pull_request.number} → {item.pull_request.target_branch}
                         </a>
@@ -328,25 +329,25 @@ export function ChangeSetDetail() {
                           reviewer should not have to open Azure to learn
                           whether the thing compiles. */}
                       {build?.status === 'succeeded' && (
-                        <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-green-700">
+                        <span className="ml-2 inline-flex items-center gap-1 text-xs text-good-fg">
                           <CheckCircle2 size={11} /> CI
                         </span>
                       )}
                       {build?.status === 'failed' && (
-                        <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-red-700">
+                        <span className="ml-2 inline-flex items-center gap-1 text-xs text-bad-fg">
                           <XCircle size={11} /> CI
                         </span>
                       )}
                       {devWord && (
                         <span
                           className={cn(
-                            'ml-2 inline-flex items-center gap-1 text-[11px]',
+                            'ml-2 inline-flex items-center gap-1 text-xs',
                             devWord.effective_status === 'verified'
-                              ? 'text-green-700'
+                              ? 'text-good-fg'
                               : devWord.effective_status === 'failed'
-                                ? 'text-red-700'
+                                ? 'text-bad-fg'
                                 : devWord.effective_status === 'stale'
-                                  ? 'text-amber-700'
+                                  ? 'text-warning-fg'
                                   : 'text-text-muted'
                           )}
                           title={t('change.dev.title', { sha: devWord.sha.slice(0, 10) })}
@@ -360,7 +361,7 @@ export function ChangeSetDetail() {
                         </span>
                       )}
                     </div>
-                    <span className="flex items-center gap-2 whitespace-nowrap text-text-muted">
+                    <span className="flex items-center gap-2 whitespace-nowrap text-sm text-text-secondary">
                       {item.task_id ? (
                         <Link to={`/tasks/${item.task_id}`} className="inline-flex items-center gap-1 text-accent">
                           <Bot size={11} /> {t('change.item.task')}
@@ -388,7 +389,7 @@ export function ChangeSetDetail() {
               })}
             </ul>
             {ci && !ci.available && (
-              <p className="mt-2 text-[11.5px] text-text-muted">
+              <p className="mt-2 text-sm text-text-secondary">
                 {t('change.ci.unavailable', { reason: ci.reason ?? '—' })}
               </p>
             )}
@@ -407,13 +408,13 @@ export function ChangeSetDetail() {
               {data.steps.map((step) => (
                 <li key={step.step_index} className="rounded-lg border border-border px-3 py-2">
                   <div className="mb-1 flex items-center gap-2">
-                    <span className="text-[12px] text-text-muted">
+                    <span className="text-sm text-text-secondary">
                       {t('change.step', { n: step.step_index + 1 })}
                     </span>
-                    <span className="font-medium">{step.title}</span>
+                    <span className="font-bold">{step.title}</span>
                     <EvidenceBadge value="FACT" />
                   </div>
-                  <p className="text-[13px] text-text-secondary">{step.reason}</p>
+                  <p className="text-text-secondary">{step.reason}</p>
                   {/* The evidence is the graph node this position was computed
                       from. It used to render through EvidenceList, which shows
                       citation/excerpt/path — none of which a plan step has —
@@ -421,7 +422,7 @@ export function ChangeSetDetail() {
                   {(step.evidence ?? []).map((entry, index) => {
                     const key = (entry as { stable_key?: string }).stable_key
                     return key ? (
-                      <p key={index} className="mt-1 text-[11px] text-text-muted">
+                      <p key={index} className="mt-1 text-sm text-text-secondary">
                         {t('change.step.evidence')}{' '}
                         <code className="font-mono text-text-secondary">{key}</code>
                       </p>
@@ -437,31 +438,31 @@ export function ChangeSetDetail() {
         <div className="space-y-4">
           <TabSection title={t('change.workItem')}>
             {workItem ? (
-              <div className="space-y-1.5 text-[13px]">
+              <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono font-semibold text-text-primary">
                     {workItem.external_id}
                   </span>
-                  <span className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[10.5px] text-text-secondary">
+                  <Tag>
                     {workItem.provider}
-                  </span>
+                  </Tag>
                   {workItem.status && (
-                    <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[10.5px] text-text-secondary">
+                    <Tag>
                       {workItem.status}
-                    </span>
+                    </Tag>
                   )}
                 </div>
                 <p className="text-text-primary">{workItem.title}</p>
                 {workItem.description && (
-                  <p className="whitespace-pre-wrap text-[12.5px] text-text-secondary">
+                  <p className="whitespace-pre-wrap text-text-secondary">
                     {workItem.description}
                   </p>
                 )}
                 {workItem.assignee && (
-                  <p className="text-[12px] text-text-muted">{workItem.assignee}</p>
+                  <p className="text-sm text-text-secondary">{workItem.assignee}</p>
                 )}
                 {(workItem as { extra?: { reporter?: string; parent?: string } }).extra?.reporter && (
-                  <p className="text-[11.5px] italic text-text-muted">
+                  <p className="text-sm italic text-text-secondary">
                     {t('workItems.reporter', {
                       name: (workItem as { extra?: { reporter?: string } }).extra!.reporter!,
                     })}
@@ -477,25 +478,25 @@ export function ChangeSetDetail() {
                     href={workItem.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[12px] text-accent underline decoration-dotted underline-offset-2"
+                    className="inline-flex items-center gap-1 text-sm text-accent underline decoration-dotted underline-offset-2"
                   >
                     <ExternalLink size={11} /> {workItem.external_id}
                   </a>
                 )}
               </div>
             ) : (
-              <p className="text-[12.5px] text-text-muted">{t('change.workItem.none')}</p>
+              <p className="text-sm text-text-secondary">{t('change.workItem.none')}</p>
             )}
           </TabSection>
 
           {data.lifecycle?.reached.some((step) => step.state === 'merged') && (
             <TabSection title={t('change.verify.title')}>
-              <p className="mb-2 text-[11.5px] text-text-muted">{t('change.verify.note')}</p>
+              <p className="mb-2 text-sm text-text-secondary">{t('change.verify.note')}</p>
               {/* The row names the environment once; the buttons say only the
                   verb. Repeating "UAT" inside them wrapped the labels onto two
                   lines and made every button a different shape. */}
               <div className="grid grid-cols-[2.5rem_1fr_1fr] items-center gap-1.5">
-                <span className="text-[11px] font-semibold uppercase text-text-muted">TEST</span>
+                <span className="text-xs font-semibold text-text-secondary">TEST</span>
                 <button
                   className="btn btn-secondary btn-sm justify-center whitespace-nowrap"
                   disabled={verifyOnTest.isPending}
@@ -512,7 +513,7 @@ export function ChangeSetDetail() {
                   <XCircle size={12} />
                   {t('change.verify.row.fail')}
                 </button>
-                <span className="text-[11px] font-semibold uppercase text-text-muted">UAT</span>
+                <span className="text-xs font-semibold text-text-secondary">UAT</span>
                 <button
                   className="btn btn-secondary btn-sm justify-center whitespace-nowrap"
                   disabled={verifyOnEnv.isPending}
@@ -597,12 +598,12 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
   return (
     <div className="mb-4 rounded-lg border border-border bg-surface px-4 py-3">
       <div className="mb-3 flex items-center gap-2">
-        <span className="text-[12px] font-semibold uppercase tracking-wide text-text-muted">
+        <span className="font-bold text-text-primary">
           {t('change.lifecycle')}
         </span>
-        <span className="rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11.5px] font-semibold text-accent">
+        <Tag>
           {stateLabel(lifecycle.state)}
-        </span>
+        </Tag>
         <EvidenceBadge value="POLICY" />
       </div>
 
@@ -613,8 +614,8 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
             <div key={phase.key} className="min-w-0">
               <p
                 className={cn(
-                  'mb-2 text-[10px] font-semibold uppercase tracking-wider',
-                  phaseReached ? 'text-text-secondary' : 'text-text-muted/70'
+                  'mb-2 text-xs font-semibold',
+                  phaseReached ? 'text-text-primary' : 'text-text-muted'
                 )}
               >
                 {t(`change.phase.${phase.key}` as Parameters<typeof t>[0])}
@@ -626,7 +627,7 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
                       <span
                         className={cn(
                           'h-px w-4',
-                          stop.reached ? 'bg-emerald-500/50' : 'bg-border'
+                          stop.reached ? 'bg-status-done opacity-50' : 'bg-border'
                         )}
                       />
                     )}
@@ -635,47 +636,47 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
                         className={cn(
                           'block rounded-full transition-transform group-hover:scale-125',
                           stop.current
-                            ? 'h-3.5 w-3.5 bg-emerald-500 ring-2 ring-emerald-500/30'
+                            ? 'h-2.5 w-2.5 bg-status-done ring-2 ring-status-done ring-offset-2 ring-offset-surface'
                             : stop.reached
-                              ? 'h-2.5 w-2.5 bg-emerald-500'
+                              ? 'h-2.5 w-2.5 bg-status-done'
                               : stop.observable
                                 ? 'h-2.5 w-2.5 border-[1.5px] border-border bg-surface'
                                 : 'h-2.5 w-2.5 border border-dashed border-border bg-surface-muted opacity-60'
                         )}
                       />
                       {stop.current && (
-                        <span className="ml-1.5 whitespace-nowrap rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600">
+                        <Tag tone="good" icon={<CheckCircle2 size={12} />} className="ml-1.5">
                           {stateLabel(stop.state)}
-                        </span>
+                        </Tag>
                       )}
 
                       {/* The evidence, one hover away. */}
                       <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-60 -translate-x-1/2 rounded-lg border border-border bg-surface p-2.5 text-left shadow-lg group-hover:block">
-                        <p className="text-[12px] font-semibold text-text-primary">
+                        <p className="font-bold text-text-primary">
                           {stateLabel(stop.state)}
                           {stop.current && (
-                            <span className="ml-1.5 rounded-full bg-accent-light px-1.5 py-0.5 text-[9.5px] font-medium text-accent">
+                            <Tag className="ml-1.5">
                               {t('change.rail.current')}
-                            </span>
+                            </Tag>
                           )}
                         </p>
                         {stop.reached ? (
                           <>
                             {stop.reached.at && (
-                              <p className="mt-0.5 font-mono text-[10.5px] text-text-muted">
+                              <p className="mt-0.5 font-mono text-sm text-text-secondary">
                                 ✓ {new Date(stop.reached.at).toLocaleString()}
                               </p>
                             )}
-                            <p className="mt-0.5 text-[11px] text-text-secondary">
+                            <p className="mt-0.5 text-sm text-text-secondary">
                               {stop.reached.evidence}
                             </p>
                           </>
                         ) : stop.observable ? (
-                          <p className="mt-0.5 text-[11px] text-text-muted">
+                          <p className="mt-0.5 text-sm text-text-secondary">
                             {t('change.rail.noEvidence')}
                           </p>
                         ) : (
-                          <p className="mt-0.5 text-[11px] text-text-muted">
+                          <p className="mt-0.5 text-sm text-text-secondary">
                             {t('change.rail.notObservable', { phase: stop.phase ?? '?' })}
                           </p>
                         )}
@@ -689,9 +690,9 @@ function LifecycleStrip({ lifecycle }: { lifecycle: ChangeLifecycle }) {
         })}
       </div>
 
-      <p className="mt-4 text-[11px] text-text-muted">
+      <p className="mt-4 text-sm text-text-secondary">
         {currentReached?.evidence && (
-          <span className="mr-2 text-text-secondary">
+          <span className="mr-2">
             {stateLabel(lifecycle.state)} — {currentReached.evidence}
             {currentReached.at && (
               <span className="ml-1 font-mono">
@@ -721,15 +722,15 @@ function ReadyForDevPanel({ state }: { state: ReadyForDevState }) {
       actions={proposal?.class ? <EvidenceBadge value={proposal.class as 'FACT'} /> : undefined}
     >
       {state.resolution === 'declined' && (
-        <p className="text-[12px] text-text-muted">{t('change.rfd.declined')}</p>
+        <p className="text-sm text-text-secondary">{t('change.rfd.declined')}</p>
       )}
 
       {state.queued && state.queued.length > 0 && (
         <div>
-          <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">{t('change.rfd.queued')}</p>
+          <p className="mb-1 font-semibold text-xs text-text-secondary">{t('change.rfd.queued')}</p>
           <ul className="space-y-0.5">
             {state.queued.map((run) => (
-              <li key={run.build_id} className="text-[12px]">
+              <li key={run.build_id} className="text-sm">
                 <a href={run.url} target="_blank" rel="noreferrer" className="text-accent">
                   {run.service_key} · build {run.build_id}
                 </a>
@@ -740,10 +741,10 @@ function ReadyForDevPanel({ state }: { state: ReadyForDevState }) {
       )}
       {state.failed && state.failed.length > 0 && (
         <div className="mt-1">
-          <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">{t('change.rfd.failedList')}</p>
+          <p className="mb-1 font-semibold text-xs text-text-secondary">{t('change.rfd.failedList')}</p>
           <ul className="space-y-0.5">
             {state.failed.map((f) => (
-              <li key={f.service_key} className="text-[12px] text-red-700">
+              <li key={f.service_key} className="text-sm text-bad-fg">
                 {f.service_key}: {f.error}
               </li>
             ))}
@@ -753,14 +754,14 @@ function ReadyForDevPanel({ state }: { state: ReadyForDevState }) {
 
       {proposal && proposal.services.length > 0 && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-[11.5px] text-text-muted">
+          <summary className="cursor-pointer text-sm text-text-secondary">
             {t('change.rfd.showProposal', { n: String(proposal.services.length) })}
           </summary>
           <ul className="mt-1.5 space-y-1">
             {proposal.services.map((service) => (
-              <li key={service.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
-                <span className="font-medium text-text-primary">{service.service_key}</span>
-                <span className="font-mono text-[10.5px] text-text-muted">
+              <li key={service.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-sm">
+                <span className="font-bold text-text-primary">{service.service_key}</span>
+                <span className="font-mono text-sm text-text-secondary">
                   #{service.definition_id} · {service.source_branch.replace('refs/heads/', '')}
                 </span>
               </li>
@@ -784,9 +785,9 @@ function ObservationPanel({ report }: { report: DevObservationReport }) {
   const transitive = report.transitive
   const mark = (value: boolean | null) =>
     value === true ? (
-      <CheckCircle2 size={12} className="flex-shrink-0 text-green-700" />
+      <CheckCircle2 size={12} className="flex-shrink-0 text-good-fg" />
     ) : value === false ? (
-      <XCircle size={12} className="flex-shrink-0 text-red-700" />
+      <XCircle size={12} className="flex-shrink-0 text-bad-fg" />
     ) : (
       <HelpCircle size={12} className="flex-shrink-0 text-text-muted" />
     )
@@ -798,18 +799,18 @@ function ObservationPanel({ report }: { report: DevObservationReport }) {
       {report.direct.length > 0 && (
         <div className="mb-3">
           <div className="mb-1.5 flex items-center gap-2">
-            <p className="text-[11px] uppercase tracking-wide text-text-muted">
+            <p className="text-xs font-semibold text-text-secondary">
               {t('change.observe.direct')}
             </p>
             <EvidenceBadge value="FACT" />
           </div>
           <ul className="space-y-1">
             {report.direct.map((row, index) => (
-              <li key={index} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
+              <li key={index} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-sm">
                 {mark(row.included)}
-                <span className="font-medium text-text-primary">{row.repository ?? row.service_key}</span>
-                {row.pull_request && <span className="font-mono text-[11px] text-accent">!{row.pull_request}</span>}
-                <span className="text-text-muted">{row.why}</span>
+                <span className="font-bold text-text-primary">{row.repository ?? row.service_key}</span>
+                {row.pull_request && <span className="font-mono text-sm text-accent">!{row.pull_request}</span>}
+                <span className="text-text-secondary">{row.why}</span>
               </li>
             ))}
           </ul>
@@ -819,12 +820,12 @@ function ObservationPanel({ report }: { report: DevObservationReport }) {
       {transitive && transitive.items.length > 0 && (
         <div>
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
-            <p className="text-[11px] uppercase tracking-wide text-text-muted">
+            <p className="text-xs font-semibold text-text-secondary">
               {t('change.observe.transitive')}
             </p>
             <EvidenceBadge value="INFERENCE" />
             {transitive.anchored_to && transitive.anchored_to.length > 0 && transitive.build_branch && (
-              <span className="text-[11px] text-text-muted">
+              <span className="text-xs text-text-muted">
                 {t('change.observe.anchor', {
                   n: transitive.anchored_to.join(', !'),
                   branch: transitive.build_branch,
@@ -837,32 +838,32 @@ function ObservationPanel({ report }: { report: DevObservationReport }) {
           </div>
           <ul className="space-y-1">
             {transitive.items.map((item) => (
-              <li key={item.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]">
+              <li key={item.service_key} className="flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-sm">
                 {mark(item.includes_change)}
-                <span className="font-medium text-text-primary">{item.service_key}</span>
+                <span className="font-bold text-text-primary">{item.service_key}</span>
                 {item.build_finished_at && (
-                  <span className="font-mono text-[11px] text-text-muted">
+                  <span className="font-mono text-sm text-text-secondary">
                     {new Date(item.build_finished_at).toLocaleString()}
                   </span>
                 )}
-                <span className="min-w-0 flex-1 truncate text-text-muted" title={item.why}>
+                <span className="min-w-0 flex-1 truncate text-text-secondary" title={item.why}>
                   {item.why}
                 </span>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11.5px] text-text-muted">{transitive.why}</p>
+          <p className="mt-2 text-sm text-text-secondary">{transitive.why}</p>
         </div>
       )}
 
       {report.direct.length === 0 && (!transitive || transitive.items.length === 0) && (
-        <p className="text-[12.5px] text-text-muted">{t('change.observe.empty')}</p>
+        <p className="text-sm text-text-secondary">{t('change.observe.empty')}</p>
       )}
 
       {report.unknowns.length > 0 && (
         <ul className="mt-2 space-y-0.5">
           {report.unknowns.map((u, index) => (
-            <li key={index} className="text-[11.5px] text-amber-700">
+            <li key={index} className="text-sm text-warning-fg">
               {u.what}: {u.why}
             </li>
           ))}
@@ -880,10 +881,10 @@ function Timeline({ entries }: { entries: LifecycleTimelineEntry[] }) {
       {entries.map((entry, index) => {
         const evidence = entry.evidence as { number?: number; title?: string; url?: string }
         return (
-          <li key={`${entry.kind}-${index}`} className="flex gap-2.5 text-[12.5px]">
+          <li key={`${entry.kind}-${index}`} className="flex gap-2.5">
             <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent" />
-            <div className="min-w-0">
-              <span className="font-medium text-text-primary">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+              <span className="font-bold text-text-primary">
                 {t(`change.event.${entry.kind}` as Parameters<typeof t>[0])}
               </span>
               {evidence.number && (
@@ -891,16 +892,16 @@ function Timeline({ entries }: { entries: LifecycleTimelineEntry[] }) {
                   href={evidence.url ?? undefined}
                   target="_blank"
                   rel="noreferrer"
-                  className="ml-1.5 font-mono text-[11.5px] text-accent"
+                  className="font-mono text-sm text-accent"
                 >
                   !{evidence.number}
                 </a>
               )}
-              <span className="ml-1.5 font-mono text-[11px] text-text-muted">
+              <span className="font-mono text-sm text-text-secondary">
                 {new Date(entry.occurred_at).toLocaleString()}
               </span>
               {entry.actor && (
-                <span className="ml-1.5 text-[11px] text-text-muted">· {entry.actor}</span>
+                <span className="text-xs text-text-muted">· {entry.actor}</span>
               )}
             </div>
           </li>

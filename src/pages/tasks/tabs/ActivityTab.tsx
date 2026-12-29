@@ -81,7 +81,7 @@ export function ActivityTab({
               })}
             </ol>
           ) : (
-            <p className="px-4 py-10 text-center text-[13px] text-text-secondary">
+            <p className="px-4 py-10 text-center text-text-secondary">
               {t(whyEmpty(steps.length, log.state))}
             </p>
           )}
@@ -129,8 +129,8 @@ function Option({
       aria-pressed={chosen}
       onClick={onChoose}
       className={cn(
-        'rounded-[6px] px-2.5 py-1 text-[12.5px] tabular-nums text-text-secondary',
-        chosen ? 'bg-surface font-semibold text-text-primary shadow-sm' : 'hover:text-text-primary'
+        'min-h-8 rounded-[7px] px-3 text-sm font-semibold tabular-nums text-text-secondary',
+        chosen ? 'bg-surface text-text-primary shadow-sm' : 'hover:text-text-primary'
       )}
     >
       {children}
@@ -156,7 +156,7 @@ function CopyLog({ events }: { events: SSELogEvent[] }) {
     <button
       type="button"
       onClick={copy}
-      className="flex items-center gap-1 text-[12.5px] text-text-secondary hover:text-text-primary"
+      className="flex items-center gap-1 text-sm font-medium text-text-secondary hover:text-text-primary"
     >
       {copied ? <Check size={13} /> : <Copy size={13} />}
       {copied ? t('task.activity.copied') : t('task.activity.copy')}

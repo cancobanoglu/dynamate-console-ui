@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Bot, ChevronDown, ChevronRight, ExternalLink, GitPullRequest, Loader2, RefreshCw, Search, Target } from 'lucide-react'
+import {
+  Bot,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  GitPullRequest,
+  Loader2,
+  RefreshCw,
+  Search,
+  Target,
+  TriangleAlert,
+} from 'lucide-react'
 import { livePullRequestsApi } from '../../lib/api'
 import { EmptyState } from '../ui/EmptyState'
 import { EvidenceBadge } from '../evidence/EvidenceBadge'
@@ -11,6 +22,7 @@ import { cn } from '../../lib/utils'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 import type { LivePullRequest, PullRequestGroup } from '../../types'
+import { Tag } from '../ui/Tag'
 
 /**
  * What is in flight right now, grouped into the changes the pull requests belong to.
@@ -82,7 +94,7 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
     // A live provider read takes seconds; a bare sentence read as a hang.
     return (
       <div className="space-y-3" aria-busy="true">
-        <div className="flex items-center justify-center gap-2 py-4 text-[13px] text-text-muted">
+        <div className="flex items-center justify-center gap-2 py-4 text-base text-text-secondary">
           <Loader2 size={15} className="animate-spin text-accent" />
           Reading open pull requests from the provider…
         </div>
@@ -137,14 +149,14 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-[12px] text-text-muted">
+        <span className="text-sm text-text-secondary">
           <span className="font-mono text-text-primary">{data.total}</span> open ·{' '}
           <span className="font-mono text-text-primary">{data.groups.length}</span> changes ·{' '}
           <span className="font-mono text-text-primary">{multiRepoCount}</span> span more than one repository
         </span>
         <select
           className={cn(
-            'rounded-md border bg-surface px-2 py-1 text-[12px]',
+            'rounded-md border bg-surface px-2 py-1 text-sm',
             author ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary'
           )}
           value={author}
@@ -162,7 +174,7 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
         </select>
         <label
           className={cn(
-            'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-[12px]',
+            'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-sm',
             onlyMultiRepo ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary'
           )}
         >
@@ -180,7 +192,7 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
       </div>
 
       {data.untracked_repositories.length > 0 && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+        <p className="note note-warning block">
           Open on repositories this project does not track:{' '}
           {data.untracked_repositories.join(', ')}
         </p>
@@ -210,14 +222,14 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
       </div>
 
       {groups.length === 0 && (
-        <p className="py-6 text-center text-[13px] text-text-muted">
+        <p className="py-6 text-center text-base text-text-secondary">
           Nothing matches “{filter.trim()}”.
         </p>
       )}
 
       {pageCount > 1 && (
         <div className="flex items-center justify-between pt-1">
-          <span className="text-[12px] text-text-muted">
+          <span className="text-sm text-text-secondary">
             Changes {page * GROUPS_PER_PAGE + 1}–
             {Math.min((page + 1) * GROUPS_PER_PAGE, groups.length)} of {groups.length}
           </span>
@@ -229,7 +241,7 @@ export function LivePullRequests({ projectId }: { projectId: string }) {
             >
               Previous
             </button>
-            <span className="text-[12px] text-text-muted">
+            <span className="text-sm text-text-secondary">
               {page + 1} / {pageCount}
             </span>
             <button
@@ -283,17 +295,17 @@ function GroupCard({
           <div className="flex flex-wrap items-center gap-2">
             {group.work_item ? (
               <>
-                <span className="font-mono text-[13px] font-semibold text-text-primary">
+                <span className="font-mono text-sm font-semibold text-text-primary">
                   {group.work_item}
                 </span>
                 <EvidenceBadge value={group.class} />
               </>
             ) : (
-              <span className="text-[13px] font-medium text-text-secondary">
+              <span className="font-bold text-text-secondary">
                 No work item in the title
               </span>
             )}
-            <span className="text-[12px] text-text-muted">
+            <span className="text-sm text-text-secondary">
               {author && shown.length !== group.pull_requests.length
                 ? `${shown.length} / ${group.pull_requests.length}`
                 : group.pull_requests.length}{' '}
@@ -302,9 +314,9 @@ function GroupCard({
             </span>
           </div>
           {group.work_item && title && (
-            <p className="truncate text-[12.5px] text-text-secondary">{title}</p>
+            <p className="truncate text-text-primary">{title}</p>
           )}
-          <p className="truncate font-mono text-[11px] text-text-muted">
+          <p className="truncate font-mono text-sm text-text-secondary">
             {group.repositories.join(', ')}
           </p>
         </div>
@@ -353,32 +365,33 @@ function PullRequestRow({ pr, projectId }: { pr: LivePullRequest; projectId: str
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 last:border-b-0">
       <Link
         to={`/projects/${projectId}/pull-requests/${pr.number}`}
-        className="font-mono text-[12px] text-text-muted hover:text-accent"
+        className="font-mono text-sm text-text-secondary hover:text-accent"
       >
         !{pr.number}
       </Link>
       <Link
         to={`/projects/${projectId}/pull-requests/${pr.number}`}
-        className="min-w-0 flex-1 truncate text-[12.5px] text-text-primary hover:text-accent"
+        className="min-w-0 flex-1 truncate font-bold text-text-primary hover:text-accent"
       >
         {pr.title}
       </Link>
-      <span className="font-mono text-[11px] text-text-muted">
+      <span className="font-mono text-sm text-text-secondary">
         {pr.source_branch} → {pr.target_branch}
       </span>
-      <span className="text-[11px] text-text-muted">{pr.author}</span>
+      <span className="text-xs text-text-muted">{pr.author}</span>
       {pr.is_draft && (
-        <span className="rounded border border-border bg-bg px-1.5 py-0.5 text-[10.5px] text-text-muted">
+        <Tag>
           draft
-        </span>
+        </Tag>
       )}
       {pr.merge_status && pr.merge_status !== 'succeeded' && (
-        <span
-          className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10.5px] text-amber-800"
+        <Tag
+          tone="warning"
+          icon={<TriangleAlert size={12} />}
           title="Azure DevOps reports this branch does not merge cleanly"
         >
           {pr.merge_status}
-        </span>
+        </Tag>
       )}
       <ConfirmDialog
         open={confirming}

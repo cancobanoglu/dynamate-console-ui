@@ -1,43 +1,42 @@
+import {
+  CircleCheck,
+  Clock,
+  LoaderCircle,
+  MessageCircleQuestionMark,
+  TriangleAlert,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { useT } from '../../i18n/context'
-import { cn } from '../../lib/utils'
 import type { TaskStatus } from '../../types'
+import { Tag, type Tone } from './Tag'
 
 interface StatusBadgeProps {
   status: TaskStatus
   className?: string
 }
 
-const CONFIG: Record<TaskStatus, { classes: string; dot?: boolean }> = {
-  pending: { classes: 'bg-gray-100 text-gray-500' },
-  running: {
-    classes: 'bg-accent-light text-accent',
-    dot: true,
-  },
-  done: { classes: 'bg-green-50 text-green-700' },
-  failed: { classes: 'bg-red-50 text-red-700' },
-  waiting_human: {
-    classes: 'bg-amber-50 text-amber-700',
-  },
-  cancelled: { classes: 'bg-gray-100 text-gray-500' },
+const LOOKS: Record<TaskStatus, { tone: Tone; icon: LucideIcon; turns?: boolean }> = {
+  pending: { tone: 'quiet', icon: Clock },
+  running: { tone: 'running', icon: LoaderCircle, turns: true },
+  waiting_human: { tone: 'warning', icon: MessageCircleQuestionMark },
+  done: { tone: 'good', icon: CircleCheck },
+  failed: { tone: 'bad', icon: TriangleAlert },
+  cancelled: { tone: 'quiet', icon: X },
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
   const t = useT()
-  const known = status in CONFIG ? status : 'pending'
-  const config = CONFIG[known]
+  const known = status in LOOKS ? status : 'pending'
+  const { tone, icon: Icon, turns } = LOOKS[known]
 
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium',
-        config.classes,
-        className
-      )}
+    <Tag
+      tone={tone}
+      icon={<Icon size={12} className={turns ? 'shrink-0 motion-safe:animate-spin' : 'shrink-0'} />}
+      className={className}
     >
-      {config.dot && (
-        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse-dot flex-shrink-0" />
-      )}
       {t(`task.status.${known}`)}
-    </span>
+    </Tag>
   )
 }

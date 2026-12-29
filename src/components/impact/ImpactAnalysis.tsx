@@ -67,7 +67,7 @@ export function ImpactAnalysis({ projectId }: { projectId: string }) {
             onChange={(event) => setSeed(event.target.value)}
           />
         </div>
-        <label className="flex items-center gap-1.5 text-[12px] text-text-secondary">
+        <label className="flex items-center gap-1.5 text-sm text-text-secondary">
           Depth
           <select
             className="input w-[64px] py-1"
@@ -86,13 +86,13 @@ export function ImpactAnalysis({ projectId }: { projectId: string }) {
       </form>
 
       {!report && !analyse.isPending && (
-        <p className="rounded-lg border border-dashed border-border p-4 text-[13px] text-text-muted">
+        <p className="rounded-lg border border-dashed border-border p-4 text-base text-text-secondary">
           {t('impact.intro')}
         </p>
       )}
 
       {report?.error && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-800">
+        <p className="note note-warning block">
           {report.error}
         </p>
       )}
@@ -154,13 +154,13 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
           <ClipboardList size={13} />
           {plan.isPending ? 'Planning…' : 'Create change plan'}
         </button>
-        <span className="text-[12px] text-text-muted">
+        <span className="text-sm text-text-secondary">
           Turns this into a change set: {report.checkout.length} repositories, in the order
           their dependencies allow.
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-text-muted">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-text-secondary">
         <span>
           Matched <span className="font-mono text-text-primary">{report.resolved_seeds.join(', ')}</span>
         </span>
@@ -168,7 +168,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
         <span><span className="font-mono text-text-primary">{report.checkout.length}</span> repositories</span>
         <span><span className="font-mono text-text-primary">{report.applications.length}</span> services</span>
         <span><span className="font-mono text-text-primary">{report.environments.length}</span> deployments</span>
-        {report.truncated && <span className="text-amber-700">Result truncated — narrow the depth</span>}
+        {report.truncated && <span className="text-warning-fg">Result truncated — narrow the depth</span>}
       </div>
 
       <Section
@@ -179,28 +179,28 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
       >
         <ol className="space-y-1.5">
           {report.checkout.map((repo) => (
-            <li key={repo.repository_id} className="flex items-start gap-3 text-[13px]">
-              <span className="mt-0.5 w-14 flex-shrink-0 font-mono text-[11px] text-text-muted">
+            <li key={repo.repository_id} className="flex items-start gap-3">
+              <span className="mt-px w-14 flex-shrink-0 font-mono text-sm text-text-secondary">
                 step {repo.depth + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <Link
                   to={`/projects/${projectId}/repositories/${repo.repository_id}`}
-                  className="font-medium text-text-primary hover:text-accent"
+                  className="font-bold text-text-primary hover:text-accent"
                 >
                   {repo.slug ?? repo.repository_id}
                 </Link>
-                <span className="ml-2 font-mono text-[11px] text-text-muted">
+                <span className="ml-2 font-mono text-sm text-text-secondary">
                   {repo.default_branch}
                 </span>
                 {repo.why && (
-                  <p className="flex items-center gap-1 text-[11px] text-amber-700">
+                  <p className="flex items-center gap-1 text-sm text-warning-fg">
                     <AlertTriangle size={10} />
                     {repo.why}
                   </p>
                 )}
                 {repo.modules.length > 0 && (
-                  <p className="truncate font-mono text-[11px] text-text-muted" title={repo.modules.join(', ')}>
+                  <p className="truncate font-mono text-sm text-text-secondary" title={repo.modules.join(', ')}>
                     {repo.modules.length} affected module{repo.modules.length === 1 ? '' : 's'}
                   </p>
                 )}
@@ -219,7 +219,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
         <div className="space-y-3">
           {byDepth.map(([depth, modules]) => (
             <div key={depth}>
-              <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">
+              <p className="mb-1 font-semibold text-xs text-text-secondary">
                 {depth === 0 ? 'Changing' : `${depth} step${depth === 1 ? '' : 's'} away`}
                 <span className="ml-1.5 font-mono">{modules.length}</span>
               </p>
@@ -229,7 +229,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
                     key={module.id}
                     title={module.qualified_name ?? module.stable_key}
                     className={cn(
-                      'rounded border px-1.5 py-0.5 font-mono text-[11px]',
+                      'rounded border px-1.5 py-0.5 font-mono text-sm',
                       module.is_seed
                         ? 'border-accent/40 bg-accent-light text-accent'
                         : 'border-border bg-bg text-text-secondary'
@@ -256,10 +256,10 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
               <span
                 key={application.id}
                 title={application.why}
-                className="rounded border border-border bg-bg px-2 py-0.5 text-[12px] text-text-secondary"
+                className="rounded border border-border bg-bg px-2 py-0.5 text-sm text-text-secondary"
               >
                 {application.name}
-                {application.port && <span className="ml-1 font-mono text-[10.5px] text-text-muted">:{application.port}</span>}
+                {application.port && <span className="ml-1 font-mono text-sm text-text-secondary">:{application.port}</span>}
               </span>
             ))}
           </div>
@@ -281,7 +281,7 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
         </Section>
       )}
 
-      <p className="rounded-lg border border-border bg-surface-muted p-3 text-[12px] text-text-muted">
+      <p className="rounded-lg border border-border bg-surface-muted p-3 text-sm text-text-secondary">
         {report.coverage_note}
       </p>
     </div>
@@ -291,10 +291,10 @@ function ImpactReportView({ report, projectId }: { report: ImpactReport; project
 function EnvironmentTable({ environments }: { environments: ImpactEnvironment[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[12.5px]">
-        <thead className="text-[10.5px] uppercase tracking-wide text-text-muted">
+      <table>
+        <thead>
           <tr>
-            <th className="py-1.5">Environment</th>
+            <th>Environment</th>
             <th>Service</th>
             <th>Running</th>
             <th>Commit</th>
@@ -302,14 +302,14 @@ function EnvironmentTable({ environments }: { environments: ImpactEnvironment[] 
         </thead>
         <tbody>
           {environments.map((environment) => (
-            <tr key={`${environment.release}|${environment.service_key}`} className="border-t border-border">
-              <td className="py-1.5">{environment.release}</td>
-              <td className="text-text-secondary">{environment.service_key}</td>
-              <td className="font-mono text-[11px] text-text-secondary">{environment.image ?? '—'}</td>
+            <tr key={`${environment.release}|${environment.service_key}`}>
+              <td className="font-bold text-text-primary">{environment.release}</td>
+              <td className="text-sm text-text-secondary">{environment.service_key}</td>
+              <td className="font-mono text-sm text-text-secondary">{environment.image ?? '—'}</td>
               <td
                 className={cn(
-                  'font-mono text-[11px]',
-                  environment.in_current_snapshot ? 'text-accent' : 'text-amber-700'
+                  'font-mono text-sm',
+                  environment.in_current_snapshot ? 'text-accent' : 'text-warning-fg'
                 )}
                 title={
                   environment.in_current_snapshot
@@ -366,12 +366,12 @@ function Section({
     <section className="rounded-lg border border-border bg-surface p-4">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-text-primary">
+          <h3 className="flex items-center gap-1.5 text-text-primary">
             <Icon size={14} />
             {title}
             {badge && <EvidenceBadge value={badge} />}
           </h3>
-          <p className="text-[12px] text-text-muted">{subtitle}</p>
+          <p className="text-sm text-text-secondary">{subtitle}</p>
         </div>
         {action}
       </div>

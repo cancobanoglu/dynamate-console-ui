@@ -29,7 +29,7 @@ export function ProfileCard({ collapsed, onOpenSettings }: ProfileCardProps) {
         onClick={onOpenSettings}
         aria-label="Open settings"
         title={USER.name}
-        className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-white shadow-sm transition-opacity hover:opacity-90"
+        className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-contrast shadow-sm transition-opacity hover:opacity-90"
       >
         {getInitials(USER.name)}
       </button>
@@ -38,15 +38,15 @@ export function ProfileCard({ collapsed, onOpenSettings }: ProfileCardProps) {
 
   return (
     <div className="flex items-center gap-2.5 rounded-[10px] bg-surface-muted px-3 py-2.5">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[12px] font-bold text-white shadow-sm">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-contrast shadow-sm">
         {getInitials(USER.name)}
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-semibold text-text-primary leading-tight">
+        <p className="truncate text-base font-bold leading-tight text-text-primary">
           {USER.name}
         </p>
-        <p className="truncate text-[11px] text-text-muted leading-tight">{USER.email}</p>
+        <p className="truncate text-xs text-text-muted">{USER.email}</p>
       </div>
 
       <button

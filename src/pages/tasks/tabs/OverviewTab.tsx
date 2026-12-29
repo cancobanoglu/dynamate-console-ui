@@ -48,7 +48,7 @@ export function OverviewTab({ task, steps, logState, changes, onShowChanges, onS
         ) : (
           wantsChanges && (
             <TabSection title={t('task.changes.none')}>
-              <p className="text-[13px] text-text-secondary">
+              <p className="text-text-secondary">
                 <NoChangesReason task={task} />
               </p>
             </TabSection>
@@ -56,7 +56,7 @@ export function OverviewTab({ task, steps, logState, changes, onShowChanges, onS
         )}
         {criteria.length > 0 && (
           <TabSection title={t('task.overview.criteria')}>
-            <ul className="list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-text-primary">
+            <ul className="list-disc space-y-1 pl-4 text-text-primary">
               {criteria.map((criterion, index) => (
                 <li key={index}>{criterion}</li>
               ))}
@@ -74,17 +74,17 @@ function Outcome({ task }: { task: Task }) {
   if (task.status === 'cancelled') {
     return (
       <TabSection title={t('task.overview.cancelled')}>
-        {task.error && <p className="whitespace-pre-line text-[13px] text-text-primary">{task.error}</p>}
+        {task.error && <p className="whitespace-pre-line text-text-primary">{task.error}</p>}
       </TabSection>
     )
   }
   if (task.status !== 'failed') return null
   return (
-    <section className="flex items-start gap-3 rounded-[10px] border border-red-300 bg-red-50 p-4 text-red-900">
-      <AlertTriangle size={18} className="mt-0.5 flex-shrink-0 text-red-700" />
+    <section className="note note-bad">
+      <AlertTriangle size={18} className="mt-[3px] flex-shrink-0" />
       <div className="min-w-0">
-        <h2 className="mb-1 text-[14px] font-semibold">{t('task.overview.failed')}</h2>
-        <p className="whitespace-pre-line break-words text-[13px] leading-relaxed">
+        <h2 className="mb-1">{t('task.overview.failed')}</h2>
+        <p className="whitespace-pre-line break-words">
           {task.error || t('task.overview.noError')}
         </p>
       </div>
@@ -105,7 +105,7 @@ function Result({ task }: { task: Task }) {
   return (
     <TabSection title={t(task.kind === 'investigation' ? 'task.overview.findings' : 'task.overview.result')}>
       {note && (
-        <p className="mb-3 flex items-start gap-2 text-[13px] text-text-secondary">
+        <p className="mb-3 flex items-start gap-2 text-text-secondary">
           <Info size={14} className="mt-0.5 flex-shrink-0" />
           {note}
         </p>
@@ -115,7 +115,7 @@ function Result({ task }: { task: Task }) {
           <ReactMarkdown>{summary}</ReactMarkdown>
         </div>
       ) : (
-        <p className="text-[13px] text-text-secondary">{t('task.overview.noResult')}</p>
+        <p className="text-text-secondary">{t('task.overview.noResult')}</p>
       )}
     </TabSection>
   )
@@ -148,7 +148,7 @@ function LastSteps({
           ))}
         </ol>
       ) : (
-        <p className="text-[13px] text-text-secondary">{t('task.overview.nothingYet')}</p>
+        <p className="text-text-secondary">{t('task.overview.nothingYet')}</p>
       )}
     </TabSection>
   )
@@ -176,14 +176,14 @@ function ChangeSummary({
               onClick={() => onShowChanges(file.path)}
               className="flex w-full items-baseline gap-3 rounded-[6px] px-2 py-1 text-left hover:bg-surface-muted"
             >
-              <span className="min-w-0 flex-1 break-all font-mono text-[12.5px] text-text-primary">{file.path}</span>
+              <span className="min-w-0 flex-1 break-all font-mono text-sm text-text-primary">{file.path}</span>
               <ChangeCounts added={file.added} removed={file.removed} />
             </button>
           </li>
         ))}
       </ul>
       {unlisted > 0 && (
-        <p className="mt-1 text-[12.5px] text-text-secondary">{t('task.overview.moreFiles', { n: unlisted })}</p>
+        <p className="mt-1 text-sm text-text-secondary">{t('task.overview.moreFiles', { n: unlisted })}</p>
       )}
     </TabSection>
   )
@@ -194,7 +194,7 @@ function ShowAll({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary"
+      className="inline-flex items-center gap-1 text-sm font-medium text-text-secondary hover:text-text-primary"
     >
       {label}
       <ArrowRight size={13} />

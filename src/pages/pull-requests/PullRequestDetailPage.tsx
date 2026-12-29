@@ -2,7 +2,17 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  Bot, CheckCircle2, ExternalLink, FileCode2, HelpCircle, Layers, Loader2, Rocket, ShieldAlert, XCircle,
+  Bot,
+  CheckCircle2,
+  ExternalLink,
+  FileCode2,
+  HelpCircle,
+  Layers,
+  Loader2,
+  Rocket,
+  ShieldAlert,
+  XCircle,
+  TriangleAlert,
 } from 'lucide-react'
 import { livePullRequestsApi } from '../../lib/api'
 import { TabSection } from '../../components/ui/TabSection'
@@ -12,6 +22,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { MergeGate, PullRequestDetail, VerificationRecord } from '../../types'
+import { Tag } from '../../components/ui/Tag'
 
 /**
  * One pull request, with the system around it.
@@ -51,18 +62,18 @@ export function PullRequestDetailPage() {
     return (
       <div className="flex flex-col items-center gap-3 p-12" aria-busy="true">
         <Loader2 size={22} className="animate-spin text-accent" />
-        <p className="text-[13px] text-text-muted">Reading the pull request from the provider…</p>
+        <p className="text-base text-text-secondary">Reading the pull request from the provider…</p>
       </div>
     )
   }
   if (isError || !data) {
     return (
       <div className="p-8 text-center">
-        <p className="text-[13px] text-text-muted">
+        <p className="text-base text-text-secondary">
           {(error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
             'This pull request could not be read.'}
         </p>
-        <Link to={`/projects/${projectId}/pull-requests`} className="mt-2 inline-block text-[13px] text-accent">
+        <Link to={`/projects/${projectId}/pull-requests`} className="mt-2 inline-block text-base text-accent">
           Back to pull requests
         </Link>
       </div>
@@ -76,13 +87,13 @@ export function PullRequestDetailPage() {
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div>
-        <Link to={`/projects/${projectId}/pull-requests`} className="text-[12px] text-text-muted hover:text-accent">
+        <Link to={`/projects/${projectId}/pull-requests`} className="text-sm text-text-secondary hover:text-accent">
           ← Pull requests
         </Link>
-        <h1 className="mt-1 text-[22px] font-semibold leading-tight text-text-primary">
-          <span className="font-mono text-text-muted">!{pr.number}</span> {pr.title}
+        <h1 className="mt-1 text-text-primary">
+          <span className="font-mono text-text-secondary">!{pr.number}</span> {pr.title}
         </h1>
-        <p className="mt-0.5 font-mono text-[12px] text-text-muted">
+        <p className="mt-0.5 font-mono text-sm text-text-secondary">
           {pr.repository_slug ?? pr.repository_name} · {pr.source_branch} → {pr.target_branch} · {pr.author}
         </p>
       </div>
@@ -91,36 +102,29 @@ export function PullRequestDetailPage() {
         <CiBadge build={data.ci_build} />
         {data.merge_gate && <GateChip gate={data.merge_gate} />}
         {policy?.risk && (
-          <span
-            className={cn(
-              'rounded-full border px-2.5 py-1 text-[12px] font-medium',
-              policy.risk === 'HIGH'
-                ? 'border-red-200 bg-red-50 text-red-700'
-                : policy.risk === 'MEDIUM'
-                  ? 'border-amber-200 bg-amber-50 text-amber-800'
-                  : 'border-border bg-surface-muted text-text-secondary'
-            )}
+          <Tag
+            tone={policy.risk === 'HIGH' ? 'bad' : policy.risk === 'MEDIUM' ? 'warning' : 'quiet'}
+            icon={<ShieldAlert size={12} />}
           >
             risk {policy.risk}
-          </span>
+          </Tag>
         )}
         {pr.merge_status && pr.merge_status !== 'succeeded' && (
-          <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[12px] text-amber-800">
+          <Tag tone="warning" icon={<TriangleAlert size={12} />}>
             {pr.merge_status}
-          </span>
+          </Tag>
         )}
         {data.change_set ? (
           <Link
             to={`/change-sets/${data.change_set.id}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-[12px] text-text-secondary hover:text-accent"
+            className="hover:underline"
           >
-            <Layers size={12} />
-            {data.change_set.work_item_ref ?? data.change_set.title}
+            <Tag icon={<Layers size={12} />}>{data.change_set.work_item_ref ?? data.change_set.title}</Tag>
           </Link>
         ) : (
-          <span className="rounded-full border border-dashed border-border px-2.5 py-1 text-[12px] text-text-muted">
+          <Tag>
             no change set
-          </span>
+          </Tag>
         )}
         <button className="btn btn-secondary btn-sm" onClick={() => setConfirmReview(true)} disabled={review.isPending}>
           <Bot size={12} />
@@ -137,7 +141,7 @@ export function PullRequestDetailPage() {
           onCancel={() => setConfirmReview(false)}
         />
         {pr.web_url && (
-          <a href={pr.web_url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-[12px] font-medium text-accent">
+          <a href={pr.web_url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-accent">
             <ExternalLink size={11} />
             Open on Azure DevOps
           </a>
@@ -145,11 +149,11 @@ export function PullRequestDetailPage() {
       </div>
 
       {data.review_task && (
-        <div className="rounded-lg border border-border bg-surface px-3 py-2.5 text-[13px]">
-          <Link to={`/tasks/${data.review_task.id}`} className="font-medium text-accent">
+        <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
+          <Link to={`/tasks/${data.review_task.id}`} className="font-bold text-accent">
             {data.review_task.title}
           </Link>
-          <span className="ml-2 text-[12px] text-text-muted">{data.review_task.status}</span>
+          <span className="ml-2 text-sm text-text-secondary">{data.review_task.status}</span>
         </div>
       )}
 
@@ -158,7 +162,7 @@ export function PullRequestDetailPage() {
       <VerificationPanel projectId={projectId!} number={prNumber} verifications={data.verifications ?? []} />
 
       <TabSection title="What this changes" description="Mapped from the changed files onto the published snapshot">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px] text-text-muted">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-text-secondary">
           <span><span className="font-mono text-text-primary">{data.changed_files.length}</span> files</span>
           <span><span className="font-mono text-text-primary">{impact?.primary?.length ?? 0}</span> components</span>
           <span><span className="font-mono text-text-primary">{impact?.direct_consumers?.length ?? 0}</span> direct consumers</span>
@@ -174,10 +178,10 @@ export function PullRequestDetailPage() {
 
         {data.changed_files.length > 0 && (
           <details className="mt-3">
-            <summary className="cursor-pointer text-[12px] text-text-secondary">Changed files</summary>
+            <summary className="cursor-pointer text-sm text-text-secondary">Changed files</summary>
             <ul className="mt-1.5 space-y-0.5">
               {data.changed_files.map((file) => (
-                <li key={file} className="flex items-center gap-1.5 font-mono text-[11.5px] text-text-muted">
+                <li key={file} className="flex items-center gap-1.5 font-mono text-sm text-text-secondary">
                   <FileCode2 size={10} />
                   {file}
                 </li>
@@ -187,7 +191,7 @@ export function PullRequestDetailPage() {
         )}
 
         {impact?.coverage_note && (
-          <p className="mt-3 rounded border border-border bg-surface-muted px-2.5 py-2 text-[11.5px] text-text-muted">
+          <p className="mt-3 rounded border border-border bg-surface-muted px-2.5 py-2 text-sm text-text-secondary">
             {impact.coverage_note}
           </p>
         )}
@@ -200,13 +204,13 @@ export function PullRequestDetailPage() {
         >
           <ul className="space-y-1">
             {(impact!.environments ?? []).map((environment, index) => (
-              <li key={index} className="flex flex-wrap items-center gap-2 rounded border border-border bg-bg px-2.5 py-1.5 text-[12px]">
+              <li key={index} className="flex flex-wrap items-center gap-2 rounded border border-border bg-bg px-2.5 py-1.5 text-sm">
                 <Rocket size={11} className="text-text-muted" />
-                <span className="font-medium text-text-primary">{String(environment.release)}</span>
+                <span className="font-bold text-text-primary">{String(environment.release)}</span>
                 <span className="text-text-secondary">{String(environment.service_key)}</span>
-                <span className="font-mono text-[11px] text-text-muted">{String(environment.image ?? 'unknown')}</span>
+                <span className="font-mono text-sm text-text-secondary">{String(environment.image ?? 'unknown')}</span>
                 {environment.in_current_snapshot === false && (
-                  <span className="text-[11px] text-amber-700">running a commit this snapshot did not scan</span>
+                  <span className="text-xs text-warning-fg">running a commit this snapshot did not scan</span>
                 )}
               </li>
             ))}
@@ -218,16 +222,16 @@ export function PullRequestDetailPage() {
         <TabSection title="Policy" description="Rule engine, not a judgement call">
           <div className="space-y-2">
             {(policy.blockers ?? []).map((blocker, index) => (
-              <p key={index} className="flex items-start gap-1.5 text-[13px] text-amber-800">
-                <ShieldAlert size={12} className="mt-0.5 flex-shrink-0" />
+              <p key={index} className="flex items-start gap-1.5 text-warning-fg">
+                <ShieldAlert size={14} className="mt-[3px] flex-shrink-0" />
                 {blocker.message}
               </p>
             ))}
             {(policy.signals ?? []).length > 0 && (
-              <p className="text-[12px] text-text-muted">{(policy.signals ?? []).join(' · ')}</p>
+              <p className="text-sm text-text-secondary">{(policy.signals ?? []).join(' · ')}</p>
             )}
             {policy.ai_may_approve === false && (
-              <p className="text-[12px] text-text-muted">
+              <p className="text-sm text-text-secondary">
                 Policy reserves sign-off on this change for a person.
               </p>
             )}
@@ -242,19 +246,15 @@ function CiBadge({ build }: { build: PullRequestDetail['ci_build'] }) {
   // "unknown" and "failed" mean very different things to someone deciding
   // whether to merge, so they never share a colour.
   const style = build.verified
-    ? { className: 'border-accent/30 bg-accent-light text-accent', icon: CheckCircle2, label: 'Build passed' }
+    ? { tone: 'good' as const, icon: CheckCircle2, label: 'Build passed' }
     : build.status === 'unknown'
-      ? { className: 'border-border bg-surface-muted text-text-muted', icon: HelpCircle, label: 'No build found' }
-      : { className: 'border-red-200 bg-red-50 text-red-700', icon: XCircle, label: `Build ${build.status}` }
+      ? { tone: 'quiet' as const, icon: HelpCircle, label: 'No build found' }
+      : { tone: 'bad' as const, icon: XCircle, label: `Build ${build.status}` }
   const Icon = style.icon
   const content = (
-    <span
-      className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium', style.className)}
-      title={build.detail ?? build.definition}
-    >
-      <Icon size={12} />
+    <Tag tone={style.tone} icon={<Icon size={12} />} title={build.detail ?? build.definition}>
       {style.label}
-    </span>
+    </Tag>
   )
   return build.url ? (
     <a href={build.url} target="_blank" rel="noopener noreferrer">{content}</a>
@@ -267,18 +267,13 @@ function GateChip({ gate }: { gate: MergeGate }) {
   const t = useT()
   const ready = gate.verdict === 'READY'
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold',
-        ready
-          ? 'border-green-300 bg-green-50 text-green-800'
-          : 'border-amber-300 bg-amber-50 text-amber-800'
-      )}
+    <Tag
+      tone={ready ? 'good' : 'warning'}
+      icon={ready ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}
       title={gate.reasons.join(' · ') || gate.note}
     >
-      {ready ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}
       {ready ? t('pr.gate.ready') : t('pr.gate.notReady')}
-    </span>
+    </Tag>
   )
 }
 
@@ -302,21 +297,21 @@ function MergeGatePanel({ gate }: { gate: MergeGate }) {
         {gate.items.map((item) => (
           <li
             key={item.key}
-            className="flex items-start gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]"
+            className="flex items-start gap-2 rounded border border-border px-2.5 py-1.5 text-sm"
           >
             {item.status === 'pass' ? (
-              <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-green-700" />
+              <CheckCircle2 size={13} className="mt-0.5 flex-shrink-0 text-good-fg" />
             ) : item.status === 'fail' ? (
-              <XCircle size={13} className="mt-0.5 flex-shrink-0 text-red-700" />
+              <XCircle size={13} className="mt-0.5 flex-shrink-0 text-bad-fg" />
             ) : (
               <HelpCircle size={13} className="mt-0.5 flex-shrink-0 text-text-muted" />
             )}
             <div className="min-w-0">
-              <span className="font-medium text-text-primary">{itemLabel(item.key)}</span>
+              <span className="font-bold text-text-primary">{itemLabel(item.key)}</span>
               {!item.required && (
-                <span className="ml-1.5 text-[10.5px] text-text-muted">{t('pr.gate.advisory')}</span>
+                <span className="ml-1.5 text-xs text-text-muted">{t('pr.gate.advisory')}</span>
               )}
-              <p className="text-[11.5px] text-text-muted">{item.detail}</p>
+              <p className="text-sm text-text-secondary">{item.detail}</p>
             </div>
           </li>
         ))}
@@ -360,39 +355,26 @@ function VerificationPanel({
   return (
     <TabSection title={t('pr.verification.title')} description={t('pr.verification.description')}>
       {verifications.length === 0 ? (
-        <p className="text-[12.5px] text-text-muted">{t('pr.verification.none')}</p>
+        <p className="text-sm text-text-secondary">{t('pr.verification.none')}</p>
       ) : (
         <ul className="space-y-1.5">
           {verifications.map((row) => (
             <li
               key={row.id}
               className={cn(
-                'flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-[12px]',
+                'flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-sm',
                 row.stale && 'opacity-70'
               )}
             >
-              <span
-                className={cn(
-                  'rounded-full border px-2 py-0.5 text-[11px] font-medium',
-                  row.stale
-                    ? 'border-amber-300 bg-amber-50 text-amber-800'
-                    : row.status === 'verified'
-                      ? 'border-accent/30 bg-accent-light text-accent'
-                      : row.status === 'failed'
-                        ? 'border-red-200 bg-red-50 text-red-700'
-                        : 'border-border bg-surface-muted text-text-secondary'
-                )}
-              >
-                {statusLabel(row.effective_status)}
-              </span>
-              <span className="font-mono text-[11px] text-text-muted">{row.sha.slice(0, 10)}</span>
+              <VerificationTag row={row} label={statusLabel(row.effective_status)} />
+              <span className="font-mono text-sm text-text-secondary">{row.sha.slice(0, 10)}</span>
               <span className="text-text-secondary">{row.environment}</span>
               {row.stale && (
-                <span className="text-[11px] text-amber-700">{t('pr.verification.staleNote')}</span>
+                <span className="text-xs text-warning-fg">{t('pr.verification.staleNote')}</span>
               )}
-              {row.verified_by && <span className="text-[11px] text-text-muted">· {row.verified_by}</span>}
+              {row.verified_by && <span className="text-xs text-text-muted">· {row.verified_by}</span>}
               {row.updated_at && (
-                <span className="ml-auto font-mono text-[10.5px] text-text-muted">
+                <span className="ml-auto font-mono text-sm text-text-secondary">
                   {new Date(row.updated_at).toLocaleString()}
                 </span>
               )}
@@ -420,17 +402,24 @@ function VerificationPanel({
   )
 }
 
+function VerificationTag({ row, label }: { row: VerificationRecord; label: string }) {
+  if (row.stale) return <Tag tone="warning" icon={<TriangleAlert size={12} />}>{label}</Tag>
+  if (row.status === 'verified') return <Tag tone="good" icon={<CheckCircle2 size={12} />}>{label}</Tag>
+  if (row.status === 'failed') return <Tag tone="bad" icon={<XCircle size={12} />}>{label}</Tag>
+  return <Tag>{label}</Tag>
+}
+
 function ChipList({ label, items, accent }: { label: string; items: string[]; accent?: boolean }) {
   if (items.length === 0) return null
   return (
     <div className="mt-3">
-      <p className="mb-1 text-[11px] uppercase tracking-wide text-text-muted">{label}</p>
+      <p className="mb-1 font-semibold text-xs text-text-secondary">{label}</p>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) => (
           <span
             key={item}
             className={cn(
-              'rounded border px-1.5 py-0.5 font-mono text-[11px]',
+              'rounded border px-1.5 py-0.5 font-mono text-sm',
               accent ? 'border-accent/40 bg-accent-light text-accent' : 'border-border bg-bg text-text-secondary'
             )}
           >

@@ -24,6 +24,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { slugify } from '../../lib/utils'
 import type { Project, ProjectCreateRequest } from '../../types'
+import { Tag } from '../../components/ui/Tag'
+import { ActiveTag } from '../../components/ui/ActiveTag'
 
 const SLUG_REGEX = /^[a-z0-9-]+$/
 
@@ -112,11 +114,11 @@ function ProjectRow({ project }: { project: Project }) {
             <FolderGit2 size={14} className="text-text-secondary" />
           </div>
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-text-primary leading-tight">
+            <p className="font-bold text-text-primary">
               {project.name}
             </p>
             {project.description && (
-              <p className="text-[12px] text-text-muted line-clamp-1 mt-0.5">
+              <p className="line-clamp-1 text-sm text-text-secondary">
                 {project.description}
               </p>
             )}
@@ -126,54 +128,44 @@ function ProjectRow({ project }: { project: Project }) {
 
       {/* Status */}
       <td>
-        <span
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-            project.is_active
-              ? 'border-green-200 bg-green-50 text-green-700'
-              : 'border-gray-200 bg-gray-100 text-gray-500'
-          }`}
-        >
-          {project.is_active ? 'Active' : 'Inactive'}
-        </span>
+        <ActiveTag active={project.is_active} />
       </td>
 
       {/* Resources */}
       <td>
         <div className="flex items-center gap-1.5 flex-wrap">
           {project.repositories.length === 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
-              <AlertTriangle size={10} />
+            <Tag tone="warning" icon={<AlertTriangle size={12} />}>
               No repos
-            </span>
+            </Tag>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
-              <GitBranch size={10} />
+            <Tag icon={<GitBranch size={12} />}>
               {project.repositories.length}{' '}
               {project.repositories.length !== 1 ? 'repos' : 'repo'}
-            </span>
+            </Tag>
           )}
-          <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+          <Tag>
             {project.agents?.length ?? 0}{' '}
             {(project.agents?.length ?? 0) !== 1 ? 'agents' : 'agent'}
-          </span>
+          </Tag>
           {(project.connections?.length ?? 0) > 0 && (
-            <span className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] text-text-secondary">
+            <Tag>
               {project.connections!.length} conn.
-            </span>
+            </Tag>
           )}
         </div>
       </td>
 
       {/* Active Tasks */}
       <td className="text-right">
-        <span className="text-[13px] font-medium text-text-primary tabular-nums">
+        <span className="text-text-primary tabular-nums">
           {metrics ? metrics.active_tasks : '—'}
         </span>
       </td>
 
       {/* Done (7d) */}
       <td className="text-right">
-        <span className="text-[13px] font-medium text-text-primary tabular-nums">
+        <span className="text-text-primary tabular-nums">
           {completed7d !== null ? completed7d : '—'}
         </span>
       </td>
@@ -183,7 +175,7 @@ function ProjectRow({ project }: { project: Project }) {
         {lastActivityDate ? (
           <RelativeTime timestamp={`${lastActivityDate}T00:00:00Z`} />
         ) : (
-          <span className="text-[13px] text-text-muted">No activity</span>
+          <span className="text-sm text-text-secondary">No activity</span>
         )}
       </td>
 
@@ -301,7 +293,7 @@ export function ProjectsPage() {
       </div>
 
       {isLoading ? (
-        <div className="py-16 text-center text-text-muted text-[13px]">
+        <div className="py-16 text-center text-text-secondary text-base">
           Loading projects...
         </div>
       ) : projects.length === 0 ? (
@@ -314,16 +306,16 @@ export function ProjectsPage() {
           />
         </div>
       ) : (
-        <div className="card p-0">
+        <div className="card min-w-fit p-0">
           <table>
             <thead>
               <tr>
                 <th>Project</th>
                 <th>Status</th>
                 <th>Resources</th>
-                <th className="text-right">Active Tasks</th>
-                <th className="text-right">Done (7d)</th>
-                <th>Last Activity</th>
+                <th className="whitespace-nowrap text-right">Active Tasks</th>
+                <th className="whitespace-nowrap text-right">Done (7d)</th>
+                <th className="whitespace-nowrap">Last Activity</th>
                 <th />
               </tr>
             </thead>
@@ -332,7 +324,7 @@ export function ProjectsPage() {
                 <tr>
                   <td
                     colSpan={7}
-                    className="py-8 text-center text-[13px] text-text-muted"
+                    className="py-8 text-center text-text-secondary"
                   >
                     No projects match &ldquo;{search}&rdquo;
                   </td>
@@ -389,7 +381,7 @@ export function ProjectsPage() {
             <div className="form-group">
               <label className="form-label">Slug *</label>
               <input
-                className={`input font-mono text-[13px] ${errors.slug ? 'input-error' : ''}`}
+                className={`input font-mono text-sm ${errors.slug ? 'input-error' : ''}`}
                 {...register('slug')}
               />
               {errors.slug && (
@@ -411,7 +403,7 @@ export function ProjectsPage() {
           <div className="form-group">
             <div className="flex items-baseline justify-between mb-1">
               <label className="form-label">Coding Conventions</label>
-              <span className="text-[11px] text-text-muted">Markdown</span>
+              <span className="text-xs text-text-muted">Markdown</span>
             </div>
             <textarea
               className="textarea textarea-mono"
@@ -419,7 +411,7 @@ export function ProjectsPage() {
               placeholder="# Project-wide coding conventions&#10;&#10;- Use TypeScript strict mode&#10;- Prefer named exports over default exports&#10;- ..."
               {...register('conventions_md')}
             />
-            <p className="mt-1 text-[11px] text-text-muted">
+            <p className="mt-1 text-sm text-text-secondary">
               Shared with agents as context for every task in this project.
             </p>
           </div>
@@ -427,10 +419,10 @@ export function ProjectsPage() {
           <div>
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <p className="text-[13px] font-semibold text-text-primary">
+                <p className="font-bold text-text-primary">
                   Initial Repositories
                 </p>
-                <p className="text-[12px] text-text-muted">
+                <p className="text-sm text-text-secondary">
                   Optional — you can add repositories later from the project detail page.
                 </p>
               </div>
@@ -453,7 +445,7 @@ export function ProjectsPage() {
             </div>
 
             {fields.length === 0 && (
-              <div className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-[12px] text-text-muted">
+              <div className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-text-secondary">
                 No repositories added. Click &ldquo;Add repository&rdquo; to include one.
               </div>
             )}
@@ -462,12 +454,12 @@ export function ProjectsPage() {
               {fields.map((field, index) => (
                 <div
                   key={field.id}
-                  className="rounded-lg border border-border bg-bg/50 p-4 relative"
+                  className="rounded-lg border border-border p-4 relative"
                 >
                   <button
                     type="button"
                     onClick={() => remove(index)}
-                    className="absolute top-3 right-3 text-text-muted hover:text-red-500 transition-colors"
+                    className="absolute top-3 right-3 text-text-muted hover:text-danger-fg transition-colors"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -496,7 +488,7 @@ export function ProjectsPage() {
                     <div className="form-group mb-0">
                       <label className="form-label">Slug *</label>
                       <input
-                        className={`input font-mono text-[12px] ${
+                        className={`input font-mono text-sm ${
                           errors.repositories?.[index]?.slug ? 'input-error' : ''
                         }`}
                         {...register(`repositories.${index}.slug`)}

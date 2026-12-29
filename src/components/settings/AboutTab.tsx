@@ -10,25 +10,23 @@ export function AboutTab() {
       <div className="flex items-center gap-3">
         <img src={logoUrl} alt="Dynamate" className="h-10 w-10 object-contain" />
         <div>
-          <p
-            className="font-display text-[18px] font-bold tracking-tight text-text-primary"
-          >
+          <p className="font-display text-lg font-bold tracking-tight text-text-primary">
             Dynamate Console
           </p>
-          <p className="text-[12px] text-text-muted">v{APP_VERSION}</p>
+          <p className="text-sm text-text-secondary">v{APP_VERSION}</p>
         </div>
       </div>
 
       <div className="h-px bg-border" />
 
-      <div className="space-y-2 text-[13px] text-text-secondary">
+      <div className="space-y-2 text-text-secondary">
         <div className="flex justify-between">
-          <span className="text-text-muted">Version</span>
-          <span className="font-mono text-text-primary">{APP_VERSION}</span>
+          <span>Version</span>
+          <span className="font-mono text-sm leading-5 text-text-primary">{APP_VERSION}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-text-muted">Environment</span>
-          <span className="font-mono text-text-primary">{import.meta.env.MODE}</span>
+          <span>Environment</span>
+          <span className="font-mono text-sm leading-5 text-text-primary">{import.meta.env.MODE}</span>
         </div>
       </div>
 
@@ -36,7 +34,7 @@ export function AboutTab() {
 
       {/* Links */}
       <div className="space-y-2">
-        <p className="text-[13px] font-semibold text-text-primary">Resources</p>
+        <p className="font-bold text-text-primary">Resources</p>
         {[
           { label: 'Documentation', href: '#' },
           { label: 'Changelog', href: '#' },
@@ -45,7 +43,7 @@ export function AboutTab() {
           <a
             key={label}
             href={href}
-            className="flex items-center gap-1.5 text-[13px] text-accent hover:underline"
+            className="flex items-center gap-1.5 text-accent hover:underline"
           >
             <ExternalLink size={13} />
             {label}
@@ -53,7 +51,7 @@ export function AboutTab() {
         ))}
       </div>
 
-      <p className="text-[11px] text-text-muted">
+      <p className="text-sm text-text-secondary">
         © {new Date().getFullYear()} Dynamate AI. All rights reserved.
       </p>
     </div>

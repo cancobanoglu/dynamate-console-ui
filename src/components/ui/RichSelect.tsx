@@ -56,11 +56,9 @@ export function RichSelect<T extends string = string>({
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'w-full h-[34px] px-3 flex items-center justify-between gap-2',
-          'border rounded-[6px] bg-surface text-[14px] outline-none transition-colors',
-          'cursor-pointer',
-          open ? 'border-accent' : 'border-border hover:border-text-muted',
-          error && 'border-red-500'
+          'input flex cursor-pointer items-center justify-between gap-2',
+          open ? 'border-accent' : 'hover:border-text-muted',
+          error && 'input-error'
         )}
       >
         <span
@@ -91,7 +89,7 @@ export function RichSelect<T extends string = string>({
                 value === null && 'bg-bg'
               )}
             >
-              <span className="text-[13px] text-text-muted italic">{nullLabel}</span>
+              <span className="text-base italic text-text-muted">{nullLabel}</span>
               {value === null && <Check size={13} className="text-accent flex-shrink-0" />}
             </button>
           )}
@@ -106,11 +104,16 @@ export function RichSelect<T extends string = string>({
               )}
             >
               <span className="flex flex-col min-w-0">
-                <span className="text-[13px] font-medium text-text-primary leading-tight">
+                <span
+                  className={cn(
+                    'text-base text-text-primary',
+                    value === opt.value ? 'font-bold' : 'font-medium'
+                  )}
+                >
                   {opt.label}
                 </span>
                 {opt.description && (
-                  <span className="text-[11px] text-text-muted mt-0.5 leading-tight">
+                  <span className="text-sm text-text-secondary">
                     {opt.description}
                   </span>
                 )}

@@ -27,16 +27,16 @@ export function DetailsTab({ task }: { task: Task }) {
         <TabSection title={t('task.details.description')}>
           {task.description ? (
             // Written as Markdown: a review's description carries the whole evidence brief.
-            <div className="task-result-md max-w-[80ch] text-[13px]">
+            <div className="task-result-md max-w-[80ch]">
               <ReactMarkdown>{task.description}</ReactMarkdown>
             </div>
           ) : (
-            <p className="text-[13px] text-text-secondary">{t('task.details.noDescription')}</p>
+            <p className="text-text-secondary">{t('task.details.noDescription')}</p>
           )}
         </TabSection>
         {relatedFiles.length > 0 && (
           <TabSection title={t('task.details.relatedFiles')}>
-            <ul className="space-y-1 break-all font-mono text-[12.5px] text-text-primary">
+            <ul className="space-y-1 break-all font-mono text-sm text-text-primary">
               {relatedFiles.map((file) => (
                 <li key={file}>{file}</li>
               ))}
@@ -63,7 +63,7 @@ function About({ task }: { task: Task }) {
   return (
     <div>
       <p className="form-label mb-2">{t('task.details.about')}</p>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-base">
         <Fact label={t('task.details.created')} value={absoluteTime(task.created_at)} />
         <Fact label={t('task.details.started')} value={task.started_at && absoluteTime(task.started_at)} />
         <Fact label={t('task.details.ended')} value={task.completed_at && absoluteTime(task.completed_at)} />
@@ -91,14 +91,14 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   if (!value) return null
   return (
     <>
-      <dt className="text-text-secondary">{label}</dt>
+      <dt className="text-sm leading-5 text-text-secondary">{label}</dt>
       <dd className="break-words text-text-primary">{value}</dd>
     </>
   )
 }
 
 function Branch({ name }: { name: string }) {
-  return <span className="break-all font-mono text-[12.5px]">{name}</span>
+  return <span className="break-all font-mono text-sm">{name}</span>
 }
 
 function AnsweredQuestions({ taskId }: { taskId: string }) {
@@ -113,7 +113,7 @@ function AnsweredQuestions({ taskId }: { taskId: string }) {
     <TabSection title={t('task.details.questions')}>
       <ul className="divide-y divide-border">
         {answered.map((checkpoint) => (
-          <li key={checkpoint.id} className="space-y-1 py-3 text-[13px] first:pt-0 last:pb-0">
+          <li key={checkpoint.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
             <div className="checkpoint-md text-text-secondary">
               <ReactMarkdown>{checkpoint.question}</ReactMarkdown>
             </div>
@@ -130,7 +130,7 @@ function AnsweredBy({ checkpoint }: { checkpoint: Checkpoint }) {
   const t = useT()
   if (!checkpoint.answered_via) return null
   return (
-    <p className="text-[12.5px] text-text-secondary">
+    <p className="text-sm text-text-secondary">
       {t(`task.answeredVia.${checkpoint.answered_via}`)}
       {checkpoint.answered_by && ` · ${checkpoint.answered_by}`}
     </p>

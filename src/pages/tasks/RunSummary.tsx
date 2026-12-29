@@ -85,11 +85,11 @@ function Fact({
   return (
     <div>
       <div className="mb-0.5 flex flex-wrap items-baseline gap-x-1.5">
-        <p className="form-label">{label}</p>
-        {chosenByTask && <span className="text-[11px] text-text-secondary">{t('task.run.chosen')}</span>}
+        <p className="text-sm text-text-secondary">{label}</p>
+        {chosenByTask && <span className="text-xs text-text-muted">{t('task.run.chosen')}</span>}
       </div>
-      <p className="text-[13px] text-text-primary">{value}</p>
-      {detail && <p className="break-all text-[11.5px] text-text-secondary">{detail}</p>}
+      <p className="text-base text-text-primary">{value}</p>
+      {detail && <p className="break-all text-xs text-text-secondary">{detail}</p>}
     </div>
   )
 }

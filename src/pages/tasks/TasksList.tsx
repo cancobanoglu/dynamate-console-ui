@@ -8,6 +8,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { RelativeTime } from '../../components/ui/RelativeTime'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { Tag } from '../../components/ui/Tag'
 import { NewTaskModal } from './NewTaskModal'
 import type { Task, TaskStatus, TaskExternalRefSlack } from '../../types'
 import { cn } from '../../lib/utils'
@@ -21,13 +22,6 @@ const STATUS_TABS: { key: 'all' | TaskStatus; label: string }[] = [
   { key: 'waiting_human', label: 'Waiting' },
   { key: 'cancelled', label: 'Cancelled' },
 ]
-
-const SOURCE_COLORS: Record<string, string> = {
-  api: 'bg-purple-50 text-purple-700',
-  slack: 'bg-green-50 text-green-700',
-  rule: 'bg-amber-50 text-amber-700',
-  console: 'bg-accent-light text-accent',
-}
 
 export function TasksList() {
   const [activeStatus, setActiveStatus] = useState<'all' | TaskStatus>('all')
@@ -75,7 +69,7 @@ export function TasksList() {
         }
       />
 
-      <div className="flex items-center gap-1 mb-3 border-b border-border">
+      <div className="tab-list mb-3">
         {STATUS_TABS.map(({ key, label }) => {
           const count =
             key === 'all' ? allTasks.length : countByStatus(key as TaskStatus)
@@ -83,24 +77,10 @@ export function TasksList() {
             <button
               key={key}
               onClick={() => setActiveStatus(key)}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-2 text-[13px] border-b-2 -mb-px transition-colors',
-                activeStatus === key
-                  ? 'border-accent text-text-primary font-semibold'
-                  : 'border-transparent text-text-secondary hover:text-text-primary'
-              )}
+              className={cn('tab', activeStatus === key && 'tab-selected')}
             >
               {label}
-              <span
-                className={cn(
-                  'text-[11px] px-1.5 py-0.5 rounded-full',
-                  activeStatus === key
-                    ? 'border border-accent/20 bg-accent-light font-semibold text-accent'
-                    : 'bg-bg text-text-muted'
-                )}
-              >
-                {count}
-              </span>
+              <span className="tab-count">{count}</span>
             </button>
           )
         })}
@@ -119,9 +99,9 @@ export function TasksList() {
         />
       </div>
 
-      <div className="card p-0">
+      <div className="card min-w-fit p-0">
         {isLoading ? (
-          <div className="py-16 text-center text-text-muted text-[13px]">
+          <div className="py-16 text-center text-text-secondary">
             Loading tasks...
           </div>
         ) : filtered.length === 0 ? (
@@ -163,33 +143,26 @@ export function TasksList() {
                   <td>
                     <Link
                       to={`/tasks/${task.id}`}
-                      className="text-[13px] font-medium text-text-primary hover:underline"
+                      className="font-bold text-text-primary hover:underline"
                     >
                       {task.title}
                     </Link>
                     {task.branch_from && task.branch_from !== 'main' && (
-                      <p className="text-[11px] font-mono text-text-muted truncate max-w-[220px]">
+                      <p className="max-w-[220px] truncate font-mono text-sm text-text-muted">
                         {task.branch_from}
                       </p>
                     )}
                   </td>
                   <td>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={cn(
-                          'text-[11px] font-medium px-2 py-0.5 rounded-full',
-                          SOURCE_COLORS[task.source] ?? 'bg-gray-100 text-gray-600'
-                        )}
-                      >
-                        {task.source}
-                      </span>
+                      <Tag>{task.source}</Tag>
                       <TaskSlackBadge task={task} />
                     </div>
                   </td>
-                  <td className="text-[13px] text-text-secondary">
+                  <td className="text-sm text-text-secondary">
                     {task.agent?.name ?? '—'}
                   </td>
-                  <td className="text-[13px] text-text-secondary">
+                  <td className="text-sm text-text-secondary">
                     {task.project?.name
                       ? task.repository
                         ? `${task.project.name} · ${task.repository.name}`
@@ -199,7 +172,7 @@ export function TasksList() {
                   <td>
                     <StatusBadge status={task.status} />
                   </td>
-                  <td className="text-[12px] text-text-muted">
+                  <td className="whitespace-nowrap text-sm text-text-secondary">
                     <RelativeTime timestamp={task.created_at} />
                   </td>
                   <td>
@@ -265,14 +238,14 @@ function TaskActions({
           <div className="absolute right-0 top-8 z-20 w-36 bg-surface border border-border rounded-[8px] shadow-sm overflow-hidden">
             <Link
               to={`/tasks/${taskId}`}
-              className="block px-3 py-2 text-[13px] hover:bg-bg text-text-primary"
+              className="block px-3 py-2 text-base font-medium hover:bg-bg text-text-primary"
               onClick={() => setOpen(false)}
             >
               View
             </Link>
             {rerunnable && (
               <button
-                className="flex items-center gap-2 w-full text-left px-3 py-2 text-[13px] hover:bg-bg text-text-primary"
+                className="flex items-center gap-2 w-full text-left px-3 py-2 text-base font-medium hover:bg-bg text-text-primary"
                 disabled={rerunMutation.isPending}
                 onClick={() => {
                   rerunMutation.mutate()
@@ -285,7 +258,7 @@ function TaskActions({
             )}
             {!terminal && (
               <button
-                className="block w-full text-left px-3 py-2 text-[13px] hover:bg-bg text-red-600"
+                className="block w-full text-left px-3 py-2 text-base font-medium hover:bg-bg text-danger-fg"
                 onClick={() => {
                   if (confirm('Cancel this task?')) {
                     cancelMutation.mutate()
@@ -310,12 +283,8 @@ function TaskSlackBadge({ task }: { task: Task }) {
   const label = channelName ?? 'Slack'
 
   return (
-    <span
-      className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-[#4A154B]/20 bg-[#4A154B]/10 text-[#4A154B] font-medium"
-      title={channelName ? `From Slack · ${channelName}` : 'Created via Slack'}
-    >
-      <span className="text-[10px]">💬</span>
-      {label}
+    <span title={channelName ? `From Slack · ${channelName}` : 'Created via Slack'}>
+      <Tag icon="💬">{label}</Tag>
     </span>
   )
 }

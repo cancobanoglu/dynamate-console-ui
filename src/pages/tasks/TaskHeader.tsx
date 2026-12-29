@@ -22,7 +22,7 @@ export function TaskHeader({ task }: { task: Task }) {
     <header className="flex-shrink-0">
       <Link
         to="/tasks"
-        className="mb-2 inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary"
+        className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-text-secondary hover:text-text-primary"
       >
         <ArrowLeft size={13} /> {t('task.back')}
       </Link>
@@ -30,17 +30,17 @@ export function TaskHeader({ task }: { task: Task }) {
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-[22px] font-bold tracking-[-0.02em] text-text-primary">{task.title}</h1>
+            <h1>{task.title}</h1>
             <StatusBadge status={task.status} />
             {retries > 0 && (
-              <span className="text-[12.5px] text-text-secondary">{t('task.retry', { n: retries })}</span>
+              <span className="text-sm text-text-secondary">{t('task.retry', { n: retries })}</span>
             )}
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-secondary">
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
             {places.map((place) => (
               <span key={place}>{place}</span>
             ))}
-            <span className="font-mono text-[12.5px]">{branch ?? task.branch_from}</span>
+            <span className="font-mono">{branch ?? task.branch_from}</span>
             {task.parent_task_id && (
               <Link to={`/tasks/${task.parent_task_id}`} className="inline-flex items-center gap-1 hover:underline">
                 <Link2 size={12} />
@@ -109,7 +109,7 @@ function Strip({ children }: { children: React.ReactNode }) {
     <div
       role="group"
       aria-label={t('task.run')}
-      className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] tabular-nums text-text-primary"
+      className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums text-text-primary"
     >
       {children}
     </div>

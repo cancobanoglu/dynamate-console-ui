@@ -1,3 +1,4 @@
+import { Tag } from '../../components/ui/Tag'
 import type { SlackIntakeDecision } from '../../types'
 
 interface IntakeDecisionBadgeProps {
@@ -9,31 +10,19 @@ export function IntakeDecisionBadge({ decision }: IntakeDecisionBadgeProps) {
   if (!decision) return null
   switch (decision.method) {
     case 'automation_rule':
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-800 border border-green-200">
-          🎯 Rule: {decision.rule_name ?? decision.rule_id ?? 'matched'}
-        </span>
-      )
+      return <Tag icon="🎯">Rule: {decision.rule_name ?? decision.rule_id ?? 'matched'}</Tag>
     case 'llm_classifier': {
       const pct = decision.confidence != null ? Math.round(decision.confidence * 100) : null
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-light text-accent border border-accent/20">
-          🤖 LLM{pct != null ? ` (${pct}%)` : ''}
-        </span>
+        <Tag icon="🤖">
+          LLM{pct != null ? ` (${pct}%)` : ''}
+        </Tag>
       )
     }
     case 'clarification':
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
-          💬 User Selection
-        </span>
-      )
+      return <Tag icon="💬">User Selection</Tag>
     case 'legacy_slug_parser':
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
-          📎 Slug Match
-        </span>
-      )
+      return <Tag icon="📎">Slug Match</Tag>
     default:
       return null
   }

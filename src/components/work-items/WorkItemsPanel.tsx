@@ -9,6 +9,7 @@ import { TabSection } from '../ui/TabSection'
 import { useT } from '../../i18n/context'
 import { cn } from '../../lib/utils'
 import type { SuggestChangeReport, WorkItemSummary } from '../../types'
+import { Tag } from '../ui/Tag'
 
 /**
  * The tracker's cards, flowing in on their own — and the bench where a card
@@ -98,20 +99,20 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
     >
       <div className="mb-2 flex gap-1.5">
         <button
-          className={cn('rounded-md border px-2 py-0.5 text-[11.5px]', !showAll ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary')}
+          className={cn('min-h-8 rounded-[7px] border px-3 text-sm font-semibold', !showAll ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary')}
           onClick={() => setShowAll(false)}
         >
           {t('workItems.candidates', { n: String(candidates.length) })}
         </button>
         <button
-          className={cn('rounded-md border px-2 py-0.5 text-[11.5px]', showAll ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary')}
+          className={cn('min-h-8 rounded-[7px] border px-3 text-sm font-semibold', showAll ? 'border-accent/40 bg-accent-light text-accent' : 'border-border text-text-secondary')}
           onClick={() => setShowAll(true)}
         >
           {t('workItems.all', { n: String(items.length) })}
         </button>
       </div>
       {pool.length === 0 ? (
-        <p className="text-[12.5px] text-text-muted">{t('workItems.none')}</p>
+        <p className="text-sm text-text-secondary">{t('workItems.none')}</p>
       ) : (
         <ul className="space-y-1.5">
           {visible.map((item) => (
@@ -161,22 +162,22 @@ function WorkItemRow({ item, projectId }: { item: WorkItemSummary; projectId: st
 
   return (
     <li className="rounded-lg border border-border px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <span className="font-mono font-semibold text-text-primary">{item.external_id}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-sm font-semibold text-text-primary">{item.external_id}</span>
         {item.status && (
-          <span className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[10.5px] text-text-secondary">
+          <Tag>
             {item.status}
-          </span>
+          </Tag>
         )}
-        <span className="min-w-0 flex-1 truncate text-text-secondary">{item.title}</span>
-        {item.assignee && <span className="text-[11px] text-text-muted">{item.assignee}</span>}
+        <span className="min-w-0 flex-1 truncate font-bold text-text-primary">{item.title}</span>
+        {item.assignee && <span className="text-xs text-text-muted">{item.assignee}</span>}
         {item.extra?.parent && (
-          <span className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] text-text-muted" title="parent">
+          <Tag className="font-mono text-sm font-normal" title="parent">
             ↳ {item.extra.parent}
-          </span>
+          </Tag>
         )}
         {item.extra?.reporter && item.extra.reporter !== item.assignee && (
-          <span className="text-[10.5px] italic text-text-muted">
+          <span className="text-xs italic text-text-muted">
             {t('workItems.reporter', { name: item.extra.reporter })}
           </span>
         )}
@@ -190,9 +191,9 @@ function WorkItemRow({ item, projectId }: { item: WorkItemSummary; projectId: st
             <Link
               key={changeId}
               to={`/change-sets/${changeId}`}
-              className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-light px-2 py-0.5 text-[11px] text-accent"
+              className="hover:underline"
             >
-              <Layers size={10} /> change
+              <Tag icon={<Layers size={12} />}>change</Tag>
             </Link>
           ))
         ) : (
@@ -289,10 +290,10 @@ function SuggestChangeModal({
         type="button"
         onClick={() => toggle(id)}
         className={cn(
-          'rounded-md border px-2 py-1 font-mono text-[11.5px] transition-colors',
+          'rounded-md border px-2 py-1 font-mono text-sm transition-colors',
           active
             ? 'border-accent bg-accent-light text-accent'
-            : 'border-border bg-surface text-text-muted hover:text-text-secondary'
+            : 'border-border bg-surface text-text-muted hover:text-text-primary'
         )}
         title={(entry.proposed_by ?? []).join(' + ') || undefined}
       >
@@ -304,27 +305,25 @@ function SuggestChangeModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4" onClick={onClose}>
       <div
         className="w-full max-w-xl rounded-xl border border-border bg-surface p-4 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-1 flex items-center gap-2">
-          <span className="font-mono text-[13px] font-semibold text-text-primary">
+          <span className="font-mono text-base font-semibold text-text-primary">
             {item.external_id}
           </span>
-          <span className="text-[13px] font-medium text-text-primary">
-            {t('workItems.modal.title')}
-          </span>
+          <h2 className="text-text-primary">{t('workItems.modal.title')}</h2>
         </div>
-        <p className="mb-3 truncate text-[12px] text-text-muted">{item.title}</p>
+        <p className="mb-3 truncate text-sm text-text-secondary">{item.title}</p>
 
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
           <EvidenceBadge value="INFERENCE" />
           {(report.proposals ?? []).slice(0, 6).map((proposal, index) => (
             <span
               key={index}
-              className="rounded border border-border bg-bg px-1.5 py-0.5 font-mono text-[10.5px] text-text-secondary"
+              className="rounded border border-border bg-bg px-1.5 py-0.5 font-mono text-sm text-text-secondary"
               title={proposal.source}
             >
               {proposal.source === 'semantic' ? '≈' : '»'} {proposal.value.split(':').pop()}
@@ -334,16 +333,16 @@ function SuggestChangeModal({
         </div>
 
         {targets.length === 0 && consumers.length === 0 ? (
-          <p className="text-[12.5px] text-text-muted">{t('workItems.noRepos')}</p>
+          <p className="text-sm text-text-secondary">{t('workItems.noRepos')}</p>
         ) : (
           <>
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <p className="mb-1 text-xs font-semibold text-text-secondary">
               {t('workItems.modal.targets')}
             </p>
             <div className="mb-3 flex flex-wrap gap-1.5">{targets.map(chip)}</div>
             {consumers.length > 0 && (
               <>
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                <p className="mb-1 text-xs font-semibold text-text-secondary">
                   {t('workItems.modal.consumers')}
                 </p>
                 <div className="mb-3 flex flex-wrap gap-1.5">{consumers.map(chip)}</div>
@@ -353,9 +352,9 @@ function SuggestChangeModal({
         )}
 
         {report.semantic_note && (
-          <p className="mb-2 text-[11px] text-amber-700">{report.semantic_note}</p>
+          <p className="mb-2 text-sm text-warning-fg">{report.semantic_note}</p>
         )}
-        <p className="mb-3 text-[11.5px] text-text-muted">{t('workItems.modal.hint')}</p>
+        <p className="mb-3 text-sm text-text-secondary">{t('workItems.modal.hint')}</p>
 
         <div className="flex items-center justify-end gap-2">
           <button className="btn btn-secondary btn-sm" onClick={onClose}>
