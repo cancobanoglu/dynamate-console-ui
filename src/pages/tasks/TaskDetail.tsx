@@ -1,796 +1,166 @@
-import { useState, useEffect } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
-import ReactMarkdown from 'react-markdown'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import {
-  ArrowLeft,
-  ExternalLink,
-  AlertTriangle,
-  Clock,
-  GitBranch,
-  User,
-  FolderGit2,
-  Zap,
-  Timer,
-  RotateCcw,
-  Link2,
-  FileCheck2,
-  Loader2,
-  Monitor,
-  Code2,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react'
-import { tasksApi, checkpointsApi, modelEndpointsApi } from '../../lib/api'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { RelativeTime } from '../../components/ui/RelativeTime'
-import { LogStream } from '../../components/ui/LogStream'
-import { IntakeDecisionBadge } from './IntakeDecisionBadge'
-import { RunSummary } from './RunSummary'
-import { absoluteTime } from '../../lib/utils'
+import { useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useTaskLog } from '../../components/tasks/useTaskLog'
+import { stepsOf } from '../../domain/runActivity'
+import { outcomeOf } from '../../domain/taskOutcome'
+import { isOver, openingTab, rereadAfter, type TaskTab } from '../../domain/taskProgress'
+import { changesOf } from '../../domain/unifiedDiff'
+import { useT } from '../../i18n/context'
+import { tasksApi } from '../../lib/api'
 import { cn } from '../../lib/utils'
-import type { Task, TaskChanges } from '../../types'
-import { TaskChangesPanel } from '../../components/tasks/TaskChangesPanel'
-import { ReviewResultPanel } from '../../components/reviews/ReviewResultPanel'
-import type { TaskExternalRefSlack, Checkpoint } from '../../types'
+import type { Task } from '../../types'
+import { PendingQuestion } from './PendingQuestion'
+import { TaskHeader } from './TaskHeader'
+import { ActivityTab } from './tabs/ActivityTab'
+import { WHOLE_ACTIVITY } from './tabs/activityView'
+import { ChangesTab } from './tabs/ChangesTab'
+import { DetailsTab } from './tabs/DetailsTab'
+import { OverviewTab } from './tabs/OverviewTab'
+
+const TABS: TaskTab[] = ['overview', 'activity', 'changes', 'details']
 
 export function TaskDetail() {
+  const t = useT()
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const [checkpointAnswer, setCheckpointAnswer] = useState('')
-
   const { data: task, isLoading } = useQuery({
     queryKey: ['tasks', id],
     queryFn: () => tasksApi.get(id!),
     enabled: !!id,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status
-      return status && ['running', 'pending', 'waiting_human'].includes(status)
-        ? 15_000
-        : false
-    },
+    refetchInterval: ({ state }) => (state.data ? rereadAfter(state.data, Date.now()) : false),
   })
 
-  const { data: checkpointsData } = useQuery({
-    queryKey: ['checkpoints', 'by-task', id],
-    queryFn: () => checkpointsApi.listByTask(id!, { limit: 10 }),
-    enabled: !!id && task?.status === 'waiting_human',
-    refetchInterval: task?.status === 'waiting_human' ? 10_000 : false,
-  })
-  const pendingCheckpoint = checkpointsData?.items?.find(
-    (cp) => cp.status === 'pending'
+  if (task) return <TaskScreen key={task.id} task={task} />
+  return (
+    <p className="py-20 text-center text-[13px] text-text-secondary">
+      {isLoading ? (
+        t('task.loading')
+      ) : (
+        <>
+          <span>{t('task.notFound')}</span>{' '}
+          <Link to="/tasks" className="underline">
+            {t('task.back')}
+          </Link>
+        </>
+      )}
+    </p>
   )
-  const cancelMutation = useMutation({
-    mutationFn: () => tasksApi.cancel(id!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tasks', id] })
-      toast.success('Task cancelled')
+}
+
+/** One task from its start to its outcome. Mount it anew for another task: it holds that task's live log. */
+function TaskScreen({ task }: { task: Task }) {
+  const queryClient = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  // Fixed at the first look, so that a run coming to its end does not turn the page under the reader.
+  const [opening] = useState(() => openingTab(task))
+  const tab = TABS.find((known) => known === params.get('tab')) ?? opening
+
+  const [activityView, setActivityView] = useState(WHOLE_ACTIVITY)
+
+  const log = useTaskLog(task.id, {
+    // The log repeats the status every few seconds. It is only the sign that there is more to read.
+    onStatus: (status) => {
+      if (status === task.status) return
+      queryClient.invalidateQueries({ queryKey: ['tasks', task.id] }, { cancelRefetch: false })
+      queryClient.invalidateQueries({ queryKey: ['checkpoints', 'by-task', task.id] })
     },
-    onError: () => toast.error('Failed to cancel task'),
+    onEnd: () => queryClient.invalidateQueries({ queryKey: ['tasks', task.id] }),
   })
 
-  const rerunMutation = useMutation({
-    mutationFn: () => tasksApi.rerun(id!),
-    onSuccess: (newTask) => {
-      queryClient.invalidateQueries({ queryKey: ['tasks'] })
-      toast.success('Task rerun started')
-      navigate(`/tasks/${newTask.id}`)
-    },
-    onError: () => toast.error('Failed to rerun task'),
-  })
+  const steps = useMemo(() => stepsOf(log.events), [log.events])
+  const recorded = outcomeOf(task).changes
+  const changes = useMemo(() => recorded && changesOf(recorded), [recorded])
 
-  const checkpointMutation = useMutation({
-    mutationFn: (answer: string) =>
-      checkpointsApi.answer(pendingCheckpoint!.id, answer),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['tasks', id] })
-      queryClient.invalidateQueries({
-        queryKey: ['checkpoints', 'by-task', id],
-      })
-      setCheckpointAnswer('')
-      toast.success('Answer submitted')
-    },
-    onError: () => toast.error('Failed to submit answer'),
-  })
-
-  if (isLoading) {
-    return (
-      <div className="py-20 text-center text-text-muted text-[13px]">
-        Loading task...
-      </div>
-    )
-  }
-
-  if (!task) {
-    return (
-      <div className="py-20 text-center text-text-muted text-[13px]">
-        Task not found.{' '}
-        <Link to="/tasks" className="underline">
-          Back to tasks
-        </Link>
-      </div>
-    )
-  }
-
-  const isTerminal = ['done', 'failed', 'cancelled'].includes(task.status)
-  const isRerunnable = ['failed', 'cancelled'].includes(task.status)
+  const show = (next: TaskTab) => setParams({ tab: next }, { replace: true })
+  /** A step in the browser's history, so that "back" leads to where the reader came from. */
+  const showChanges = (path?: string) => setParams(path ? { tab: 'changes', file: path } : { tab: 'changes' })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-56px)]">
-      {/* Header */}
-      <div className="flex-shrink-0 mb-4">
-        <Link
-          to="/tasks"
-          className="inline-flex items-center gap-1 text-[13px] text-text-secondary hover:text-text-primary mb-3"
-        >
-          <ArrowLeft size={13} /> Back to Tasks
-        </Link>
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-[22px] font-bold tracking-[-0.02em] text-text-primary">
-                {task.title}
-              </h1>
-              {(task.retry_count ?? 0) > 0 && (
-                <span className="text-[11px] font-medium px-2 py-0.5 bg-accent-light text-accent border border-accent/20 rounded-full">
-                  Retry #{task.retry_count}
-                </span>
-              )}
-            </div>
-            <p className="text-[13px] text-text-muted mt-0.5">
-              {task.agent?.name && `${task.agent.name}`}
-              {task.project?.name && ` · ${task.project.name}`}
-              {task.repository?.name && ` · ${task.repository.name}`}
-              {task.branch_from && task.branch_from !== 'main' && ` · `}
-              {task.branch_from && task.branch_from !== 'main' && (
-                <span className="font-mono">{task.branch_from}</span>
-              )}
-              {task.parent_task_id && (
-                <>
-                  {' · '}
-                  <Link
-                    to={`/tasks/${task.parent_task_id}`}
-                    className="inline-flex items-center gap-0.5 hover:underline"
-                  >
-                    <Link2 size={11} />
-                    original task
-                  </Link>
-                </>
-              )}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {isRerunnable && (
-              <button
-                className="btn btn-secondary btn-sm"
-                onClick={() => rerunMutation.mutate()}
-                disabled={rerunMutation.isPending}
-              >
-                <RotateCcw size={13} />
-                {rerunMutation.isPending ? 'Starting...' : 'Rerun Task'}
-              </button>
-            )}
-            {!isTerminal && (
-              <button
-                className="btn btn-danger btn-sm"
-                onClick={() => {
-                  if (confirm('Cancel this task?')) cancelMutation.mutate()
-                }}
-                disabled={cancelMutation.isPending}
-              >
-                Cancel Task
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Checkpoint prompt */}
-      {task.status === 'waiting_human' && pendingCheckpoint && (
-        <div className="flex-shrink-0 mb-4 border border-amber-300 bg-amber-50 rounded-[10px] p-4">
-          <div className="flex items-start gap-3">
-            <AlertTriangle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-[14px] font-medium text-amber-900">
-                  Agent is asking you a question
-                </p>
-                {pendingCheckpoint.timeout_at && (
-                  <CheckpointCountdown timeoutAt={pendingCheckpoint.timeout_at} />
-                )}
-              </div>
-              <div className="text-[13px] text-amber-800 mb-3 checkpoint-md">
-                <ReactMarkdown>{pendingCheckpoint.question}</ReactMarkdown>
-              </div>
-              {pendingCheckpoint.context && (
-                <div className="text-[12px] text-amber-700 mb-3 bg-amber-100/60 rounded px-3 py-2.5 border border-amber-200 checkpoint-md checkpoint-md--context">
-                  <ReactMarkdown>{pendingCheckpoint.context}</ReactMarkdown>
-                </div>
-              )}
-              <div className="flex gap-2">
-                <textarea
-                  className="textarea flex-1 text-[13px]"
-                  rows={2}
-                  placeholder="Type your answer… (Cmd+Enter to submit)"
-                  value={checkpointAnswer}
-                  onChange={(e) => setCheckpointAnswer(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                      e.preventDefault()
-                      if (checkpointAnswer.trim() && !checkpointMutation.isPending) {
-                        checkpointMutation.mutate(checkpointAnswer)
-                      }
-                    }
-                  }}
-                />
-                <button
-                  className="btn btn-primary self-end"
-                  onClick={() => checkpointMutation.mutate(checkpointAnswer)}
-                  disabled={!checkpointAnswer.trim() || checkpointMutation.isPending}
-                >
-                  {checkpointMutation.isPending ? 'Sending...' : 'Submit'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {task.status === 'waiting_human' && !pendingCheckpoint && checkpointsData && (
-        <div className="flex-shrink-0 mb-4 border border-border bg-surface-muted rounded-[10px] p-4">
-          <div className="flex items-start gap-3">
-            <Timer size={18} className="text-text-muted flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-[14px] font-medium text-text-primary mb-0.5">
-                Waiting for agent
-              </p>
-              <p className="text-[13px] text-text-muted">
-                The previous question timed out. The agent will continue or the task may need to be cancelled.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/*
-        Main content grid:
-        – Default (<2xl): 2 columns [35% | 1fr]
-        – 2xl+:          3 columns [22rem | 1.15fr | 1fr]
-      */}
-      <div className={cn(
-        'flex-1 min-h-0 grid gap-4',
-        'grid-cols-[minmax(0,35%)_minmax(0,1fr)]',
-        '2xl:grid-cols-[22rem_minmax(0,1.15fr)_minmax(0,1fr)]',
-      )}>
-        {/* Column 1 – Task metadata */}
-        <div className="overflow-y-auto">
-          <MetadataColumn task={task} />
-        </div>
-
-        {/*
-          At <2xl this div is a flex-col container occupying the second grid cell.
-          At 2xl `contents` dissolves this box so LogStream and OutputPanel
-          become direct grid children, filling columns 2 and 3 respectively.
-        */}
-        <div className="min-h-0 flex flex-col gap-3 2xl:contents">
-          {/* Output / Result panel – stacks on top at <2xl; sits in right column at 2xl */}
-          <OutputPanel
+    <div className="flex min-h-[calc(100vh-56px)] flex-col gap-4 lg:h-[calc(100vh-56px)]">
+      <TaskHeader task={task} />
+      <PendingQuestion task={task} />
+      <TabBar shown={tab} changedFiles={changes?.totals.files ?? null} onShow={show} />
+      <div
+        role="tabpanel"
+        id="task-panel"
+        aria-labelledby={`task-tab-${tab}`}
+        className="h-[70vh] min-h-[20rem] flex-shrink-0 overflow-y-auto lg:h-auto lg:flex-1 lg:flex-shrink"
+      >
+        {tab === 'overview' && (
+          <OverviewTab
             task={task}
-            className="flex-shrink-0 max-h-[40%] 2xl:max-h-none 2xl:col-start-3 2xl:row-start-1"
+            steps={steps}
+            logState={log.state}
+            changes={changes}
+            onShowChanges={showChanges}
+            onShowActivity={() => show('activity')}
           />
-
-          {/* Live Logs – stacks below Output at <2xl; sits in middle column at 2xl */}
-          <div className="flex-1 min-h-0 card p-0 overflow-hidden 2xl:col-start-2 2xl:row-start-1">
-            <LogStream
-              taskId={id!}
-              onStatusChange={(status) => {
-                queryClient.setQueryData(['tasks', id], (old: typeof task) =>
-                  old ? { ...old, status } : old
-                )
-                queryClient.invalidateQueries({
-                  queryKey: ['checkpoints', 'by-task', id],
-                })
-              }}
-              onResult={(result) => {
-                queryClient.setQueryData(['tasks', id], (old: typeof task) =>
-                  old ? { ...old, result } : old
-                )
-              }}
-            />
-          </div>
-        </div>
+        )}
+        {tab === 'activity' && (
+          <ActivityTab
+            taskOver={isOver(task)}
+            log={log}
+            steps={steps}
+            changedFiles={changes?.files ?? []}
+            view={activityView}
+            onChooseView={setActivityView}
+            onOpenChange={showChanges}
+          />
+        )}
+        {tab === 'changes' && (
+          <ChangesTab
+            task={task}
+            selectedPath={params.get('file')}
+            onSelect={(path) => setParams({ tab: 'changes', file: path }, { replace: true })}
+          />
+        )}
+        {tab === 'details' && <DetailsTab task={task} />}
       </div>
     </div>
   )
 }
 
-// ---------------------------------------------------------------------------
-// Metadata column
-// ---------------------------------------------------------------------------
-
-function MetadataColumn({ task }: { task: Task }) {
-  const { data: checkpointsData } = useQuery({
-    queryKey: ['checkpoints', 'by-task', task.id, 'all'],
-    queryFn: () => checkpointsApi.listByTask(task.id, { limit: 20 }),
-    enabled: true,
-  })
-  const allCheckpoints = checkpointsData?.items ?? []
-  const answeredCheckpoints = allCheckpoints.filter((cp) => cp.status === 'answered')
-
-  // Until the task has been run, only the endpoints can name the one it chose for itself.
-  const { data: endpointsData } = useQuery({
-    queryKey: ['model-endpoints'],
-    queryFn: () => modelEndpointsApi.list(),
-    enabled: Boolean(task.model_endpoint_id) && !task.run_metrics,
-  })
-
-  return (
-    <div className="card space-y-4">
-      <RichOriginCard task={task} />
-
-      <div>
-        <p className="form-label mb-1">Status</p>
-        <div className="flex items-center gap-2">
-          <StatusBadge status={task.status} />
-          {(task.result as Record<string, unknown> | null)?.changes ? (
-            <TaskChangesPanel
-              changes={(task.result as Record<string, unknown>).changes as TaskChanges}
-            />
-          ) : null}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        {task.started_at && (
-          <MetaItem
-            icon={Clock}
-            label="Started"
-            value={<RelativeTime timestamp={task.started_at} />}
-          />
-        )}
-        <MetaItem
-          icon={Clock}
-          label="Created"
-          value={absoluteTime(task.created_at)}
-        />
-        {task.agent && (
-          <MetaItem icon={User} label="Agent" value={task.agent.name} />
-        )}
-        {task.project && (
-          <MetaItem icon={FolderGit2} label="Project" value={task.project.name} />
-        )}
-        {task.repository && (
-          <MetaItem
-            icon={GitBranch}
-            label="Repository"
-            value={
-              <a
-                href={task.repository.repo_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 hover:underline text-text-secondary"
-              >
-                <ExternalLink size={10} />
-                {task.repository.name}
-              </a>
-            }
-          />
-        )}
-        {task.branch_from && (
-          <MetaItem
-            icon={GitBranch}
-            label="Branch From"
-            value={
-              <span className="font-mono text-[11px]">{task.branch_from}</span>
-            }
-          />
-        )}
-        <MetaItem
-          icon={Zap}
-          label="Source"
-          value={<span className="capitalize">{task.source}</span>}
-        />
-      </div>
-
-      <RunSummary task={task} endpoints={endpointsData?.items} />
-
-      {task.description && (
-        <div>
-          <p className="form-label mb-1">Description</p>
-          {/* Rendered as Markdown because it is written as Markdown. A review
-              task's description carries the whole evidence brief handed to the
-              agent, so as plain text it arrived as a wall with literal ### in it. */}
-          <div className="task-result-md text-[13px]">
-            <ReactMarkdown>{task.description}</ReactMarkdown>
-          </div>
-        </div>
-      )}
-
-      {task.context?.related_files && task.context.related_files.length > 0 && (
-        <div>
-          <p className="form-label mb-1">Related Files</p>
-          <div className="space-y-1">
-            {task.context.related_files.map((f) => (
-              <p key={f} className="text-[12px] font-mono text-text-secondary">
-                {f}
-              </p>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {task.context?.acceptance_criteria &&
-        task.context.acceptance_criteria.length > 0 && (
-          <div>
-            <p className="form-label mb-1">Acceptance Criteria</p>
-            <ul className="list-disc list-inside space-y-1">
-              {task.context.acceptance_criteria.map((c, i) => (
-                <li key={i} className="text-[13px] text-text-secondary leading-relaxed">
-                  {c}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-      {answeredCheckpoints.length > 0 && (
-        <div>
-          <p className="form-label mb-2">Checkpoint History</p>
-          <div className="space-y-2">
-            {answeredCheckpoints.map((cp) => (
-              <div
-                key={cp.id}
-                className="rounded-[8px] border border-border bg-bg px-3 py-2.5 text-[12px] space-y-1.5"
-              >
-                <p className="text-text-secondary line-clamp-2">{cp.question}</p>
-                {cp.answer && (
-                  <p className="text-text-primary font-medium line-clamp-2">
-                    ↳ {cp.answer}
-                  </p>
-                )}
-                <CheckpointAnswerBadge checkpoint={cp} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Severity badge for review inline comments
-// ---------------------------------------------------------------------------
-
-
-
-// ---------------------------------------------------------------------------
-// Output / Result panel (state-driven)
-// ---------------------------------------------------------------------------
-
-function OutputPanel({ task, className }: { task: Task; className?: string }) {
-  const isDone = task.status === 'done'
-  const isFailed = task.status === 'failed' || task.status === 'cancelled'
-  const isActive = ['running', 'pending', 'waiting_human'].includes(task.status)
-
-  let header: React.ReactNode
-  let body: React.ReactNode
-
-  if (isDone && task.result) {
-    const result = task.result
-
-    if (task.kind === 'review') {
-      // ── Review result ──────────────────────────────────────────────────
-      // Not gated on a merge-request url or inline comments any more. Where the
-      // agent has no tool to post with — Azure DevOps — a review has neither,
-      // and every one of them used to fall through to the generic branch and
-      // arrive as one wall of prose.
-      header = (
-        <div className="flex items-center gap-2">
-          <FileCheck2 size={14} className="text-accent" />
-          <span className="text-[13px] font-medium text-text-primary">Review</span>
-        </div>
-      )
-      body = (
-        <ReviewResultPanel
-          result={result as Record<string, never>}
-          context={task.context ?? null}
-        />
-      )
-    } else if (task.kind === 'investigation') {
-      // ── Investigation result ───────────────────────────────────────────
-      const generic = result as Record<string, string>
-      const content = generic.summary ?? generic.output ?? ''
-      header = (
-        <div className="flex items-center gap-2">
-          <FileCheck2 size={14} className="text-accent" />
-          <span className="text-[13px] font-medium text-text-primary">Findings</span>
-        </div>
-      )
-      body = content ? (
-        <div className="task-result-md">
-          <ReactMarkdown>{content}</ReactMarkdown>
-        </div>
-      ) : (
-        <p className="text-[13px] text-text-muted">No findings returned.</p>
-      )
-    } else {
-      // ── Coding result (default) ────────────────────────────────────────
-      const generic = result as Record<string, string>
-      const hasSummaryOrMR = !!(generic.summary || generic.mr_url)
-      header = (
-        <div className="flex items-center gap-2">
-          <FileCheck2 size={14} className="text-accent" />
-          <span className="text-[13px] font-medium text-text-primary">Result</span>
-          {generic.mr_url && (
-            <a
-              href={generic.mr_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:text-accent-dark ml-1"
-            >
-              <ExternalLink size={11} />
-              Merge Request
-            </a>
-          )}
-        </div>
-      )
-      body = hasSummaryOrMR ? (
-        <div className="task-result-md">
-          <ReactMarkdown>{generic.summary ?? ''}</ReactMarkdown>
-        </div>
-      ) : (
-        <p className="text-[13px] text-text-muted">
-          Task completed. No structured result was returned.
-        </p>
-      )
-    }
-  } else if (isDone) {
-    header = (
-      <div className="flex items-center gap-2">
-        <FileCheck2 size={14} className="text-text-muted" />
-        <span className="text-[13px] font-medium text-text-primary">Result</span>
-      </div>
-    )
-    body = (
-      <p className="text-[13px] text-text-muted">
-        Task completed. No structured result was returned.
-      </p>
-    )
-  } else if (isFailed) {
-    header = (
-      <div className="flex items-center gap-2">
-        <AlertTriangle size={14} className="text-red-500" />
-        <span className="text-[13px] font-medium text-text-primary">Output</span>
-        <span className="text-[11px] capitalize text-red-500 font-medium">
-          {task.status}
-        </span>
-      </div>
-    )
-    body = task.error ? (
-      <p className="text-[13px] text-red-500 leading-relaxed whitespace-pre-line">
-        {task.error}
-      </p>
-    ) : (
-      <p className="text-[13px] text-text-muted">
-        Task {task.status}. No error details available.
-      </p>
-    )
-  } else {
-    // running / pending / waiting_human
-    header = (
-      <div className="flex items-center gap-2">
-        {isActive && (
-          <Loader2 size={13} className="text-accent animate-spin" />
-        )}
-        <span className="text-[13px] font-medium text-text-primary">Output</span>
-      </div>
-    )
-    body = (
-      <div className="space-y-3">
-        <p className="text-[13px] text-text-muted leading-relaxed">
-          Live output will appear here once the task completes.
-        </p>
-        {task.started_at && (
-          <p className="text-[12px] text-text-muted flex items-center gap-1.5">
-            <Clock size={11} className="flex-shrink-0" />
-            Started <RelativeTime timestamp={task.started_at} />
-          </p>
-        )}
-      </div>
-    )
-  }
-
-  return (
-    <div className={cn('card p-0 overflow-hidden flex flex-col min-h-0', className)}>
-      <div className="flex-shrink-0 px-5 py-3 border-b border-border">
-        {header}
-      </div>
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
-        {body}
-      </div>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Shared helpers
-// ---------------------------------------------------------------------------
-
-function MetaItem({
-  icon: Icon,
-  label,
-  value,
+function TabBar({
+  shown,
+  changedFiles,
+  onShow,
 }: {
-  icon: React.ElementType
-  label: string
-  value: React.ReactNode
+  shown: TaskTab
+  changedFiles: number | null
+  onShow: (tab: TaskTab) => void
 }) {
+  const t = useT()
   return (
-    <div>
-      <div className="flex items-center gap-1 mb-0.5">
-        <Icon size={11} className="text-text-muted" />
-        <p className="form-label">{label}</p>
-      </div>
-      <p className="text-[13px] text-text-secondary">{value}</p>
-    </div>
-  )
-}
-
-function CheckpointCountdown({ timeoutAt }: { timeoutAt: string }) {  const [remaining, setRemaining] = useState('')
-  const [isUrgent, setIsUrgent] = useState(false)
-
-  useEffect(() => {
-    const update = () => {
-      const diff = new Date(timeoutAt).getTime() - Date.now()
-      if (diff <= 0) {
-        setRemaining('Expired')
-        setIsUrgent(true)
-        return
-      }
-      const mins = Math.floor(diff / 60000)
-      const secs = Math.floor((diff % 60000) / 1000)
-      setIsUrgent(diff < 60_000)
-      setRemaining(mins > 0 ? `${mins}m ${secs}s left` : `${secs}s left`)
-    }
-    update()
-    const timer = setInterval(update, 1000)
-    return () => clearInterval(timer)
-  }, [timeoutAt])
-
-  if (!remaining) return null
-
-  return (
-    <span
-      className={cn(
-        'flex items-center gap-1 text-[11px] font-mono font-medium',
-        isUrgent ? 'text-red-600' : 'text-amber-600'
-      )}
+    <div
+      role="tablist"
+      aria-label={t('task.tabs')}
+      className="flex flex-shrink-0 gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]"
     >
-      <Timer size={11} />
-      {remaining}
-    </span>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// RichOriginCard — shown when task.source === 'slack'
-// ---------------------------------------------------------------------------
-
-function RichOriginCard({ task }: { task: Task }) {
-  const slack = task.external_ref?.slack as TaskExternalRefSlack | undefined
-  const [expanded, setExpanded] = useState(false)
-
-  if (task.source !== 'slack' || !slack) return null
-
-  const decision = slack.intake_decision
-
-  return (
-    <div className="rounded-[10px] border border-l-4 border-[#4A154B]/20 border-l-[#4A154B] bg-[#4A154B]/5 p-3 space-y-2.5">
-      <div className="flex items-center gap-1.5">
-        <span className="text-[14px]">💬</span>
-        <span className="text-[13px] font-semibold text-[#4A154B]">Created from Slack</span>
-      </div>
-
-      <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
-        {(slack.channel_name || slack.channel_id) && (
-          <>
-            <span className="text-text-muted">Channel</span>
-            <span className="flex items-center gap-1 font-medium text-text-primary">
-              {slack.channel_name ?? slack.channel_id}
-              {slack.permalink && (
-                <a
-                  href={slack.permalink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-accent hover:opacity-80"
-                  title="Open in Slack"
-                >
-                  <ExternalLink size={10} />
-                </a>
-              )}
-            </span>
-          </>
-        )}
-        {slack.user_name && (
-          <>
-            <span className="text-text-muted">User</span>
-            <span className="font-medium text-text-primary">@{slack.user_name}</span>
-          </>
-        )}
-      </div>
-
-      {decision && (
-        <div className="space-y-1">
-          <p className="text-[11px] text-text-muted uppercase tracking-wide font-semibold">Intake Decision</p>
-          <IntakeDecisionBadge decision={decision} />
-          {decision.reasoning && (
-            <p className="text-[11px] text-text-muted italic mt-0.5">{decision.reasoning}</p>
+      {TABS.map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          role="tab"
+          id={`task-tab-${tab}`}
+          aria-controls="task-panel"
+          aria-selected={tab === shown}
+          onClick={() => onShow(tab)}
+          className={cn(
+            'whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[14px]',
+            tab === shown
+              ? 'border-text-primary font-semibold text-text-primary'
+              : 'border-transparent text-text-secondary hover:text-text-primary'
           )}
-        </div>
-      )}
-
-      {slack.raw_text && (
-        <div>
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            className="flex items-center gap-1 text-[11px] text-text-muted hover:text-text-secondary transition-colors"
-          >
-            Original Message
-            {expanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-          </button>
-          {expanded && (
-            <pre className="mt-1.5 text-[11px] bg-bg border border-border p-2 rounded-[6px] whitespace-pre-wrap break-words max-h-32 overflow-y-auto text-text-secondary">
-              {slack.raw_text}
-            </pre>
+        >
+          {t(`task.tab.${tab}`)}
+          {tab === 'changes' && changedFiles != null && (
+            <>
+              {' '}
+              <span className="ml-0.5 font-normal tabular-nums text-text-secondary">{changedFiles}</span>
+            </>
           )}
-        </div>
-      )}
+        </button>
+      ))}
     </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// CheckpointAnswerBadge — answered_via indicator
-// ---------------------------------------------------------------------------
-
-function CheckpointAnswerBadge({ checkpoint }: { checkpoint: Checkpoint }) {
-  if (checkpoint.status !== 'answered' || !checkpoint.answered_via) return null
-
-  const configs: Record<string, { icon: React.ReactNode; label: string; className: string }> = {
-    slack: {
-      icon: <span className="text-[10px]">💬</span>,
-      label: 'Answered via Slack',
-      className: 'bg-[#4A154B]/10 text-[#4A154B] border-[#4A154B]/20',
-    },
-    ui: {
-      icon: <Monitor size={10} />,
-      label: 'Answered in UI',
-      className: 'bg-accent-light text-accent border-accent/20',
-    },
-    api: {
-      icon: <Code2 size={10} />,
-      label: 'Answered via API',
-      className: 'bg-gray-100 text-gray-600 border-gray-200',
-    },
-  }
-
-  const config = configs[checkpoint.answered_via] ?? configs.api
-
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border',
-        config.className
-      )}
-    >
-      {config.icon}
-      {config.label}
-      {checkpoint.answered_by && (
-        <span className="opacity-70">· {checkpoint.answered_by}</span>
-      )}
-    </span>
   )
 }

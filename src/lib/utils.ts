@@ -66,6 +66,15 @@ export function formatLogTimestamp(dateStr: string): string {
   }
 }
 
+/** Elapsed time as a stopwatch shows it: 0:07, 12:05, 1:02:05. */
+export function elapsedClock(seconds: number): string {
+  const two = (value: number) => String(value).padStart(2, '0')
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  const rest = two(Math.floor(seconds) % 60)
+  return hours > 0 ? `${hours}:${two(minutes)}:${rest}` : `${minutes}:${rest}`
+}
+
 export function getActionColor(action: string): string {
   if (action.startsWith('workspace_')) return 'text-text-muted'
   if (action === 'agent_progress') return 'text-text-primary'

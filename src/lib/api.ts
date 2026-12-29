@@ -115,7 +115,7 @@ export const checkpointsApi = {
 
   listByTask: (
     taskId: string,
-    params?: { limit?: number; offset?: number }
+    params?: { newest_first?: boolean; limit?: number; offset?: number }
   ) =>
     api
       .get<PaginatedResponse<Checkpoint>>(
