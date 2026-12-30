@@ -56,8 +56,8 @@ function MonthSummary({ usage, month }: { usage: TokenUsage; month: string }) {
   return (
     <div>
       <p className="font-bold text-text-primary">Monthly token usage</p>
-      <p className="text-text-secondary">
-        <span className="font-semibold text-text-primary">{compactCount(usage.input + usage.output)}</span>
+      <p className="mt-1 text-text-secondary">
+        <span className="mr-1 text-3xl font-bold tracking-[-0.02em] text-text-primary">{compactCount(usage.input + usage.output)}</span>
         {' '}tokens used in {month}
       </p>
       <p className="mt-1.5 text-sm text-text-secondary">
@@ -83,7 +83,7 @@ function LastDays({ days }: { days: DayOfUsage[] }) {
   return (
     <div>
       <p className="mb-3 font-bold text-text-primary">Last 7 days</p>
-      <ol className="flex gap-1 rounded-[10px] border border-border bg-surface-muted px-4 py-4">
+      <ol className="flex gap-2 rounded-[10px] border border-border bg-surface-muted px-4 py-4">
         {days.map((day) => (
           <DayBar key={day.day.getTime()} {...day} peak={peak} isToday={day === today} />
         ))}
@@ -100,10 +100,10 @@ function LastDays({ days }: { days: DayOfUsage[] }) {
 function DayBar({ day, tokens, peak, isToday }: DayOfUsage & { peak: number; isToday: boolean }) {
   return (
     <li className="flex-1 text-center" title={`${format(day, 'EEEE, MMMM d')}: ${tokens.toLocaleString('en-US')} tokens`}>
-      <div aria-hidden="true" className="flex h-9 items-end justify-center">
+      <div aria-hidden="true" className="mb-1.5 flex h-40 items-end justify-center">
         {tokens > 0 && (
           <div
-            className={cn('min-h-1 w-[30px] rounded-[3px]', isToday ? 'bg-accent' : 'bg-border-strong opacity-70')}
+            className={cn('min-h-1 w-full max-w-[56px] rounded-[6px]', isToday ? 'bg-accent' : 'bg-border-strong opacity-70')}
             style={{ height: `${(tokens / peak) * 100}%` }}
           />
         )}

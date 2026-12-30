@@ -57,10 +57,9 @@ export function SettingsModal({ open, onClose, defaultTab = 'profile' }: Setting
       {/* Backdrop */}
       <div className="absolute inset-0 bg-scrim" />
 
-      {/* Panel — fixed dimensions so tabs don't resize the dialog */}
+      {/* Panel — the same size for every tab, so that changing tabs doesn't resize the dialog */}
       <div
-        className="relative flex w-full max-w-[680px] overflow-hidden rounded-[14px] border border-border bg-surface shadow-2xl"
-        style={{ height: '520px' }}
+        className="relative flex h-[min(720px,90vh)] w-full max-w-[960px] overflow-hidden rounded-[14px] border border-border bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left tab rail */}
