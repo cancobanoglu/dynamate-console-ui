@@ -75,6 +75,13 @@ export function elapsedClock(seconds: number): string {
   return hours > 0 ? `${hours}:${two(minutes)}:${rest}` : `${minutes}:${rest}`
 }
 
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** A large count in a few characters: 918, 25K, 284.5K, 1.2M. */
+export function compactCount(count: number): string {
+  return COMPACT.format(count)
+}
+
 export function getActionColor(action: string): string {
   if (action.startsWith('workspace_')) return 'text-text-muted'
   if (action === 'agent_progress') return 'text-text-primary'

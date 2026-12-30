@@ -1,105 +1,30 @@
+import { useQuery } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { CreditCard } from 'lucide-react'
-import { MOCK_USAGE, formatTokens } from '../../lib/mockUsage'
+import { usageByDay, usageInMonth, type DayOfUsage, type EndedRun, type TokenUsage } from '../../domain/tokenUsage'
+import { tasksApi } from '../../lib/api'
+import { readEveryPage } from '../../lib/pages'
+import { cn, compactCount } from '../../lib/utils'
 
-const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-function Sparkline({ values }: { values: number[] }) {
-  const max = Math.max(...values)
-  const W = 240
-  const H = 52
-  const barW = Math.floor(W / values.length) - 4
-
-  return (
-    <svg width={W} height={H} aria-hidden="true">
-      {values.map((v, i) => {
-        const barH = Math.max(4, Math.round((v / max) * (H - 16)))
-        const x = i * (barW + 4)
-        const y = H - barH
-        const isToday = i === values.length - 1
-        return (
-          <g key={i}>
-            <rect
-              x={x}
-              y={y}
-              width={barW}
-              height={barH}
-              rx={3}
-              fill={isToday ? 'rgb(var(--color-accent-rgb))' : 'var(--color-border-strong)'}
-              opacity={isToday ? 1 : 0.7}
-            />
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
+const DAYS_SHOWN = 7
 
 export function UsageTab() {
-  const { monthlyUsed, monthlyQuota, daily } = MOCK_USAGE
-  const pct = Math.min(100, Math.round((monthlyUsed / monthlyQuota) * 100))
-  const isHigh = pct >= 80
+  const { data: tasks, dataUpdatedAt, isError } = useQuery({
+    queryKey: ['tasks', 'all'],
+    queryFn: () => readEveryPage(tasksApi.list),
+  })
 
   return (
     <div className="space-y-6">
-      {/* Monthly summary */}
-      <div>
-        <div className="mb-2 flex items-end justify-between">
-          <div>
-            <p className="font-bold text-text-primary">Monthly token usage</p>
-            <p className="text-text-secondary">
-              <span className="font-semibold text-text-primary">{formatTokens(monthlyUsed)}</span>
-              {' '}of {formatTokens(monthlyQuota)} tokens used
-            </p>
-          </div>
-          <span
-            className={
-              isHigh
-                ? 'font-semibold text-warning-fg'
-                : 'font-semibold text-good-fg'
-            }
-          >
-            {pct}%
-          </span>
-        </div>
-
-        {/* Progress bar */}
-        <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{
-              width: `${pct}%`,
-              background: isHigh
-                ? 'var(--color-status-waiting)'
-                : 'rgb(var(--color-accent-rgb))',
-            }}
-          />
-        </div>
-
-        <p className="mt-1.5 text-sm text-text-secondary">
-          Resets on the 1st of each month.
+      {tasks ? (
+        <Usage runs={tasks} readAt={new Date(dataUpdatedAt)} />
+      ) : isError ? (
+        <p role="alert" className="note note-bad">
+          Token usage could not be read.
         </p>
-      </div>
-
-      <div className="h-px bg-border" />
-
-      {/* 7-day chart */}
-      <div>
-        <p className="mb-3 font-bold text-text-primary">Last 7 days</p>
-        <div className="overflow-hidden rounded-[10px] border border-border bg-surface-muted px-4 py-4">
-          <Sparkline values={daily} />
-          <div className="mt-1.5 flex justify-between px-0.5">
-            {DAY_LABELS.map((d, i) => (
-              <span key={i} className="text-xs text-text-muted">
-                {d}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="mt-2 flex items-center justify-between text-sm text-text-secondary">
-          <span>Peak: <strong className="text-text-primary">{formatTokens(Math.max(...daily))}</strong></span>
-          <span>Today: <strong className="text-text-primary">{formatTokens(daily[daily.length - 1])}</strong></span>
-        </div>
-      </div>
+      ) : (
+        <p className="text-sm text-text-secondary">Reading token usage…</p>
+      )}
 
       <div className="h-px bg-border" />
 
@@ -114,5 +39,77 @@ export function UsageTab() {
         </div>
       </div>
     </div>
+  )
+}
+
+function Usage({ runs, readAt }: { runs: EndedRun[]; readAt: Date }) {
+  return (
+    <>
+      <MonthSummary usage={usageInMonth(readAt, runs)} month={format(readAt, 'MMMM')} />
+      <div className="h-px bg-border" />
+      <LastDays days={usageByDay(readAt, DAYS_SHOWN, runs)} />
+    </>
+  )
+}
+
+function MonthSummary({ usage, month }: { usage: TokenUsage; month: string }) {
+  return (
+    <div>
+      <p className="font-bold text-text-primary">Monthly token usage</p>
+      <p className="text-text-secondary">
+        <span className="font-semibold text-text-primary">{compactCount(usage.input + usage.output)}</span>
+        {' '}tokens used in {month}
+      </p>
+      <p className="mt-1.5 text-sm text-text-secondary">
+        {`${compactCount(usage.input)} in · ${compactCount(usage.output)} out`}
+      </p>
+      {usage.unreported > 0 && (
+        <p className="mt-1.5 text-sm text-text-secondary">
+          Token counts are missing for {usage.unreported} {usage.unreported === 1 ? 'run' : 'runs'}, so the real total
+          may be higher.
+        </p>
+      )}
+      <p className="mt-1.5 text-sm text-text-secondary">
+        Counted from the agents' runs. Questions to Ask Dynamate are not included.
+      </p>
+    </div>
+  )
+}
+
+function LastDays({ days }: { days: DayOfUsage[] }) {
+  const peak = Math.max(...days.map(({ tokens }) => tokens))
+  const today = days[days.length - 1]
+
+  return (
+    <div>
+      <p className="mb-3 font-bold text-text-primary">Last 7 days</p>
+      <ol className="flex gap-1 rounded-[10px] border border-border bg-surface-muted px-4 py-4">
+        {days.map((day) => (
+          <DayBar key={day.day.getTime()} {...day} peak={peak} isToday={day === today} />
+        ))}
+      </ol>
+      <div className="mt-2 flex items-center justify-between text-sm text-text-secondary">
+        <span>Peak: <strong className="text-text-primary">{compactCount(peak)}</strong></span>
+        <span>Today: <strong className="text-text-primary">{compactCount(today.tokens)}</strong></span>
+      </div>
+    </div>
+  )
+}
+
+/** A day without a run has no bar; any other day has one tall enough to be seen. */
+function DayBar({ day, tokens, peak, isToday }: DayOfUsage & { peak: number; isToday: boolean }) {
+  return (
+    <li className="flex-1 text-center" title={`${format(day, 'EEEE, MMMM d')}: ${tokens.toLocaleString('en-US')} tokens`}>
+      <div aria-hidden="true" className="flex h-9 items-end justify-center">
+        {tokens > 0 && (
+          <div
+            className={cn('min-h-1 w-[30px] rounded-[3px]', isToday ? 'bg-accent' : 'bg-border-strong opacity-70')}
+            style={{ height: `${(tokens / peak) * 100}%` }}
+          />
+        )}
+      </div>
+      <span className="text-xs text-text-muted">{format(day, 'EEE')}</span>
+      <span className="sr-only">{`: ${compactCount(tokens)} tokens`}</span>
+    </li>
   )
 }
