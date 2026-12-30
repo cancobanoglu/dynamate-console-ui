@@ -46,9 +46,9 @@ export default {
         scrim: 'var(--color-scrim)',
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
-        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
+        sans: 'var(--font-sans)',
+        mono: 'var(--font-mono)',
+        display: 'var(--font-display)',
       },
       borderRadius: {
         sm: '6px',

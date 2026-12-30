@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
+@import '@fontsource-variable/space-grotesk/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
 
 @tailwind base;
 @tailwind components;
@@ -6,6 +8,11 @@
 
 /* ─── Design Tokens ──────────────────────────────────────────── */
 :root {
+  /* Typefaces: they come with the app, so a closed network changes nothing. */
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
   /* Surfaces */
   --color-canvas: #F7F9FD;
   --color-bg: #EEF2F7;
@@ -128,7 +135,7 @@
   body {
     background-color: var(--color-canvas);
     color: var(--color-text-primary);
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: var(--font-sans);
     font-size: theme('fontSize.base[0]');
     /* A ratio, not 20px: text with a handwritten size inherits it. */
     line-height: calc(20 / 14);
@@ -137,14 +144,14 @@
 
   h1 {
     @apply text-xl;
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.02em;
   }
 
   h2 {
     @apply text-lg;
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-family: var(--font-display);
     font-weight: 700;
   }
 
@@ -369,7 +376,7 @@
 
   .textarea-mono {
     @apply text-sm;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-family: var(--font-mono);
   }
 
   .select {
@@ -418,7 +425,7 @@
   }
 
   .log-line {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: theme('fontSize.sm[0]');
     line-height: 1.6;
     padding: 2px 0;
@@ -476,7 +483,7 @@
   line-height: 1.5;
 }
 .checkpoint-md code {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: max(12.5px, 0.875em);
   background: rgba(0, 0, 0, 0.06);
   border-radius: 3px;
@@ -582,7 +589,7 @@
   margin-bottom: 0.2em;
 }
 .task-result-md code {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: max(12.5px, 0.875em);
   background: rgba(0, 0, 0, 0.06);
   border-radius: 3px;
