@@ -183,7 +183,7 @@ describe('ChangesTab without a change to show', () => {
 
     act(() => void vi.advanceTimersByTime(90_000))
 
-    expect(screen.getByText(/left no commit/)).toBeInTheDocument()
+    expect(screen.getByText(/No change was recorded/)).toBeInTheDocument()
     vi.useRealTimers()
   })
 
@@ -192,7 +192,7 @@ describe('ChangesTab without a change to show', () => {
     ['the task was cancelled', { status: 'cancelled' }, /cancelled run are not kept/],
     ['the task is a review', { kind: 'review' }, /review changes no files/],
     ['the task has no repository', { repo_url: null }, /works without a repository/],
-    ['the agent committed nothing', {}, /left no commit/],
+    ['nothing was recorded', {}, /No change was recorded/],
   ] as [string, Partial<Task>, RegExp][])('says why when %s', (_, over, reason) => {
     show(task(null, over))
 

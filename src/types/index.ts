@@ -117,6 +117,13 @@ export interface TaskChanges {
   truncated: boolean
 }
 
+/** Files a run left that the repository ignores, by name: a build leaves the same ones in every project. */
+export interface IgnoredNames {
+  names: { name: string; count: number }[]
+  /** How many more names there are. */
+  more: number
+}
+
 export interface Task {
   id: string
   title: string
@@ -173,7 +180,7 @@ export type ClaudeModel =
   | 'claude-3-5-haiku-20241022'
   | 'claude-3-opus-20240229'
 
-export type McpTool = 'gitlab' | 'github' | 'filesystem' | 'slack'
+export type McpTool = 'filesystem' | 'slack'
 
 /** Which coding-agent CLI runs an agent. All but Claude Code work only with a model endpoint. */
 export type AgentCli = 'claude_code' | 'jcode' | 'opencode' | 'pi'

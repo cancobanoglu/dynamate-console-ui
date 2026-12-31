@@ -298,3 +298,14 @@ describe('Agents page: the CLI an agent runs on', () => {
     )
   })
 })
+
+describe('Agents page: the tools an agent gets', () => {
+  it('does not offer the git servers, whose work the platform does itself', async () => {
+    renderWithProviders(<AgentsPage />)
+    await openNewAgentForm()
+
+    expect(screen.getByRole('checkbox', { name: /Filesystem/ })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Slack/ })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /GitHub|GitLab/ })).not.toBeInTheDocument()
+  })
+})

@@ -1,5 +1,5 @@
 /** What a run left behind, read from the loosely typed result the platform stores. */
-import type { Task, TaskChanges } from '../types'
+import type { IgnoredNames, Task, TaskChanges } from '../types'
 import { finishingFor, isOver } from './taskProgress'
 
 export interface TaskOutcome {
@@ -10,9 +10,11 @@ export interface TaskOutcome {
   /** The branch the run's work was pushed to. */
   branch: string | null
   changes: TaskChanges | null
+  /** What the repository's own rules kept out of the change. */
+  ignored: IgnoredNames | null
 }
 
-export type NoChangesReason = 'running' | 'finishing' | 'cancelled' | 'review' | 'noRepository' | 'noCommit'
+export type NoChangesReason = 'running' | 'finishing' | 'cancelled' | 'review' | 'noRepository' | 'nothingRecorded'
 
 export function outcomeOf(task: Task): TaskOutcome {
   const result = (task.result ?? {}) as Record<string, unknown>
@@ -22,16 +24,17 @@ export function outcomeOf(task: Task): TaskOutcome {
     pullRequestUrl: text(result.mr_url),
     branch: text(result.branch),
     changes: (result.changes as TaskChanges | undefined) ?? null,
+    ignored: (result.ignored as IgnoredNames | undefined) ?? null,
   }
 }
 
-/** Why a task has no recorded change; the platform compares commits, and only once a run has ended. */
+/** Why a task has no recorded change; the platform looks for one only once a run has ended. */
 export function whyNoChanges(task: Task, now: number): NoChangesReason {
   if (task.kind === 'review') return 'review'
   if (!task.repo_url && !task.repository) return 'noRepository'
   if (task.status === 'cancelled') return 'cancelled'
   if (!isOver(task)) return 'running'
-  return finishingFor(task, now) > 0 ? 'finishing' : 'noCommit'
+  return finishingFor(task, now) > 0 ? 'finishing' : 'nothingRecorded'
 }
 
 function text(value: unknown): string | null {

@@ -26,8 +26,6 @@ import { Tag } from '../../components/ui/Tag'
 import { ActiveTag } from '../../components/ui/ActiveTag'
 
 const MCP_TOOLS: { value: McpTool; label: string; description: string }[] = [
-  { value: 'gitlab',     label: 'GitLab',      description: 'MRs, issues, pipelines, repos' },
-  { value: 'github',     label: 'GitHub',      description: 'PRs, issues, repos' },
   { value: 'filesystem', label: 'Filesystem',  description: 'Read/write workspace files' },
   { value: 'slack',      label: 'Slack',       description: 'Send messages, read channels' },
 ]

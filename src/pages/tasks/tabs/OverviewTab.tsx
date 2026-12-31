@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowRight, Info } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { ReviewResultPanel } from '../../../components/reviews/ReviewResultPanel'
 import { ChangeCounts } from '../../../components/tasks/ChangeCounts'
+import { IgnoredFiles } from '../../../components/tasks/IgnoredFiles'
 import { LogConnection } from '../../../components/tasks/LogConnection'
 import { NoChangesReason } from '../../../components/tasks/NoChangesReason'
 import { StepRow } from '../../../components/tasks/StepRow'
@@ -33,6 +34,7 @@ export function OverviewTab({ task, steps, logState, changes, onShowChanges, onS
   const t = useT()
   const criteria = task.context?.acceptance_criteria ?? []
   const wantsChanges = task.kind === 'coding' && isOver(task)
+  const { ignored } = outcomeOf(task)
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
@@ -54,6 +56,7 @@ export function OverviewTab({ task, steps, logState, changes, onShowChanges, onS
             </TabSection>
           )
         )}
+        {ignored && <IgnoredFiles ignored={ignored} />}
         {criteria.length > 0 && (
           <TabSection title={t('task.overview.criteria')}>
             <ul className="list-disc space-y-1 pl-4 text-text-primary">
@@ -70,6 +73,7 @@ export function OverviewTab({ task, steps, logState, changes, onShowChanges, onS
 
 function Outcome({ task }: { task: Task }) {
   const t = useT()
+  const { note } = outcomeOf(task)
   if (task.status === 'done') return <Result task={task} />
   if (task.status === 'cancelled') {
     return (
@@ -87,6 +91,7 @@ function Outcome({ task }: { task: Task }) {
         <p className="whitespace-pre-line break-words">
           {task.error || t('task.overview.noError')}
         </p>
+        {note && <p className="mt-2">{note}</p>}
       </div>
     </section>
   )

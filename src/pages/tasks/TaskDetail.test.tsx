@@ -152,6 +152,46 @@ describe('Task screen: an ended task', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rerun task' }))
     await waitFor(() => expect(tasks.rerun).toHaveBeenCalledWith('t-1'))
   })
+
+  it('says of a failed task what became of its work', async () => {
+    const note = 'The task did not finish, so its change was not delivered.'
+    await open({ ...DONE, status: 'failed', result: { ...DONE.result, note }, error: 'exit code 1' })
+
+    expect(screen.getByText('exit code 1')).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.getByText('1 file changed')).toBeInTheDocument()
+  })
+
+  it('names the files that the repository keeps out of the change', async () => {
+    const ignored = { names: [{ name: 'src/Log/', count: 1 }, { name: 'bin/', count: 12 }], more: 3 }
+    await open({ ...DONE, result: { ...DONE.result, ignored } })
+
+    const leftOut = within(screen.getByRole('list', { name: 'Files left out of the change' }))
+    expect(leftOut.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['src/Log/', 'bin/ (12)'])
+    expect(screen.getByText('and 3 more')).toBeInTheDocument()
+  })
+
+  it('names them too when they are all that the run left', async () => {
+    await open({ ...DONE, result: { summary: 'Done.', ignored: { names: [{ name: 'Log/', count: 1 }], more: 0 } } })
+
+    expect(screen.getByText('No change was recorded for this run.')).toBeInTheDocument()
+    expect(screen.getByText('Log/')).toBeInTheDocument()
+    expect(screen.queryByText(/^and \d+ more$/)).not.toBeInTheDocument()
+  })
+
+  it('does not speak of left out files when there are none', async () => {
+    await open(DONE)
+
+    expect(screen.queryByText('Files left out of the change')).not.toBeInTheDocument()
+  })
+
+  it('announces the changes of a run that has only just ended', async () => {
+    await open({ ...DONE, completed_at: new Date().toISOString(), result: { summary: 'Done.' } })
+
+    expect(
+      screen.getByText('The run has just ended. If it changed any files, they will appear here shortly.')
+    ).toBeInTheDocument()
+  })
 })
 
 describe('Task screen: a task under way', () => {
