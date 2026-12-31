@@ -22,6 +22,11 @@ export function absoluteTime(dateStr: string): string {
   }
 }
 
+/** A day the way the reader's language writes it out: January 7, 2027. */
+export function longDate(dateStr: string, language: string): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(dateStr))
+}
+
 export function slugify(str: string): string {
   return str
     .toLowerCase()

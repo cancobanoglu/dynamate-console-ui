@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import { ReviewResultPanel } from '../../../components/reviews/ReviewResultPanel'
 import { ChangeCounts } from '../../../components/tasks/ChangeCounts'
 import { IgnoredFiles } from '../../../components/tasks/IgnoredFiles'
+import { KeptWorkNote } from '../../../components/tasks/KeptWorkNote'
 import { LogConnection } from '../../../components/tasks/LogConnection'
 import { NoChangesReason } from '../../../components/tasks/NoChangesReason'
 import { StepRow } from '../../../components/tasks/StepRow'
@@ -34,12 +35,13 @@ export function OverviewTab({ task, steps, logState, changes, onShowChanges, onS
   const t = useT()
   const criteria = task.context?.acceptance_criteria ?? []
   const wantsChanges = task.kind === 'coding' && isOver(task)
-  const { ignored } = outcomeOf(task)
+  const { ignored, kept } = outcomeOf(task)
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="min-w-0 space-y-4">
         <Outcome task={task} />
+        {kept && <KeptWorkNote kept={kept} />}
         {task.status !== 'done' && (
           <LastSteps task={task} steps={steps} logState={logState} onShowActivity={onShowActivity} />
         )}

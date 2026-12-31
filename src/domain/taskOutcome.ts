@@ -1,5 +1,5 @@
 /** What a run left behind, read from the loosely typed result the platform stores. */
-import type { IgnoredNames, Task, TaskChanges } from '../types'
+import type { IgnoredNames, KeptWork, Task, TaskChanges } from '../types'
 import { finishingFor, isOver } from './taskProgress'
 
 export interface TaskOutcome {
@@ -12,6 +12,8 @@ export interface TaskOutcome {
   changes: TaskChanges | null
   /** What the repository's own rules kept out of the change. */
   ignored: IgnoredNames | null
+  /** Where the agent's files still are, when they are nowhere else as a whole. */
+  kept: KeptWork | null
 }
 
 export type NoChangesReason = 'running' | 'finishing' | 'cancelled' | 'review' | 'noRepository' | 'nothingRecorded'
@@ -25,6 +27,7 @@ export function outcomeOf(task: Task): TaskOutcome {
     branch: text(result.branch),
     changes: (result.changes as TaskChanges | undefined) ?? null,
     ignored: (result.ignored as IgnoredNames | undefined) ?? null,
+    kept: (result.kept as KeptWork | undefined) ?? null,
   }
 }
 

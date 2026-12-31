@@ -24,6 +24,8 @@ index 8352675..1592e5c 100644
 Binary files a/logo.png and b/logo.png differ
 `
 
+const KEPT = { folder: '/tmp/agent-tasks/kept/t-1/repo', until: '2027-01-07T12:00:00+00:00' }
+
 const long = (lines: number) =>
   `diff --git a/big.txt b/big.txt\nnew file mode 100644\n--- /dev/null\n+++ b/big.txt\n@@ -0,0 +1,${lines} @@\n` +
   Array.from({ length: lines }, (_, i) => `+satir ${i + 1}\n`).join('')
@@ -143,6 +145,22 @@ describe('ChangesTab', () => {
 
     expect(screen.getByText('41 files changed')).toBeInTheDocument()
     expect(screen.getByText(/shows 1 of 41 files/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['on the branch', { branch: 'feat/fix-add', kept: KEPT }, 'The full change is on the branch.'],
+    ['in the folder that was kept', { kept: KEPT }, `All of it is in the folder that is kept until January 7, 2027: ${KEPT.folder}`],
+  ])('says that the rest is %s', (_, where, said) => {
+    const cut = task({ diff: CALC, truncated: true })
+    show({ ...cut, result: { ...cut.result, ...where } })
+
+    expect(screen.getByText(said, { exact: false })).toBeInTheDocument()
+  })
+
+  it('says that the rest was not kept when it is nowhere', () => {
+    show(task({ diff: CALC, truncated: true }))
+
+    expect(screen.getByText(/The rest was not kept anywhere\.$/)).not.toHaveTextContent(/branch|folder/)
   })
 })
 

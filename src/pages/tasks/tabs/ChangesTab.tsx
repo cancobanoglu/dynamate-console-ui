@@ -3,10 +3,10 @@ import { AlertTriangle, FileDiff as FileDiffIcon } from 'lucide-react'
 import { ChangeCounts } from '../../../components/tasks/ChangeCounts'
 import { FileDiff } from '../../../components/tasks/FileDiff'
 import { NoChangesReason } from '../../../components/tasks/NoChangesReason'
-import { outcomeOf } from '../../../domain/taskOutcome'
+import { outcomeOf, type TaskOutcome } from '../../../domain/taskOutcome'
 import { changesOf, type ChangedFile } from '../../../domain/unifiedDiff'
-import { useT } from '../../../i18n/context'
-import { cn } from '../../../lib/utils'
+import { useLanguage, useT } from '../../../i18n/context'
+import { cn, longDate } from '../../../lib/utils'
 import type { Task, TaskChanges } from '../../../types'
 
 interface ChangesTabProps {
@@ -22,8 +22,10 @@ const FOLDED_FROM_LINES = 400
 /** What the run changed, file by file, against the branch it started from. */
 export function ChangesTab({ task, selectedPath, onSelect }: ChangesTabProps) {
   const t = useT()
-  const { changes } = outcomeOf(task)
-  if (changes) return <Changes changes={changes} selectedPath={selectedPath} onSelect={onSelect} />
+  const { changes, branch, kept } = outcomeOf(task)
+  if (changes) {
+    return <Changes changes={changes} branch={branch} kept={kept} selectedPath={selectedPath} onSelect={onSelect} />
+  }
   return (
     <div className="card flex flex-col items-center py-14 text-center">
       <FileDiffIcon size={22} className="mb-3 text-text-muted" />
@@ -35,7 +37,11 @@ export function ChangesTab({ task, selectedPath, onSelect }: ChangesTabProps) {
   )
 }
 
-function Changes({ changes, selectedPath, onSelect }: Omit<ChangesTabProps, 'task'> & { changes: TaskChanges }) {
+interface ChangesProps extends Omit<ChangesTabProps, 'task'>, Pick<TaskOutcome, 'branch' | 'kept'> {
+  changes: TaskChanges
+}
+
+function Changes({ changes, branch, kept, selectedPath, onSelect }: ChangesProps) {
   const t = useT()
   const { files, totals } = useMemo(() => changesOf(changes), [changes])
   /** Files the reader opened (true) or folded away (false) themself. */
@@ -69,7 +75,10 @@ function Changes({ changes, selectedPath, onSelect }: Omit<ChangesTabProps, 'tas
       {changes.truncated && (
         <p className="note note-warning">
           <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
-          {t('task.changes.truncated', { shown: files.length, all: totals.files })}
+          <span className="min-w-0 break-words">
+            {t('task.changes.truncated', { shown: files.length, all: totals.files })}{' '}
+            <WhereTheRestIs branch={branch} kept={kept} />
+          </span>
         </p>
       )}
 
@@ -96,6 +105,14 @@ function Changes({ changes, selectedPath, onSelect }: Omit<ChangesTabProps, 'tas
       </div>
     </div>
   )
+}
+
+function WhereTheRestIs({ branch, kept }: Pick<TaskOutcome, 'branch' | 'kept'>) {
+  const t = useT()
+  const { language } = useLanguage()
+  if (branch) return t('task.changes.truncated.onBranch')
+  if (!kept) return t('task.changes.truncated.nowhere')
+  return t('task.changes.truncated.inFolder', { folder: kept.folder, date: longDate(kept.until, language) })
 }
 
 function FileEntry({ file, selected, onPick }: { file: ChangedFile; selected: boolean; onPick: () => void }) {

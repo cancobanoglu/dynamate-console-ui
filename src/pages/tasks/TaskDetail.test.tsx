@@ -179,6 +179,20 @@ describe('Task screen: an ended task', () => {
     expect(screen.queryByText(/^and \d+ more$/)).not.toBeInTheDocument()
   })
 
+  it.each(['done', 'failed'] as const)('says where the work of a %s task was kept, and until when', async (status) => {
+    const kept = { folder: '/tmp/agent-tasks/kept/t-1/repo', until: '2027-01-07T12:00:00+00:00' }
+    await open({ ...DONE, status, result: { ...DONE.result, kept } })
+
+    expect(screen.getByText('/tmp/agent-tasks/kept/t-1/repo')).toBeInTheDocument()
+    expect(screen.getByText(/They stay until January 7, 2027/)).toBeInTheDocument()
+  })
+
+  it('speaks of no kept folder when the work got where it belongs', async () => {
+    await open(DONE)
+
+    expect(screen.queryByText(/They stay until/)).not.toBeInTheDocument()
+  })
+
   it('does not speak of left out files when there are none', async () => {
     await open(DONE)
 

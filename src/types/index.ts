@@ -124,6 +124,12 @@ export interface IgnoredNames {
   more: number
 }
 
+/** The agent's files, kept on the machine that ran the task because they are nowhere else as a whole. */
+export interface KeptWork {
+  folder: string
+  until: string
+}
+
 export interface Task {
   id: string
   title: string
